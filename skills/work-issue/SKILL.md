@@ -20,7 +20,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    gh issue edit <N> --add-label factory:in-progress --remove-label factory:ready
    ```
 
-2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
+2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover them: bytes that aren't valid UTF-8, NUL and control characters, surrounding whitespace, signs, leading zeros, decimals, overflow, an unreadable file. The verifier will try them, and each one it finds costs a round. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. This commits and tags them. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
 4. **Implement** the smallest change that passes. Add any lower-level tests the code needs outside `ACCEPTANCE_DIR`, and commit as you go.
 5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
@@ -31,11 +31,18 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    gh issue edit <N> --add-label factory:review --remove-label factory:in-progress
    ```
 
-   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone. Invoke the `verify-pr` skill with the PR number. On a failed verdict, fix the findings, push and verify again. After **two failed rounds**, go to step 7.
+   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone. Invoke the `verify-pr` skill with the PR number.
 
-   On a pass, run `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` and report its result.
+   **On a pass**, run `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away and report its result. Don't push first: a new commit replaces the verified head, and the pass no longer counts. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
+
+   **On a fail**, fix the findings, push and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
+   - a finding from an earlier round comes back, or your fix for it didn't resolve it,
+   - the fix would mean reinterpreting a criterion rather than meeting it, or
+   - four rounds have failed, whatever the reason.
 
 7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+
+   Escalate only what the owner has to decide. If the issue, `SPEC.md`, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric file counts as no score, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
 ## Wrong tests
 
