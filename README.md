@@ -14,6 +14,6 @@ Development skills for Claude Code, packaged as a plugin.
 ## Install
 
 ```
-/plugin marketplace add <path-or-git-url-of-this-repo>
+/plugin marketplace add drew-flowers/dev-skills
 /plugin install dev-skills@dev-skills
 ```
