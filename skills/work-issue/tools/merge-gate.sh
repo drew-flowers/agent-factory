@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Decide a PR with fixed rules, not a model. Config and the check script come from origin/main,
+# and the check runs on a clean checkout, so a PR can't weaken its own gate.
+#   merge-gate.sh <pr> [--dry-run]
+# Exit status: 0 merged (or would merge), 1 not ready, 2 ready but needs the owner.
+set -u
+# Stop Git Bash rewriting ref:path arguments into Windows paths.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git fetch -q --tags origin main "+refs/pull/$PR/head:refs/factory/pr-$PR" || { echo "can't fetch PR $PR" >&2; exit 1; }
+source <(git show origin/main:.factory/config) || { echo "no .factory/config on main" >&2; exit 1; }
+
+q() { gh pr view "$PR" --json "$1" --jq "$2"; }
+branch="$(q headRefName .headRefName)"
+# GitHub's API can lag just after a push.
+for _ in 1 2 3 4 5; do
+  head="$(q headRefOid .headRefOid)"
+  [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
+  sleep 3; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+done
+fail=(); human=()
+no() { fail+=("$1"); }
+ask() { human+=("$1"); }
+
+[ "$(q state .state)" = OPEN ] || no "PR isn't open"
+[ "$(q isDraft .isDraft)" = false ] || no "PR is a draft"
+[ "$(q baseRefName .baseRefName)" = main ] || no "PR doesn't target main"
+[ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
+git merge-base --is-ancestor origin/main "$head" || no "branch is behind main: rebase it"
+
+n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
+if [ -z "$n" ]; then
+  no "branch isn't named issue-<N>-..."
+else
+  q body .body | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
+  labels="$(gh issue view "$n" --json labels --jq '.labels[].name')"
+
+  tag="acceptance/$n"
+  if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    no "no acceptance tests locked ($tag is missing)"
+  else
+    # Compare file contents, not history: rebasing rewrites the tagged commit.
+    locked="$(git diff --name-only "$tag^" "$tag" -- "$ACCEPTANCE_DIR")"
+    [ -n "$locked" ] || no "$tag adds no acceptance tests"
+    while IFS= read -r f; do
+      [ -z "$f" ] && continue
+      [ "$(git rev-parse "$tag:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] || no "locked test changed: $f"
+    done <<<"$locked"
+    while IFS= read -r f; do
+      [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
+    done <<<"$(git diff --name-only "origin/main...$head" -- "$ACCEPTANCE_DIR")"
+  fi
+
+  verdict="$(q comments '.comments[].body' | tr -d '\r' | grep -E "^factory-verdict: [a-z]+ $head$" | tail -1 | awk '{print $2}')"
+  case "$verdict" in
+    pass) ;;
+    human) ask "verifier says this needs a person" ;;
+    "") no "no verdict for $head: run verify-pr" ;;
+    *) no "verifier said: $verdict" ;;
+  esac
+
+  [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
+  grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
+  grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
+fi
+
+changed="$(git diff --name-only "origin/main...$head")"
+hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
+[ -z "$hit" ] || ask "touches protected paths: $hit"
+lines="$(git diff --numstat "origin/main...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
+[ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
+
+# Slowest, so last: skip it if the PR already can't pass.
+if [ ${#fail[@]} -eq 0 ]; then
+  tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
+  git show origin/main:.factory/check.sh > "$script"
+  git worktree add -q --detach "$tmp" "$head"
+  if bash "$script" "$tmp" > "$script.log" 2>&1; then echo "check: pass"; else
+    no "check failed on a clean checkout"; tail -12 "$script.log"
+  fi
+  git worktree remove --force "$tmp"; rm -f "$script" "$script.log"
+fi
+
+if [ ${#fail[@]} -gt 0 ]; then
+  echo "GATE: NOT READY"; printf -- '- %s\n' "${fail[@]}"; exit 1
+fi
+if [ ${#human[@]} -gt 0 ]; then
+  echo "GATE: NEEDS OWNER"; printf -- '- %s\n' "${human[@]}"
+  if [ "$DRY" != --dry-run ]; then
+    gh issue edit "$n" --add-label factory:needs-human >/dev/null
+    gh pr comment "$PR" --body "Gate passed its checks but needs the owner: $(printf '%s; ' "${human[@]}")" >/dev/null
+  fi
+  exit 2
+fi
+if [ "$DRY" = --dry-run ]; then echo "GATE: WOULD MERGE"; exit 0; fi
+gh pr merge "$PR" --squash --delete-branch --match-head-commit "$head" || { echo "merge failed" >&2; exit 1; }
+gh issue edit "$n" --remove-label factory:review >/dev/null
+echo "GATE: MERGED"

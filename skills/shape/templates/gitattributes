@@ -1,0 +1,3 @@
+# Bash can't read CRLF scripts or config, even on Windows.
+.factory/** text eol=lf
+.claude/hooks/** text eol=lf

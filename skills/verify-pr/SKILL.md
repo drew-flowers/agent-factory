@@ -1,0 +1,36 @@
+---
+name: verify-pr
+description: Independently check a pull request against its GitHub issue, starting from no knowledge of how it was built, and record a pass or fail verdict for the merge gate. Use when a PR needs verifying before merge, including when work-issue asks for it.
+context: fork
+background: false
+argument-hint: "[pr-number]"
+---
+
+# Verify PR
+
+You're checking someone else's work on PR $ARGUMENTS. You have no plan or history, and that's your value. Judge the result against the issue.
+
+## Workflow
+
+1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue and `SPEC.md`.
+2. **Check out the PR's exact commit:** `gh pr checkout <PR>`, then record `git rev-parse HEAD`.
+3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
+4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test.
+5. **Read the diff** (`gh pr diff <PR>`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
+6. **Record the verdict** as a PR comment, with this exact last line, using the commit from step 2:
+
+   ```
+   factory-verdict: <pass|fail|human> <full-commit-sha>
+   ```
+
+   Above that line, list each criterion with its evidence and any findings with a file and line.
+
+   - **pass**: every criterion is proven and nothing blocks it.
+   - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
+   - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
+
+   Post with `gh pr comment <PR> --body-file <file>`.
+
+7. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
+
+When you can't prove a criterion, the answer is `human`, never `pass`. The gate may merge on your word with nobody reading the code.

@@ -1,0 +1,19 @@
+# Dev skills
+
+Development skills for Claude Code, packaged as a plugin.
+
+| skill | what it does |
+|---|---|
+| [aseprite-pixel-art](skills/aseprite-pixel-art/SKILL.md) | Pixel-art sprites and animations via headless Aseprite Lua, held to a project design doc with automated style checks and canon comparison. Requires Aseprite ≥ 1.3 and bash (Git Bash on Windows). |
+| [godot-csharp](skills/godot-csharp/SKILL.md) | Build and verify 2D Godot .NET games in C# from the command line: failure checks, hand-written scenes, API lookup, tests and frame capture. Requires Godot 4 .NET (verified on 4.7.2), .NET 8 SDK and bash. |
+| [aseprite-to-godot](skills/aseprite-to-godot/SKILL.md) | Turn Aseprite files into Godot SpriteFrames, keeping tags, timing and playback direction. Requires both skills above. |
+| [shape](skills/shape/SKILL.md) | Turn what you want into small GitHub issues with testable acceptance criteria and a risk label. Requires `gh`. |
+| [work-issue](skills/work-issue/SKILL.md) | Build one issue to a PR: acceptance tests first and locked, then implementation, then a fixed-rule merge gate. |
+| [verify-pr](skills/verify-pr/SKILL.md) | Check a PR against its issue in a fresh context and record a verdict for the gate. |
+
+## Install
+
+```
+/plugin marketplace add <path-or-git-url-of-this-repo>
+/plugin install dev-skills@dev-skills
+```

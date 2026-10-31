@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Add the factory to a git repo with a GitHub remote: config, check stub, test lock hook, labels.
+# Safe to rerun: it never overwrites existing files.
+#   setup.sh <repo-dir>
+set -eu
+T="$(cd "$(dirname "$0")/../templates" && pwd)"
+cd "${1:?usage: setup.sh <repo-dir>}"
+git rev-parse --is-inside-work-tree >/dev/null
+mkdir -p .factory .claude/hooks
+
+put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
+put config .factory/config
+put check.sh .factory/check.sh
+put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
+if [ -e .claude/settings.json ]; then
+  grep -q lock-acceptance .claude/settings.json \
+    || echo "WARNING: add the hook from $T/settings.json to .claude/settings.json by hand" >&2
+else
+  put settings.json .claude/settings.json
+fi
+grep -qs '^\.factory/' .gitattributes || cat "$T/gitattributes" >> .gitattributes
+[ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md || cat "$T/CLAUDE-factory.md" >> CLAUDE.md
+
+label() { gh label create "$1" --color "$2" --description "$3" --force >/dev/null; }
+label factory:ready 0E8A16 "Shaped and ready to build"
+label factory:in-progress FBCA04 "An agent is building this"
+label factory:review 1D76DB "PR open, awaiting verification or the gate"
+label factory:needs-human D93F0B "Stopped: the owner needs to decide"
+label risk:low C2E0C6 "Tests can prove it and mistakes are cheap"
+label risk:high B60205 "Always needs the owner"
+echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude and CLAUDE.md."

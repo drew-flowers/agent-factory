@@ -1,0 +1,19 @@
+<Project Sdk="Godot.NET.Sdk/__GODOT_VERSION__">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <IsExport Condition="'$(Configuration)' == 'ExportRelease' Or '$(Configuration)' == 'ExportDebug'">true</IsExport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IsExport)' != 'true'">
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsExport)' != 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="gdUnit4.api" Version="5.1.0-rc6" />
+    <PackageReference Include="gdUnit4.test.adapter" Version="3.2.0" />
+  </ItemGroup>
+  <!-- Without this, tests and their packages ship in the game. -->
+  <ItemGroup Condition="'$(IsExport)' == 'true'">
+    <Compile Remove="test/**;gdunit4_testadapter_v*/**" />
+  </ItemGroup>
+</Project>

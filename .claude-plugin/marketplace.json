@@ -1,0 +1,11 @@
+{
+  "name": "dev-skills",
+  "owner": { "name": "Drew Flowers" },
+  "plugins": [
+    {
+      "name": "dev-skills",
+      "source": "./",
+      "description": "Generic development skills."
+    }
+  ]
+}
