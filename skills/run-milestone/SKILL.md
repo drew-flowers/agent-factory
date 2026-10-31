@@ -18,10 +18,12 @@ Each run handles one issue, so it can resume after a crash and is suited to `/lo
    ```bash
    gh api "repos/{owner}/{repo}/milestones/<M>" --jq '{title, description, state}'
    gh issue list --milestone "<title>" --state all --json number,title,state,labels,body
-   git ls-remote --heads origin milestone-<M>
+   git fetch origin && git branch -r --list 'origin/milestone-*'
    ```
 
-   If the milestone or its branch is missing, tell the owner to run `/shape`, and end the loop.
+   - If the milestone is missing or has no issues, tell the owner to run `/shape`, and end the loop.
+   - Milestones are built one at a time, in roadmap order. If another `milestone-*` branch isn't merged into `main` (`git merge-base --is-ancestor origin/<branch> origin/main` fails), tell the owner which, and end the loop.
+   - If `milestone-<M>` doesn't exist yet, cut it from `main` now, so it starts current: `git push origin origin/main:refs/heads/milestone-<M>`.
 
 2. **Pick an issue.**
    - An open issue labelled `factory:in-progress` or `factory:review` means an earlier run stopped part way. Resume it.
