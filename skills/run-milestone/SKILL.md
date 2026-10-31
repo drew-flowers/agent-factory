@@ -1,7 +1,6 @@
 ---
 name: run-milestone
 description: Work through a shaped GitHub milestone issue by issue, without the owner starting each one, then open one pull request for the owner to review. Use when the owner asks to run, build or work through a milestone.
-disable-model-invocation: true
 argument-hint: "[milestone-number]"
 ---
 
