@@ -1,13 +1,13 @@
 ---
 name: shape
-description: Turn what the owner wants into an agreed design and small GitHub issues with testable acceptance criteria and a risk label, ready for an agent to build. Use when the owner describes a feature, a product idea or a change and wants it designed, broken down or added to the backlog, or when a design changes and existing issues need reworking.
+description: Turn what the owner wants, from one change to a whole project or a brain dump of ideas, into an agreed design, an ordered roadmap of milestones, and small GitHub issues with testable acceptance criteria and a risk label for the next milestone. Use when the owner describes a feature, a product idea, a project or a change and wants it designed, planned, broken down or added to the roadmap, or when a design changes and existing issues or milestones need reworking.
 disable-model-invocation: true
 argument-hint: "[what you want]"
 ---
 
 # Shape
 
-The owner's approval lives here. They approve what "done" means, and the factory proves it, so an issue's acceptance criteria matter more than any later review.
+The owner's approval lives here and at the milestone review. They approve what "done" means, the factory builds and proves each issue without them, and they look once at the finished milestone. So an issue's acceptance criteria matter more than any later review.
 
 The factory can only prove what reached the criteria, and the likeliest failure is a design that passes every check and still isn't what the owner pictured. Your defaults are the cause: each one the owner lets through looks like a decision they made. So get their picture first, then make everything you invented visible.
 
@@ -19,11 +19,19 @@ If the repo has no `.factory/config`, run `bash ${CLAUDE_SKILL_DIR}/tools/setup.
 
 ## Workflow
 
-If the request is small and clear, skip steps 2 to 4 and say so, and list your assumptions at step 6.
+The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. If it's small and clear, skip steps 3 and 4 and say so, and list your assumptions at step 6.
 
-1. **Read** `SPEC.md` if it exists, `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, and open issues with their labels (`gh issue list --json number,title,labels`). If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
-2. **Fill the gaps.** Treat the owner's request as the source of truth. Ask only for what it leaves out, recommending nothing yet: usually how they picture using the finished thing, and what would disappoint them.
-3. **Design with the owner,** keeping the working design in `.factory/design-draft.md` so it can resume in a later session. Don't commit that file.
+1. **Read** `SPEC.md` if it exists (its [Roadmap](#roadmap) above all), `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, open issues with their labels and milestones (`gh issue list --json number,title,labels,milestone`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), and the `## For /shape` requests in any open milestone PR. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
+2. **Sort the request** into separate ideas, and propose where each one goes:
+   - Into a planned milestone: widen its scope in the roadmap.
+   - Into a detailed milestone whose issues haven't started: edit or add issues.
+   - Into a milestone being built or in review: new issues in it. Started issues never change.
+   - Its own deliverable: a new roadmap milestone, placed in order.
+   - A change to the plan: reorder, merge, split or cut milestones.
+   - Not ready to place: the roadmap's **Later** list.
+
+   Then fill the gaps. Treat the owner's words as the source of truth, and ask only for what they leave out, recommending nothing yet: usually how they picture using the finished thing, and what would disappoint them. Ask about any placement that's a matter of intent.
+3. **Design with the owner** whatever changes behaviour, keeping the working design in `.factory/design-draft.md` so it can resume in a later session. Don't commit that file. Ideas that only add a line to a planned milestone's scope need no design yet: list them as assumptions.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For taste or intent, ask, with no recommendation or with two truly different options. For anything cheap to change, decide and list it as an assumption the owner can veto. Look up anything the repo can answer.
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place until no marks remain.
@@ -31,19 +39,49 @@ If the request is small and clear, skip steps 2 to 4 and say so, and list your a
 4. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Turn the answers into criteria or `risk:high` flags, or return to step 3.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads `SPEC.md` too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
-   - Show the owner the changes to `SPEC.md`, and wait for their agreement.
+   - Show the owner the changes to `SPEC.md`, roadmap included, and wait for their agreement.
 5. **Record it.** Update `SPEC.md` and keep it short:
    - **Intent:** the owner's words quoted, unedited, including what must be true and what would feel wrong.
    - **Decisions:** what was decided, including decisions against things.
    - **Diagrams:** only those worth correcting if the code changed.
+   - **Roadmap:** see [Roadmap](#roadmap).
 
-   Delete the draft, then commit and push `SPEC.md` to `main`, because `work-issue` branches from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
-6. **Split into issues and agree them (gate 2).** Each one should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. Show the owner each issue's criteria and risk label, or a changeset if issues already exist: keep, edit, replace, close or new, with before and after criteria for each edit. Adjust it. Change nothing until they agree.
-7. **Apply it,** in dependency order. Create with `gh issue create --label factory:ready --label risk:<level>`. Update with `gh issue edit <N> --body-file <file>`, then restore `factory:ready` and correct the risk label if it changed.
+   Delete the draft, then commit and push `SPEC.md` to `main`, because milestone branches start from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
+6. **Split into issues and agree the changeset (gate 2).**
+   - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to `main` or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
+   - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line.
+   - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Adjust it. Change nothing until they agree.
+7. **Apply it.**
+   - Close any GitHub milestone whose branch has merged into `main` (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
+   - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title. Don't create its branch: `run-milestone` cuts it from `main` when building starts, so it's never stale.
+
+     ```bash
+     gh api "repos/{owner}/{repo}/milestones" -f title="<title>" -f description="<done when>" --jq .number
+     ```
+
+   - If a milestone's branch already exists, merge `main` into it so agents and the verifier read the new `SPEC.md`: `git switch milestone-<M> && git pull && git merge origin/main && git push`.
+   - In dependency order, create issues with `gh issue create --milestone "<title>" --label factory:ready --label risk:<level>`. Update with `gh issue edit <N> --body-file <file>`, then restore `factory:ready` and correct the risk label if it changed.
+   - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
+
+## Roadmap
+
+A `## Roadmap` section in `SPEC.md` holds the whole plan as an ordered list of milestones. Milestones are built one at a time, in this order. Editing an entry that has no GitHub milestone costs nothing, so the owner can iterate on the plan freely before and during the build.
+
+```markdown
+## Roadmap
+1. **Core loop**: done when you can play one level start to finish.
+   Scope: movement, one enemy, win and lose. Not: menus, saving.
+2. **Progression**: done when ...
+
+### Later
+- Ideas not yet placed, in the owner's words.
+```
+
+An entry is linked to its GitHub milestone by its exact title. Its status comes from GitHub, so don't write it here: planned (no GitHub milestone), detailed (milestone, no branch), building (branch), in review (open milestone PR), done (milestone closed).
 
 ## Changing existing issues
 
-Change the design first, then compare it with the open issues. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has an acceptance tag (`git ls-remote --tags origin "acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
+Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has an acceptance tag (`git ls-remote --tags origin "acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
 - **Not started, but split, merged or dropped:** create any replacements first, close it with `gh issue close <N> --comment "Replaced by #<M>"`, and fix the issues that depend on it.
@@ -90,7 +128,7 @@ Include failure and boundary cases. If a criterion can't be tested automatically
 
 ## Risk labels
 
-The label decides whether a PR may merge without the owner.
+In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into `main` without the owner.
 
 - **`risk:low`**: a mistake is cheap and quick to undo, and tests can fully prove the result.
 - **`risk:high`**: anything else. That includes architecture, stored data formats, security, money, public interfaces, and anything judged by feel or taste.

@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# PreToolUse hook: once an issue's acceptance tests are tagged, block edits to them on that branch.
-# This gives instant feedback. merge-gate.sh is the real enforcement, because no hook can read
-# every shell command. Fails open, so a broken hook can't stop all work.
-cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
+# PreToolUse hook: once an issue's acceptance tests are tagged, block writes to them on that branch.
+# Reading and running them stays allowed. This gives instant feedback. merge-gate.sh is the real
+# enforcement, because no hook can read every shell command. Fails open, so a broken hook can't stop all work.
+input="$(cat)"
+# Windows paths arrive with escaped backslashes.
+flat="$(printf '%s' "$input" | sed -E 's#\\+#/#g')"
+# Judge the checkout the agent is working in, which may be a worktree.
+cwd="$(printf '%s' "$flat" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)"
+cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" 2>/dev/null || exit 0
+cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 [ -f .factory/config ] || exit 0
 source <(sed 's/\r$//' .factory/config)
 branch="$(git branch --show-current 2>/dev/null)"
@@ -10,19 +16,28 @@ branch="$(git branch --show-current 2>/dev/null)"
 tag="acceptance/${BASH_REMATCH[1]}"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || exit 0
 
-input="$(cat)"
-# Windows paths arrive with escaped backslashes.
-flat="$(printf '%s' "$input" | sed -E 's#\\+#/#g')"
-block() { echo "Blocked: $1. Tests in $ACCEPTANCE_DIR are locked for this issue ($tag). If a test is wrong, stop and tell the owner." >&2; exit 2; }
+block() {
+  echo "Blocked: $1. Tests in $ACCEPTANCE_DIR are locked for this issue ($tag), because its criteria can't change once work starts." >&2
+  echo "If you were asked for different behaviour, that's a new issue: finish this one as specified and add the request to the PR's 'For /shape' notes." >&2
+  echo "If a test doesn't match its criterion, or the criteria are wrong, escalate as work-issue step 7 says." >&2
+  exit 2
+}
 
 case "$flat" in
   *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*|*'"tool_name":"PowerShell"'*|*'"tool_name": "PowerShell"'*)
     cmd="$(printf '%s' "$flat" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(.*)$/\1/p' | head -1)"
-    case "$cmd" in git\ diff*|git\ log*|git\ show*|git\ status*|cat\ *|ls\ *|Get-Content\ *|Get-ChildItem\ *) exit 0 ;; esac
-    case "$cmd" in
-      *"$ACCEPTANCE_DIR"*) block "this command touches the locked tests" ;;
-      *"git tag"*|*"refs/tags"*) block "this command touches the lock tag" ;;
-    esac
+    d="$(printf '%s' "$ACCEPTANCE_DIR" | sed 's/[.[\*^$/]/\\&/g')"
+    w='(^|[;&|[:space:]])'
+    if grep -qE "$d" <<<"$cmd"; then
+      # Only commands that write: redirection into the dir, in-place edits, and file or git operations that change files.
+      grep -qE ">>?[[:space:]]*[^[:space:]]*$d" <<<"$cmd" && block "this command writes to the locked tests"
+      grep -qE "${w}(rm|mv|cp|tee|touch|truncate|ln|Remove-Item|Move-Item|Copy-Item|Set-Content|Add-Content|Out-File|New-Item)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this command changes the locked tests"
+      grep -qE "${w}(sed|perl|ruby)[[:space:]][^;&|]*-i[^;&|]*$d" <<<"$cmd" && block "this command edits the locked tests in place"
+      grep -qE "${w}git[[:space:]]+(rm|mv|checkout|restore|reset|stash|apply|am|cherry-pick|revert)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this git command changes the locked tests"
+    fi
+    grep -qE "${w}git[[:space:]]+tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
+    grep -qE "${w}git[[:space:]]+(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
+      && grep -qE "acceptance/|refs/tags|update-ref" <<<"$cmd" && block "this command changes the lock tag"
     ;;
   *)
     path="$(printf '%s' "$flat" | sed -nE 's/.*"(file_path|notebook_path)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)"
