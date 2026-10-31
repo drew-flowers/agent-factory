@@ -20,8 +20,8 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    gh issue edit <N> --add-label factory:in-progress --remove-label factory:ready
    ```
 
-2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. Run them and confirm they fail for the right reason. A test that already passes proves nothing.
-3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. This commits and tags them. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test truly doesn't match its criterion, go to step 7.
+2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
+3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. This commits and tags them. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
 4. **Implement** the smallest change that passes. Add any lower-level tests the code needs outside `ACCEPTANCE_DIR`, and commit as you go.
 5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
@@ -36,6 +36,16 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    On a pass, run `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` and report its result.
 
 7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+
+## Wrong tests
+
+A test is wrong when it doesn't do what its criterion says: it doesn't build, leaks, is flaky, has broken setup, or misreads the criterion. A test that fails against code you believe is right is not wrong. Fix it without asking:
+
+1. `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh --amend "<what's wrong>"` unlocks the tests.
+2. Fix them, keeping everything the criterion requires, then run `lock-tests.sh` again to relock. The verifier checks every amendment against the criteria.
+3. Ask whether a check could have caught the mistake before locking, such as a compiler setting, an analyzer rule or a step in `.factory/check.sh`. If one could, propose it in the PR body under `## For /shape`.
+
+After two amendments, `lock-tests.sh` refuses a third. Go to step 7, because repeated fixes to tests are a warning sign.
 
 ## Requests during the work
 

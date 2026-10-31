@@ -12,6 +12,7 @@ fill() { sed -e "s/__NAME__/$NAME/g" -e "s/__GODOT_VERSION__/$GODOT_SEMVER/g" "$
 fill project.godot project.godot
 fill game.csproj "$NAME.csproj"
 fill gitignore .gitignore
+fill editorconfig .editorconfig
 fill main.tscn scenes/main.tscn
 fill Main.cs src/Main.cs
 fill MainTest.cs test/MainTest.cs

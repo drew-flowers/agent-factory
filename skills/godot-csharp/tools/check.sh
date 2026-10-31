@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build, import, validate scenes, smoke-run scenes, run tests. Gates on logs because Godot exits 0
-# on C# exceptions, missing scripts and unknown node types.
+# on C# exceptions, missing scripts and unknown node types, and tests pass while leaking nodes.
 #   check.sh <project-dir> [res://extra_scene.tscn ...]
 # The main scene is always smoke-run. Exit status: 0 PASS, 1 FAIL.
 set -u
@@ -34,9 +34,21 @@ for scene in "" "$@"; do
 done
 
 if grep -q 'gdUnit4.test.adapter' "$PROJ"; then
-  timeout 300 dotnet test "$PROJ" --no-build > "$L" 2>&1 \
-    || fail test "$(grep -E '^[[:space:]]+Failed |^Failed!|Method not found|rror MSB' "$L")"
-  echo "[test] ok ($(grep -E '^Passed!' "$L" | sed -E 's/.*Passed: +([0-9]+).*/\1 passed/'))"
+  # Headless unless the project brings its own settings. Detailed output carries the engine's log.
+  rs="$P/.runsettings"; [ -f "$rs" ] || rs="$SKILL/tools/headless.runsettings"
+  timeout 300 dotnet test "$PROJ" --no-build --settings "$rs" --logger "console;verbosity=detailed" > "$L" 2>&1; ec=$?
+  # Leaks first: they matter even while new tests are expected to fail.
+  leaks="$( { sed -nE 's#^.*Godot /(err|out): (WARNING: .*leaked.*)$#\2#p' "$L"
+              grep -oE 'Detected <[0-9]+> orphan nodes[^!]*!' "$L"; } | sort -u | drop_ignored "$P")"
+  [ -z "$leaks" ] || leaks="$(printf 'leaked engine objects (find the test with dotnet test --filter Name=<test>):\n%s' "$leaks")"
+  [ $ec -eq 0 ] || fail test ${leaks:+"$leaks"} "$(grep -E '^[[:space:]]+Failed |^Failed!|Method not found|rror MSB' "$L")"
+  [ -z "$leaks" ] || fail test "$leaks"
+  n="$(grep -cE '^[[:space:]]+Passed ' "$L")"
+  # gdUnit4 skips suites it can't discover, such as static classes, without failing.
+  want="$(grep -rhoE '^[[:space:]]*\[TestCase[](]' --include='*.cs' "$P/test" 2>/dev/null | wc -l)"
+  [ "$n" -gt 0 ] || fail test "no tests ran" "$(grep -E 'No test is available|no tests found' "$L")"
+  [ "$n" -ge "$want" ] || fail test "only $n of $want [TestCase]s ran: gdUnit4 skips suites it can't discover, such as static classes"
+  echo "[test] ok ($n passed)"
 else
   echo "[test] skipped: no gdUnit4 in $(basename "$PROJ")"
 fi

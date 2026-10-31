@@ -1,6 +1,6 @@
 # Godot notes
 
-Verified against Godot 4.7.2 .NET on Windows with .NET SDK 8, gdUnit4.api 5.1.0-rc6 and gdUnit4.test.adapter 3.2.0.
+Verified against Godot 4.7.2 .NET on Windows, and the test and analyzer notes on Linux too, with .NET SDK 8, gdUnit4.api 5.1.0-rc6 and gdUnit4.test.adapter 3.2.0.
 
 ## How failures show up
 
@@ -14,6 +14,8 @@ Verified against Godot 4.7.2 .NET on Windows with .NET SDK 8, gdUnit4.api 5.1.0-
 | Misspelled property, engine or `[Export]` | 0 | **nothing** | validate |
 | Broken `[connection]` | 0 | varies | validate |
 | Malformed scene, bad resource id, missing main scene | 1 | `ERROR` | import, validate or smoke |
+| A test leaks a node or engine object | 0, test passes | `Detected <N> orphan nodes`, `WARNING: ... leaked` | test |
+| A test suite gdUnit4 can't discover, such as a `static` class | 0, others pass | nothing | test, by counting `[TestCase]` |
 
 `--import` always logs `Unable to start the timer because it's not inside the scene tree` with a C# backtrace. It's harmless, and `check.sh` ignores it.
 
@@ -66,7 +68,11 @@ position = Vector2(4, 4)
 - `gdUnit4.test.adapter 3.2.0` needs `gdUnit4.api 5.1.0-rc6`, a prerelease built for GodotSharp 4.7. The latest stable API, 5.0.0, gives `Method not found: ...set_GodotConnectTimeout`. Floating versions (`*`) resolve to that broken pair.
 - Check dependencies in the adapter's `.nuspec` before changing versions.
 - `dotnet test` needs `GODOT_BIN`; the tools set it.
-- gdUnit generates `gdunit4_testadapter_v5/` inside the project. Keep it out of git and export builds.
+- gdUnit generates `gdunit4_testadapter_v5/` inside the project. Keep it out of git and export builds. It compiles cleanly with every analyzer rule on.
+- `ISceneRunner.Load(path)` leaks its scene, one orphan node and one canvas item, even inside `using`. `ISceneRunner.Load(path, true)` frees it at the end of the test, with or without `using`.
+- CA2000 doesn't flag an undisposed `ISceneRunner`. For methods from another library it only tracks objects returned by methods named `Create*` or `Open*`, so the leak check is what catches it.
+- Tests open a window unless Godot gets `--headless`. `check.sh` passes it through `tools/headless.runsettings` (`<GdUnit4><Parameters>--headless</Parameters></GdUnit4>`) unless the project has its own `.runsettings`.
+- gdUnit4 runs `static` test methods, but only in non-static classes.
 
 ## Exports
 
