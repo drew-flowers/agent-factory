@@ -13,13 +13,15 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 source <(sed 's/\r$//' .factory/config)
 branch="$(git branch --show-current 2>/dev/null)"
 [[ "$branch" =~ ^issue-([0-9]+) ]] || exit 0
-tag="acceptance/${BASH_REMATCH[1]}"
+n="${BASH_REMATCH[1]}"; tag="acceptance/$n"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || exit 0
+# lock-tests.sh --amend opens the tests for fixing; the tags stay guarded.
+amending=""; [ -e "$(git rev-parse --git-path "factory-amend-$n")" ] && amending=1
 
 block() {
   echo "Blocked: $1. Tests in $ACCEPTANCE_DIR are locked for this issue ($tag), because its criteria can't change once work starts." >&2
   echo "If you were asked for different behaviour, that's a new issue: finish this one as specified and add the request to the PR's 'For /shape' notes." >&2
-  echo "If a test doesn't match its criterion, or the criteria are wrong, escalate as work-issue step 7 says." >&2
+  echo "If a test itself is wrong (it doesn't build, leaks, or misreads its criterion), unlock it with lock-tests.sh --amend \"<reason>\". If the criteria are wrong, escalate as work-issue step 7 says." >&2
   exit 2
 }
 
@@ -28,7 +30,7 @@ case "$flat" in
     cmd="$(printf '%s' "$flat" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(.*)$/\1/p' | head -1)"
     d="$(printf '%s' "$ACCEPTANCE_DIR" | sed 's/[.[\*^$/]/\\&/g')"
     w='(^|[;&|[:space:]])'
-    if grep -qE "$d" <<<"$cmd"; then
+    if [ -z "$amending" ] && grep -qE "$d" <<<"$cmd"; then
       # Only commands that write: redirection into the dir, in-place edits, and file or git operations that change files.
       grep -qE ">>?[[:space:]]*[^[:space:]]*$d" <<<"$cmd" && block "this command writes to the locked tests"
       grep -qE "${w}(rm|mv|cp|tee|touch|truncate|ln|Remove-Item|Move-Item|Copy-Item|Set-Content|Add-Content|Out-File|New-Item)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this command changes the locked tests"
@@ -41,6 +43,7 @@ case "$flat" in
     ;;
   *)
     path="$(printf '%s' "$flat" | sed -nE 's/.*"(file_path|notebook_path)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)"
+    [ -n "$amending" ] && exit 0
     case "$path" in */"$ACCEPTANCE_DIR"/*|"$ACCEPTANCE_DIR"/*) block "this edit targets a locked test" ;; esac
     ;;
 esac

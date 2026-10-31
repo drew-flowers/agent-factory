@@ -38,6 +38,15 @@ For a new project run `tools/new.sh <dir> <Name>`. It pins the project to the in
 
 A `FAIL` names the stage and the log lines. If a warning is truly harmless, add a narrow regex to `check-ignore.txt` instead of working around the gate, and tell the owner.
 
+## Analyzers
+
+Every .NET analyzer rule is on, and every warning fails the build. A rule's advice can be wrong for Godot, but its warning is still telling you something. So never switch a rule off because it's loud. Fix the code, or suppress the one line with a `#pragma` and a comment saying why the rule is wrong there. Put a wider exception in `.editorconfig` only with a written reason.
+
+Godot objects are all `IDisposable`, but disposal means two different things:
+
+- **`RefCounted`** (`Resource`, `FileAccess`, `Image`, `Tween`), `StringName` and `NodePath`: `Dispose` drops C#'s reference. Use `using`. It's always safe, because the engine keeps its own references.
+- **`Node`**: `Dispose` doesn't free the node. It cuts the C# wrapper loose, and on a node with a C# script it removes the script. Never dispose a node you're keeping. Free it with `QueueFree`, or give it to the tree with `AddChild` and suppress CA2000 at that line, saying the tree owns it.
+
 ## Writing scenes
 
 Hand-written `.tscn` files work well. Follow the examples in `references/godot-notes.md`.
@@ -49,7 +58,7 @@ Hand-written `.tscn` files work well. Follow the examples in `references/godot-n
 
 ## Tests
 
-`dotnet test` works with gdUnit4Net and, unlike the game, gives a real exit code. Mark tests that touch engine objects with `[RequireGodotRuntime]`, and wrap nodes in `AutoFree`. The package versions in `templates/game.csproj` are a matched pair; see the notes before changing them.
+`dotnet test` works with gdUnit4Net and, unlike the game, gives a real exit code. Mark tests that touch engine objects with `[RequireGodotRuntime]`, and wrap nodes in `AutoFree`. Load scenes with `using var runner = ISceneRunner.Load(path, true)`: without `true` the scene leaks even when the runner is disposed. `check.sh` runs tests headless and fails if they leak nodes or engine objects, or if fewer tests ran than the code declares. The package versions in `templates/game.csproj` are a matched pair; see the notes before changing them.
 
 ## References
 

@@ -49,11 +49,16 @@ csproj_of() {
 # Hide generated files from Godot's importer.
 gdignore() { for d in "$@"; do [ -d "$d" ] && : > "$d/.gdignore"; done; }
 
-# Print the log's engine ERROR/WARNING lines, minus known-harmless ones and the project's check-ignore.txt.
-log_problems() {
+# Drop stdin lines that are known-harmless or match the project's check-ignore.txt ($1 is the project).
+drop_ignored() {
   local ignore; ignore="$(mktemp)"
   echo 'Unable to start the timer because' > "$ignore"
-  [ -f "${2:-}/check-ignore.txt" ] && grep -vE '^[[:space:]]*(#|$)' "$2/check-ignore.txt" >> "$ignore"
-  grep -E '^(ERROR|SCRIPT ERROR|USER ERROR|WARNING|USER WARNING|SCRIPT WARNING):?' "$1" | grep -vEf "$ignore"
+  [ -f "${1:-}/check-ignore.txt" ] && grep -vE '^[[:space:]]*(#|$)' "$1/check-ignore.txt" >> "$ignore"
+  grep -vEf "$ignore"
   rm -f "$ignore"
+}
+
+# Print the log's engine ERROR/WARNING lines, minus ignored ones.
+log_problems() {
+  grep -E '^(ERROR|SCRIPT ERROR|USER ERROR|WARNING|USER WARNING|SCRIPT WARNING):?' "$1" | drop_ignored "${2:-}"
 }

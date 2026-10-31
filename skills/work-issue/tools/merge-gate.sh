@@ -45,12 +45,16 @@ else
   if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    # Compare file contents, not history: rebasing rewrites the tagged commit.
-    locked="$(git diff --name-only "$tag^" "$tag" -- "$ACCEPTANCE_DIR")"
-    [ -n "$locked" ] || no "$tag adds no acceptance tests"
+    # lock-tests.sh --amend relocks fixed tests as $tag.1, $tag.2; the verifier judges each amendment.
+    amends="$(git tag -l "$tag.*" | sort -t. -k2 -n)"
+    latest="$tag"; [ -z "$amends" ] || latest="$(tail -1 <<<"$amends")"
+    [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
+    [ -n "$(git diff --name-only "$tag^" "$tag" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    locked="$(for t in "$tag" $amends; do git diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
+    # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
       [ -z "$f" ] && continue
-      [ "$(git rev-parse "$tag:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] || no "locked test changed: $f"
+      [ "$(git rev-parse -q --verify "$latest:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] || no "locked test changed: $f"
     done <<<"$locked"
     while IFS= read -r f; do
       [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
