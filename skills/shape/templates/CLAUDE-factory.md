@@ -1,4 +1,4 @@
 
 ## Factory
 
-Work flows through GitHub issues: `/shape` plans, `/work-issue` builds, `/verify-pr` checks, and `merge-gate.sh` decides. `.factory/check.sh` is the project's verification command. `SPEC.md` records what the product is and belongs to the owner.
+Work flows through GitHub milestones and issues: `/shape` plans, `/run-milestone` coordinates, `/work-issue` builds, `/verify-pr` checks, and `merge-gate.sh` decides. Issue PRs merge into `milestone-<M>`, and the owner reviews one PR per milestone into `main`. `.factory/check.sh` is the project's verification command. `SPEC.md` records what the product is and belongs to the owner.

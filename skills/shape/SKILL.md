@@ -1,13 +1,13 @@
 ---
 name: shape
-description: Turn what the owner wants into an agreed design and small GitHub issues with testable acceptance criteria and a risk label, ready for an agent to build. Use when the owner describes a feature, a product idea or a change and wants it designed, broken down or added to the backlog, or when a design changes and existing issues need reworking.
+description: Turn what the owner wants into an agreed design and a milestone of small GitHub issues with testable acceptance criteria and a risk label, ready for agents to build. Use when the owner describes a feature, a product idea or a change and wants it designed, broken down or added to the backlog, or when a design changes and existing issues need reworking.
 disable-model-invocation: true
 argument-hint: "[what you want]"
 ---
 
 # Shape
 
-The owner's approval lives here. They approve what "done" means, and the factory proves it, so an issue's acceptance criteria matter more than any later review.
+The owner's approval lives here and at the milestone review. They approve what "done" means, the factory builds and proves each issue without them, and they look once at the finished milestone. So an issue's acceptance criteria matter more than any later review.
 
 The factory can only prove what reached the criteria, and the likeliest failure is a design that passes every check and still isn't what the owner pictured. Your defaults are the cause: each one the owner lets through looks like a decision they made. So get their picture first, then make everything you invented visible.
 
@@ -21,7 +21,7 @@ If the repo has no `.factory/config`, run `bash ${CLAUDE_SKILL_DIR}/tools/setup.
 
 If the request is small and clear, skip steps 2 to 4 and say so, and list your assumptions at step 6.
 
-1. **Read** `SPEC.md` if it exists, `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, and open issues with their labels (`gh issue list --json number,title,labels`). If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
+1. **Read** `SPEC.md` if it exists, `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, and open issues with their labels and milestones (`gh issue list --json number,title,labels,milestone`), and the `## For /shape` requests in any open milestone PR. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
 2. **Fill the gaps.** Treat the owner's request as the source of truth. Ask only for what it leaves out, recommending nothing yet: usually how they picture using the finished thing, and what would disappoint them.
 3. **Design with the owner,** keeping the working design in `.factory/design-draft.md` so it can resume in a later session. Don't commit that file.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
@@ -38,8 +38,19 @@ If the request is small and clear, skip steps 2 to 4 and say so, and list your a
    - **Diagrams:** only those worth correcting if the code changed.
 
    Delete the draft, then commit and push `SPEC.md` to `main`, because `work-issue` branches from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
-6. **Split into issues and agree them (gate 2).** Each one should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. Show the owner each issue's criteria and risk label, or a changeset if issues already exist: keep, edit, replace, close or new, with before and after criteria for each edit. Adjust it. Change nothing until they agree.
-7. **Apply it,** in dependency order. Create with `gh issue create --label factory:ready --label risk:<level>`. Update with `gh issue edit <N> --body-file <file>`, then restore `factory:ready` and correct the risk label if it changed.
+6. **Split into issues and agree them (gate 2).** Group them into a milestone: a deliverable the owner will want to look at, with a "done when" description of what they'll be able to see or do and how to try it. Requests from a milestone review go in as new issues in that same milestone. Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. Show the owner the milestone's description and each issue's criteria and risk label, or a changeset if issues already exist: keep, edit, replace, close or new, with before and after criteria for each edit. Adjust it. Change nothing until they agree.
+7. **Apply it.**
+   - For a new milestone, create it and its branch from `main`:
+
+     ```bash
+     gh api "repos/{owner}/{repo}/milestones" -f title="<title>" -f description="<done when>" --jq .number
+     git fetch origin main && git push origin origin/main:refs/heads/milestone-<M>
+     ```
+
+   - For an existing milestone, merge `main` into its branch so agents and the verifier read the new `SPEC.md`: `git switch milestone-<M> && git pull && git merge origin/main && git push`.
+
+   - In dependency order, create issues with `gh issue create --milestone "<title>" --label factory:ready --label risk:<level>`. Update with `gh issue edit <N> --body-file <file>`, then restore `factory:ready` and correct the risk label if it changed.
+   - Tell the owner to start it with `/loop /run-milestone <M>`.
 
 ## Changing existing issues
 
@@ -90,7 +101,7 @@ Include failure and boundary cases. If a criterion can't be tested automatically
 
 ## Risk labels
 
-The label decides whether a PR may merge without the owner.
+In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into `main` without the owner.
 
 - **`risk:low`**: a mistake is cheap and quick to undo, and tests can fully prove the result.
 - **`risk:high`**: anything else. That includes architecture, stored data formats, security, money, public interfaces, and anything judged by feel or taste.
