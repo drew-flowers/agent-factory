@@ -18,6 +18,7 @@ Notes for experiments where several systems share state and act on each other, s
 - **Look for runaways.** Chart every reinforcing loop's quantity per tick. Growth without a ceiling means a balancing loop is missing or too weak.
 - **Look for dead equilibria.** If every run settles into the same state quickly, the systems are balancing each other out. That may be fine for the product's intent, or may be a disappointment, so ask.
 - **Test across many seeds,** and look at the outliers as well as the average. The worst seed is often the one a player will find.
+- **Check that every run settled.** A run stopped by the tick cap gives a lower bound, not a result: a fire still burning at the cap has spread *at least* this far. Set the cap well above the slowest run, record whether each run ended on its own, and report any that didn't as lower bounds. Keep "how far" and "how fast" as separate measures.
 
 ## Turn findings into invariants
 

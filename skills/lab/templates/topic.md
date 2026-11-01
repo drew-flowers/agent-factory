@@ -1,6 +1,7 @@
 # <Topic>
 
 Status: open
+<!-- open / parked / ready / handed off. When parked, add a Resume section: where it stopped, what was tried, what to try next. -->
 Systems: <the systems this topic touches>
 
 ## Question
@@ -25,7 +26,7 @@ Items marked `(agent)` were added by the agent. Everything else is the owner's.
 
 ### Expansion
 
-- <new system it pulls in>: <adopted / deferred / stubbed as "…">
+- <new system it pulls in>: <adopted / deferred / stubbed as "…" / parked>
 
 ## Fidelity
 
