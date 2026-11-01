@@ -21,7 +21,7 @@ If the repo has no `.factory/config`, run `bash ${CLAUDE_SKILL_DIR}/tools/setup.
 
 The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. If it's small and clear, skip steps 3 and 4 and say so, and list your assumptions at step 6.
 
-1. **Read** `SPEC.md` if it exists (its [Roadmap](#roadmap) above all), `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, open issues with their labels and milestones (`gh issue list --json number,title,labels,milestone`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), and the `## For /shape` requests in any open milestone PR. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
+1. **Read** `SPEC.md` if it exists (its [Roadmap](#roadmap) above all), `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, open issues with their labels and milestones (`gh issue list --json number,title,labels,milestone`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), the `## For /shape` requests in any open milestone PR, and, if `CLAUDE.md` has a `## Lab` section, the lab's `LAB.md` and the journal of any topic the request names. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
 2. **Sort the request** into separate ideas, and propose where each one goes:
    - Into a planned milestone: widen its scope in the roadmap.
    - Into a detailed milestone whose issues haven't started: edit or add issues.
@@ -30,12 +30,14 @@ The request can be anything from one small change to a whole project or a brain 
    - A change to the plan: reorder, merge, split or cut milestones.
    - Not ready to place: the roadmap's **Later** list.
 
+   A lab topic marked `ready` arrives already designed: its handoff is the owner's agreed design, so play it back at step 3 rather than asking again. Its invariants become criteria, and what it judges by feel becomes `risk:high`. Its reference material can inform an issue, but never replaces the issue's criteria.
+
    Then fill the gaps. Treat the owner's words as the source of truth, and ask only for what they leave out, recommending nothing yet: usually how they picture using the finished thing, and what would disappoint them. Ask about any placement that's a matter of intent.
 3. **Design with the owner** whatever changes behaviour, keeping the working design in `.factory/design-draft.md` so it can resume in a later session. Don't commit that file. Ideas that only add a line to a planned milestone's scope need no design yet: list them as assumptions.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For taste or intent, ask, with no recommendation or with two truly different options. For anything cheap to change, decide and list it as an assumption the owner can veto. Look up anything the repo can answer.
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place until no marks remain.
-   - **If feel can't be settled on paper,** end the design there. Its one issue is a small `risk:high` prototype, and the owner runs `/shape` again after trying it.
+   - **If a question can't be settled on paper,** because it depends on feel or on how systems behave together, end the design there and suggest `/lab <topic>`. The owner runs `/shape` again with the topic's handoff. If the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype instead, and they run `/shape` again after trying it.
 4. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Turn the answers into criteria or `risk:high` flags, or return to step 3.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads `SPEC.md` too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
@@ -46,7 +48,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **Diagrams:** only those worth correcting if the code changed.
    - **Roadmap:** see [Roadmap](#roadmap).
 
-   Delete the draft, then commit and push `SPEC.md` to `main`, because milestone branches start from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
+   If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Delete the draft, then commit and push `SPEC.md` to `main`, because milestone branches start from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
 6. **Split into issues and agree the changeset (gate 2).**
    - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to `main` or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line.
