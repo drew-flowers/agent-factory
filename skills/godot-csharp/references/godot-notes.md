@@ -82,4 +82,7 @@ Without the conditions in `templates/game.csproj`, `ExportRelease` builds contai
 
 - Commit `.uid` and `.import` files. Godot generates them beside sources, and they hold identity and import settings. Don't commit `.godot/`.
 - A `.gdignore` in a directory hides it from Godot's importer. `capture.sh` adds one to `out/`, otherwise captured frames get imported.
+- `FileAccess.GetFileAsString` decodes as UTF-8 and logs `Unicode parsing error` once per invalid byte, before your code sees the text. To read a file that may hold anything, such as a save, read it with `FileAccess.GetFileAsBytes` and decode it yourself.
+- A gdUnit4 logger that overrides only `_LogError` doesn't see that `Unicode parsing error` output, which arrives through `_LogMessage` with `error` true. Override both, or a "no error is logged" test can pass while errors print.
+- .NET's `int.TryParse` accepts trailing NUL characters, even with `NumberStyles.None`, and `string.Trim()` doesn't remove them. To accept only a plain non-negative integer, check that every character is an ASCII digit (`char.IsAsciiDigit`) before parsing.
 - Import defaults suit pixel art: `compress/mode=0` (Lossless), no mipmaps. Nearest filtering comes from `rendering/textures/canvas_textures/default_texture_filter=0`.
