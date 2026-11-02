@@ -10,7 +10,7 @@ What every topic shares. `/lab` keeps this current; `/shape` reads it.
 
 | system | state | status | topic |
 |---|---|---|---|
-| <water> | <volume per cell> | <adopted / deferred / stubbed> | <fire-and-water> |
+| <water> | <volume per cell> | <adopted / deferred / stubbed / parked> | <fire-and-water> |
 
 ## Interaction matrix
 
@@ -30,4 +30,4 @@ Row acts on column. Each cell holds a short rule and its fidelity (scripted, rul
 
 | topic | status |
 |---|---|
-| [<fire-and-water>](topics/<fire-and-water>.md) | <open / ready / handed off> |
+| [<fire-and-water>](topics/<fire-and-water>.md) | <open / parked / ready / handed off> |

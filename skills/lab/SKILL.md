@@ -9,7 +9,7 @@ argument-hint: "[topic or question]"
 
 The factory can only build what someone can describe. Some designs can't be described yet: nobody knows how fire and water should interact until they've seen it, or which of three approaches holds up under load until it's been measured. The lab is where the owner and you find out, in experiments cheap enough to throw away.
 
-You work together. The owner leads the thinking and decides; you widen it, build the experiments and show the evidence. Two things go wrong without care. Topics snowball, because every interaction pulls in another system. And your defaults look like the owner's decisions. So surface every expansion, mark everything you contributed, and let the owner's intent set the depth.
+You work together. The owner leads the thinking and decides; you widen it, build the experiments and show the evidence. Two things go wrong without care. Topics snowball, because every interaction pulls in another system and every disappointing result invites a deeper fix. And your defaults look like the owner's decisions. So surface every expansion, mark everything you contributed, and let the owner's intent set the depth. Your own pull is towards simulating more: resist it, and keep the shallow option in front of the owner.
 
 Topic: $ARGUMENTS
 
@@ -51,13 +51,15 @@ Keep the topic's journal current after every step, not at the end, so a session 
    - **Rule-based:** local rules on simple state. "A wet cell can't ignite."
    - **Simulated:** quantities and thresholds. "Enough water volume removes the fire's oxygen."
 
-   Record each in the matrix. Deeper isn't better. Only rule-based and simulated interactions that raise a question need an experiment.
-6. **Agree an experiment card** (see [Experiment cards](#experiment-cards)) before building anything. One question per card. Offer variants whenever the owner is choosing rather than checking.
-7. **Build and run it.** Build the smallest model that answers the card, putting reusable model code in `sandbox/` and the runner in `experiments/<slug>/`. Keep it seeded and deterministic, run the card's sanity checks and controls before trusting anything, and produce the evidence the card names. See `${CLAUDE_SKILL_DIR}/references/evidence.md` and, for simulations, `${CLAUDE_SKILL_DIR}/references/systems.md`. Stay within the card. If the card turns out to be wrong, stop and agree a new one.
-8. **Review together.** Show the evidence (Read images yourself, and point the owner to files they can open), then say what you saw against the hypothesis. Lead with surprises. The owner decides: answered, revise and rerun, a new card, or drop it. Record the result and decision on the card, copy the evidence the decision rests on into `topics/<slug>/`, and update the catalog, matrix and loops.
+   Record each in the matrix. Deeper isn't better. Only rule-based and simulated interactions that raise a question need an experiment. Fidelity isn't fixed: when a result disappoints, the shallower option is back on the table (step 8).
+6. **Agree an experiment card** (see [Experiment cards](#experiment-cards)) before building anything. One question per card. Offer variants whenever the owner is choosing rather than checking. When the owner asks for the experiment directly ("let's try it"), that's the agreement: write the card with your choices marked `(agent)`, tell the owner what you chose, and build. The owner can still change them at review.
+7. **Build and run it.** Build the smallest model that answers the card, putting reusable model code in `sandbox/` and the runner in `experiments/<slug>/`. Keep it seeded and deterministic, run the card's sanity checks and controls before trusting anything, and produce the evidence the card names. See `${CLAUDE_SKILL_DIR}/references/evidence.md` and, for simulations, `${CLAUDE_SKILL_DIR}/references/systems.md`. Stay within the card. Record small deviations on it, such as a widened parameter range or a tuning choice, and why. Fixing a bug the checks caught is within the card. Any other change to the model ends it: report what you have, and agree a new card. If the card turns out to be wrong, stop and agree a new one.
+8. **Review together.** Show the evidence (Read images yourself, and point the owner to files they can open), then say what you saw against the hypothesis. Lead with surprises. When a result disappoints, offer a scripted or rule-based way to get the outcome alongside any deeper fix, so the owner can choose less depth as easily as more. The owner decides: answered, revise and rerun, a new card, simplify, park, or drop it. Record the result and decision on the card, copy the evidence the decision rests on into `topics/<slug>/`, and update the catalog, matrix and loops.
+
+   **Watch for depth.** Step 4 catches new systems; this catches a topic going deeper on the same one. Before proposing a new mechanism to fix the last result, or once one system has had about three cards, stop and ask the owner whether the topic still serves the intent, and whether the interaction could be scripted or rule-based instead. The owner may go on, simplify, or **park** it: a parked topic or system keeps a **Resume** note in its journal (where it stopped, what was tried, what to try next) and its status in `LAB.md` becomes `parked`.
 9. **Graduate** when the topic is ready (below). Write its handoff, set its status to `ready`, and tell the owner to run `/shape <topic>`. Shape sets it to `handed off`.
 
-Not every topic reaches step 9. A topic that answers "no, keep it simple" is a good result: record the decision and close it.
+Not every topic reaches step 9. A topic that answers "no, keep it simple" is a good result: record the decision and close it. A topic parked to come back to later is a good result too.
 
 ## Ready for shape
 
@@ -86,7 +88,8 @@ Write the handoff in the journal:
 - **Model:** what's in, what's faked, what's left out.
 - **Variants:** what's compared side by side, if anything.
 - **Evidence:** what gets produced, e.g. 20 seeds × 3 variants as a contact sheet, a chart of burning cells per tick.
-- **Checks:** what must always hold (water volume is conserved), and the control (the same run without water).
+- **Checks:** what must always hold (water volume is conserved), every run ending before the tick cap, and the control (the same run without water).
+- **Deviations:** anything run differently from the card, and why. Leave out if none.
 - **Time-box:** when to stop and report, answered or not.
 - **Result:** after the run, what we saw, linking the evidence.
 - **Decision:** the owner's call.
@@ -97,9 +100,9 @@ Write the handoff in the journal:
 `LAB.md` holds what every topic shares. Keep it short, because every session reads it.
 
 - **Intent:** what the product is and how deep it wants to go, in the owner's words.
-- **Systems:** each system with its state, status (adopted, deferred, stubbed) and the topic that owns it.
+- **Systems:** each system with its state, status (adopted, deferred, stubbed, parked) and the topic that owns it.
 - **Interaction matrix:** row acts on column. Each cell holds a short rule and its fidelity, `—` for no interaction by decision, or `?` for not yet explored. A `?` is a question for a future topic. A row or column of `—` is a system nothing interacts with, which is worth asking about when emergence is the goal.
 - **Feedback loops:** each loop as a chain of effects, marked reinforcing or balancing, with the experiment that confirmed it. A reinforcing loop with nothing to balance it is a runaway.
-- **Topics:** each topic's status: open, ready or handed off.
+- **Topics:** each topic's status: open, parked, ready or handed off.
 
 Sketch diagrams in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the files. If the session can publish a private page the owner can comment on, offer it for a dense matrix or a contact sheet, but don't depend on it.
