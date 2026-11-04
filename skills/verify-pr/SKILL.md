@@ -16,6 +16,16 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 2. **Check out the PR's exact commit:** `gh pr checkout <PR> && git fetch --tags origin`, then record `git rev-parse HEAD`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
+
+   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build:
+
+   ```bash
+   git worktree add --detach /tmp/base-<PR> "$(git merge-base origin/<base> HEAD)"
+   git -C /tmp/base-<PR> checkout <latest acceptance tag> -- <ACCEPTANCE_DIR>
+   bash .factory/check.sh /tmp/base-<PR>; git worktree remove --force /tmp/base-<PR>
+   ```
+
+   The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
 5. **Judge any amended tests.** Tests are locked at `acceptance/<N>`, and each fix to them is relocked as `acceptance/<N>.1`, `.2`. If `git tag -l "acceptance/<N>.*"` lists any, read each reason (`git tag -l --format='%(refname:short): %(contents)' "acceptance/<N>.*"`) and the change (`git diff acceptance/<N> <latest> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
 6. **Read the diff** (`gh pr diff <PR>`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
 7. **Record the verdict** as a PR comment, with this exact last line, using the commit from step 2:

@@ -61,7 +61,19 @@ else
     done <<<"$(git diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
-  verdict="$(q comments '.comments[].body' | tr -d '\r' | grep -E "^factory-verdict: [a-z]+ $head$" | tail -1 | awk '{print $2}')"
+  # A verdict counts for the head it names, or for an earlier head with the same patch: a rebase that
+  # only moved the base changes the commit but not what the verifier judged. Context lines count, so a
+  # rebase onto neighbouring changes needs a fresh verdict. The check below still runs on the new head.
+  patch() { git diff "$(git merge-base "origin/$base" "$1")" "$1" | git patch-id --stable | awk '{print $1}'; }
+  verdicts="$(q comments '.comments[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
+  verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
+  if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
+    now="$(patch "$head")"
+    while read -r _ v sha; do
+      git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+      [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
+    done < <(tac <<<"$verdicts")
+  fi
   case "$verdict" in
     pass) ;;
     human) ask "verifier says this needs a person" ;;

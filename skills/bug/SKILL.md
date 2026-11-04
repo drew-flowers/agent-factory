@@ -1,0 +1,46 @@
+---
+name: bug
+description: Turn something the owner saw go wrong into a ready GitHub issue, without the design gates of /shape, when it breaks behaviour the owner already approved. Reproduces it first, quotes the criterion or SPEC.md line it breaks, and files it where it will be built. Use when the owner reports a bug, a regression or something that stopped working.
+disable-model-invocation: true
+argument-hint: "[what you saw]"
+---
+
+# Bug
+
+The owner approves what "done" means in `/shape`. A bug is behaviour that contradicts something they already approved: a criterion on a closed issue, or a line in `SPEC.md`. Because "done" is already agreed, a bug needs no design and no gates, only proof that it's real and a pointer to what it breaks. Anything else the owner reports is a design question, however much it looks like a bug, and belongs in `/shape`.
+
+Report: $ARGUMENTS
+
+## Workflow
+
+1. **Read** `SPEC.md`, `CLAUDE.md` and `.factory/config`. If there's no `.factory/config`, the factory isn't set up: tell the owner to run `/shape` and stop.
+2. **Reproduce it** on `main`, or on the milestone branch if the report came from a milestone review, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a frame. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
+3. **Find what it breaks.** Search closed issues' criteria (`gh issue list --state closed --json number,title,body,milestone`) and `SPEC.md` for the behaviour, and quote the line with its source.
+   - **Nothing covers it, or the line could be read either way:** it's a gap in the design, not a bug. Tell the owner, quote what comes closest, and suggest `/shape <the report>`. Stop.
+   - **The issue it breaks is still open:** its PR hasn't merged, so the verifier will judge that criterion. Tell the owner, comment the reproduction on that issue, and stop.
+   - **An older acceptance test passes while the behaviour is wrong:** that test misreads its criterion. File the bug as below, and say so in the issue, because the fix may need the owner (`work-issue` can't change another issue's tests).
+4. **File it.** Make sure the label exists (`gh label create type:bug --color D73A4A --description "Breaks behaviour the owner approved" --force`), then create the issue in the format `/shape` uses:
+
+   ```markdown
+   ## Goal
+   Fix: <the symptom, in the owner's words>. It breaks #<N>: "<quoted criterion>" (or SPEC.md: "<quoted line>").
+
+   ## Acceptance criteria
+   - [ ] Given <the reproduction>, when <action>, then <what the quoted line requires>.
+   - [ ] Any neighbouring case the same cause would break, as found while reproducing.
+
+   ## Out of scope
+   Anything the quoted line doesn't require.
+
+   ## Reproduction
+   The exact steps or command, and what it showed.
+
+   ## Depends on
+   none
+   ```
+
+   Criteria follow `/shape`'s rules: observable from outside, pass or fail without opinion. Copy the broken issue's risk label, and use `risk:high` when unsure.
+5. **Place it.**
+   - The broken issue's milestone is still open (being built or in review): file it in that milestone, `gh issue create --milestone "<title>" --label factory:ready --label type:bug --label risk:<level>`.
+   - Otherwise: file it with no milestone, so its PR targets `main`.
+6. **Tell the owner** what you filed, the line it breaks, and how it'll be built: `/work-issue <N>` now, or the next `/loop /run-milestone <M>` if it's in a milestone. A milestone already in review needs the loop run again, which updates its PR.
