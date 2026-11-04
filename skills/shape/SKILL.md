@@ -51,7 +51,7 @@ The request can be anything from one small change to a whole project or a brain 
    If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Delete the draft, then commit and push `SPEC.md` to `main`, because milestone branches start from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
 6. **Split into issues and agree the changeset (gate 2).**
    - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to `main` or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
-   - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line.
+   - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` is above 1, fill in each issue's **Touches** so independent issues can be built together.
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Adjust it. Change nothing until they agree.
 7. **Apply it.**
    - Close any GitHub milestone whose branch has merged into `main` (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
@@ -116,7 +116,12 @@ What this issue doesn't do.
 
 ## Depends on
 #12, or "none".
+
+## Touches
+Only when `.factory/config` sets `PARALLEL` above 1: the paths or globs this issue will likely change.
 ```
+
+`run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a main scene or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
 
 ## Acceptance criteria
 

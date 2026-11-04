@@ -8,7 +8,7 @@ argument-hint: "[milestone-number]"
 
 The owner designs and reviews deliverables. You do the coordination in between, so they never start an issue or approve one. Milestone: $ARGUMENTS.
 
-Each run handles one issue, so it can resume after a crash and is suited to `/loop /run-milestone <M>`. Under `/loop`, run again straight away until a stop below says to end the loop.
+Each run handles one batch of issues, so it can resume after a crash and is suited to `/loop /run-milestone <M>`. Under `/loop`, run again straight away until a stop below says to end the loop. A batch is one issue unless `.factory/config` sets `PARALLEL` above 1; a missing setting means 1.
 
 ## Each run
 
@@ -24,13 +24,27 @@ Each run handles one issue, so it can resume after a crash and is suited to `/lo
    - Milestones are built one at a time, in roadmap order. If another `milestone-*` branch isn't merged into `main` (`git merge-base --is-ancestor origin/<branch> origin/main` fails), tell the owner which, and end the loop.
    - If `milestone-<M>` doesn't exist yet, cut it from `main` now, so it starts current: `git push origin origin/main:refs/heads/milestone-<M>`.
 
-2. **Pick an issue.**
-   - An open issue labelled `factory:in-progress` or `factory:review` means an earlier run stopped part way. Resume it.
-   - Otherwise take the lowest-numbered open `factory:ready` issue whose `Depends on` issues are all closed.
+2. **Pick the batch.**
+   - Open issues labelled `factory:in-progress` or `factory:review` mean an earlier run stopped part way. They're the batch: resume them all.
+   - Otherwise take open `factory:ready` issues whose `Depends on` issues are all closed, `type:bug` first, then lowest-numbered.
    - Skip `factory:needs-human` issues and anything that depends on them.
+   - With `PARALLEL` above 1, add issues to the batch in that order, up to `PARALLEL`, while each one's **Touches** overlaps no other's in the batch. An issue with no **Touches** goes in a batch of its own.
 
-3. **Build it.** Invoke the `work-issue` skill with the issue number, in this session, so `verify-pr` can still fork its own fresh context. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on.
-4. **Report** one line: the issue, the gate result, and any flags. Then start the next run.
+3. **Build it.** With one issue, invoke the `work-issue` skill with its number, in this session, so `verify-pr` can still fork its own fresh context. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on. With more than one, see [Building a batch](#building-a-batch).
+4. **Report** one line per issue: the issue, the gate result, and any flags. Then start the next run.
+
+## Building a batch
+
+Builders work in parallel, each in its own checkout. You verify and gate one PR at a time, because the verifier needs its own fresh context and each merge moves the branch the next PR has to sit on.
+
+1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
+2. **As each PR arrives**, invoke `verify-pr` with it, in this session.
+   - **Pass:** run `merge-gate.sh <PR>`. If it says the branch is behind, rebase it in its worktree (`git rebase origin/milestone-<M>`, then `git push --force-with-lease`) and run the gate again. A rebase that leaves the patch unchanged keeps the verdict; the gate says so. If the patch changed, verify it again. If the rebase conflicts, abort it and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
+   - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. `work-issue`'s rules on converging and escalating still decide when to stop: four failed rounds, a finding that comes back, or a fix that would reinterpret a criterion.
+   - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
+3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
+
+Never write to a builder's branch except to rebase it as above, and never fix code yourself: the builder and the verifier stay separate.
 
 ## When nothing is left to pick
 
@@ -61,7 +75,7 @@ Each run handles one issue, so it can resume after a crash and is suited to `/lo
    check: pass
    ```
 
-The owner merges the milestone PR, with a merge commit, or sends changes back through `/shape` as new issues in the same milestone. Never merge it yourself.
+The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 
 ## Notify
 
