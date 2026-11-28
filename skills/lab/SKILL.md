@@ -1,13 +1,13 @@
 ---
 name: lab
-description: Explore a design with the owner before it's ready for /shape. Enumerate the things involved and how they interact, choose how deep each interaction goes, then agree, build and review small throwaway experiments until the design can be written as testable criteria. The lab keeps a system catalog, an interaction matrix and a journal per topic, so the work builds up across sessions. Use when the owner wants to explore, whiteboard, spike, prototype or try out an idea, a mechanic or how systems interact, or when /shape finds a question it can't settle on paper.
+description: Explore a design with the owner before it's ready for /shape. Enumerate the things involved and how they interact, choose how deep each interaction goes, then agree, build and review small throwaway experiments until the design can be written as testable criteria. The lab keeps a system catalog, an interaction matrix and a journal per topic, so the work builds up across sessions. Use when the owner wants to explore, whiteboard, spike, prototype or try out an idea, a behaviour or how systems interact, or when /shape finds a question it can't settle on paper.
 disable-model-invocation: true
 argument-hint: "[topic or question]"
 ---
 
 # Lab
 
-The factory can only build what someone can describe. Some designs can't be described yet: nobody knows how fire and water should interact until they've seen it, or which of three approaches holds up under load until it's been measured. The lab is where the owner and you find out, in experiments cheap enough to throw away.
+The factory can only build what someone can describe. Some designs can't be described yet: nobody knows whether retries will rescue a struggling service or bury it until they've seen it, or which of three approaches holds up under load until it's been measured. The lab is where the owner and you find out, in experiments cheap enough to throw away.
 
 You work together. The owner leads the thinking and decides; you widen it, build the experiments and show the evidence. Two things go wrong without care. Topics snowball, because every interaction pulls in another system and every disappointing result invites a deeper fix. And your defaults look like the owner's decisions. So surface every expansion, mark everything you contributed, and let the owner's intent set the depth. Your own pull is towards simulating more: resist it, and keep the shallow option in front of the owner.
 
@@ -33,7 +33,7 @@ If there's no lab, ask the owner where it goes: a directory in the product repo,
 
 Lab code is evidence, not product code. It never reaches the product except as decisions, invariants and reference material carried by `/shape`. Make sure the product can't pick it up by accident:
 
-- The product build must not compile it. For example, .NET projects compile every `.cs` file below them, so exclude the lab (`<Compile Remove="lab/**" />`) or keep it outside the project folder. Godot scans everything under `res://`, so put an empty `.gdignore` in the lab directory.
+- The product build must not compile it. For example, .NET projects compile every `.cs` file below them, so exclude the lab (`<Compile Remove="lab/**" />`) or keep it outside the project folder. Tools that scan the whole tree, such as bundlers, test runners and linters, need the lab excluded too.
 - If the product has `.factory/config`, add the lab path to `PROTECTED`, so factory PRs that touch it wait for the owner.
 
 The setup script adds a `## Lab` section to the product's `CLAUDE.md` that tells every agent the same.
@@ -45,11 +45,11 @@ Keep the topic's journal current after every step, not at the end, so a session 
 1. **Read** `LAB.md`, the topic's journal if one exists (then resume where it stopped), the journals of topics that share its systems, and `SPEC.md`'s intent if the product has one. Start a new journal from `${CLAUDE_SKILL_DIR}/templates/topic.md`.
 2. **Frame it.** Agree the topic and the question in one or two sentences. Anchor it to intent: what kind of product this is and how much depth it wants. If `LAB.md` has no intent yet, get it now in the owner's words, because every later choice is judged against it.
 3. **Diverge.** Enumerate the properties of each thing involved, then how each pair interacts. The owner leads. Add breadth: how the real-world thing behaves, how other designs have handled it, edge cases, and how a user could abuse it. Write it in the journal, marking each item you added with `(agent)`, so the owner can see what's theirs.
-4. **Watch for expansion.** When an interaction pulls in a new system (water and fire pull in temperature, then steam, then weather), name it and ask the owner to **adopt** it, **defer** it, or **stub** it as a fixed rule for now. Record the answer in `LAB.md`'s catalog. Never let a topic grow silently.
+4. **Watch for expansion.** When an interaction pulls in a new system (retries pull in rate limiting, then backoff, then autoscaling), name it and ask the owner to **adopt** it, **defer** it, or **stub** it as a fixed rule for now. Record the answer in `LAB.md`'s catalog. Never let a topic grow silently.
 5. **Set the fidelity** of each interaction with the owner. This is intent, not yours to choose:
-   - **Scripted:** a fixed outcome. "The bucket puts out the fire." It needs a decision, not an experiment.
-   - **Rule-based:** local rules on simple state. "A wet cell can't ignite."
-   - **Simulated:** quantities and thresholds. "Enough water volume removes the fire's oxygen."
+   - **Scripted:** a fixed outcome. "A failed job is retried once." It needs a decision, not an experiment.
+   - **Rule-based:** local rules on simple state. "A job that fails three times goes to the dead-letter queue."
+   - **Simulated:** quantities and thresholds. "Retries back off with jitter, and the rate limiter sheds load above its threshold."
 
    Record each in the matrix. Deeper isn't better. Only rule-based and simulated interactions that raise a question need an experiment. Fidelity isn't fixed: when a result disappoints, the shallower option is back on the table (step 8).
 6. **Agree an experiment card** (see [Experiment cards](#experiment-cards)) before building anything. One question per card. Offer variants whenever the owner is choosing rather than checking. When the owner asks for the experiment directly ("let's try it"), that's the agreement: write the card with your choices marked `(agent)`, tell the owner what you chose, and build. The owner can still change them at review.
@@ -73,7 +73,7 @@ Write the handoff in the journal:
 
 - **Intent:** the owner's words, quoted.
 - **Decisions:** including fidelity per interaction, and what was deferred or stubbed.
-- **Invariants:** testable properties with bounds and how to measure them. "Across 500 seeds, no single fire burns more than 60% of a forest."
+- **Invariants:** testable properties with bounds and how to measure them. "Across 500 seeds, queue depth never exceeds 10,000 jobs after a 60-second outage."
 - **Parameters:** the ranges that worked, and what broke outside them.
 - **Judged by feel:** what tests can't prove.
 - **Reference:** for hard-won results only, the algorithm as pseudocode or a short spec, with the lab path and commit. It informs the issues and never replaces their criteria.
@@ -82,13 +82,13 @@ Write the handoff in the journal:
 ## Experiment cards
 
 ```markdown
-### E3: Does a bucket of water put out a burning cell?
+### E3: Does exponential backoff prevent a retry storm after an outage?
 - **Question:** one question, answerable by this experiment alone.
 - **Expect:** if the idea holds, we'll see …; if not, we'll see ….
 - **Model:** what's in, what's faked, what's left out.
 - **Variants:** what's compared side by side, if anything.
-- **Evidence:** what gets produced, e.g. 20 seeds × 3 variants as a contact sheet, a chart of burning cells per tick.
-- **Checks:** what must always hold (water volume is conserved), every run ending before the tick cap, and the control (the same run without water).
+- **Evidence:** what gets produced, e.g. 20 seeds × 3 variants as a contact sheet, a chart of queue depth per tick.
+- **Checks:** what must always hold (every job is completed, failed or still queued, never lost), every run ending before the tick cap, and the control (the same run without retries).
 - **Deviations:** anything run differently from the card, and why. Leave out if none.
 - **Time-box:** when to stop and report, answered or not.
 - **Result:** after the run, what we saw, linking the evidence.

@@ -37,4 +37,4 @@ else
   sed "s|LAB_PATH|$WHERE|" "$T/CLAUDE-lab.md" >> "$PRODUCT/CLAUDE.md"
   echo "added the ## Lab section to $PRODUCT/CLAUDE.md"
 fi
-echo "Next: keep the product build and engine from picking up the lab, and add it to PROTECTED in .factory/config if there is one."
+echo "Next: keep the product build and tooling from picking up the lab, and add it to PROTECTED in .factory/config if there is one."
