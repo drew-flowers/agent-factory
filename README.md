@@ -1,22 +1,78 @@
-# Dev skills
+# Agent factory
 
-Development skills for Claude Code, packaged as a plugin.
+A spec-driven software factory for Claude Code, packaged as a plugin.
+
+Most teams use coding agents one prompt at a time, with a person watching each step. This plugin turns the agent into a delivery process instead. You approve what "done" means, the factory builds and proves each piece of work without you, and you review the result once, as a single pull request per milestone.
+
+The hard part isn't getting an agent to write code. It's trusting the result when nobody watched it being written. Every skill here exists to make that trust earned rather than assumed.
+
+## How it works
+
+```mermaid
+flowchart LR
+    idea([Idea or brain dump]) --> lab["/lab<br/>explore what can't<br/>be settled on paper"]
+    idea --> shape
+    lab -- ready topic --> shape["/shape<br/>design, roadmap,<br/>testable issues"]
+    shape -- "gate 1: design<br/>gate 2: issues" --> owner1{{Owner approves}}
+    owner1 --> run["/run-milestone<br/>coordinates issues"]
+    run --> work["/work-issue<br/>tests first, locked,<br/>then implementation"]
+    work --> verify["/verify-pr<br/>fresh context,<br/>records a verdict"]
+    verify -- fail --> work
+    verify -- pass --> gate["merge-gate.sh<br/>fixed rules"]
+    gate --> run
+    run -- milestone done --> review{{Owner reviews<br/>one milestone PR}}
+    review -- broke something approved --> bug["/bug"] --> run
+    review -- wants something new --> shape
+```
 
 | skill | what it does |
 |---|---|
-| [aseprite-pixel-art](skills/aseprite-pixel-art/SKILL.md) | Pixel-art sprites and animations via headless Aseprite Lua, held to a project design doc with automated style checks and canon comparison. Requires Aseprite ≥ 1.3 and bash (Git Bash on Windows). |
-| [godot-csharp](skills/godot-csharp/SKILL.md) | Build and verify 2D Godot .NET games in C# from the command line: failure checks, hand-written scenes, API lookup, tests and frame capture. Requires Godot 4 .NET (verified on 4.7.2), .NET 8 SDK and bash. |
-| [aseprite-to-godot](skills/aseprite-to-godot/SKILL.md) | Turn Aseprite files into Godot SpriteFrames, keeping tags, timing and playback direction. Requires both skills above. |
 | [lab](skills/lab/SKILL.md) | Explore a design with the owner before it's ready for shape: enumerate systems and how they interact, choose how deep each goes, and build and review small throwaway experiments. Keeps a system catalog, interaction matrix and topic journals across sessions. |
-| [shape](skills/shape/SKILL.md) | Turn what you want, from one change to a brain dump for a whole project, into an agreed design, an ordered roadmap of milestones, and testable GitHub issues for the next one. Rework the plan or existing issues whenever your picture changes. Requires `gh`. |
+| [shape](skills/shape/SKILL.md) | Turn what you want, from one change to a brain dump for a whole project, into an agreed design, an ordered roadmap of milestones, and testable GitHub issues for the next one. Rework the plan or existing issues whenever your picture changes. |
 | [bug](skills/bug/SKILL.md) | File a bug against what you already approved: reproduce it, quote the criterion it breaks, and queue a fix whose tests must fail before it. Anything not covered goes to shape. |
 | [run-milestone](skills/run-milestone/SKILL.md) | Work through a milestone without you, one issue at a time or several in parallel when they touch different files, then open one PR for you to review. Run it with `/loop`. |
 | [work-issue](skills/work-issue/SKILL.md) | Build one issue to a PR: acceptance tests first and locked, then implementation, then a fixed-rule merge gate. |
 | [verify-pr](skills/verify-pr/SKILL.md) | Check a PR against its issue in a fresh context and record a verdict for the gate. |
 
-## Install
+## Design principles
+
+Each rule exists to stop a specific way that autonomous agents fail.
+
+- **The owner approves twice, and only twice.** Once when the design and issues are agreed, and once at the milestone review. Everything between is the factory's job, so acceptance criteria matter more than any later code review.
+- **Agent defaults must not pass for owner decisions.** The likeliest failure is a product that passes every check and still isn't what the owner pictured. `/shape` and `/lab` mark everything the agent invented, so the owner can see what's theirs and what isn't.
+- **Tests are written first, then locked.** Acceptance tests come from the issue alone, must fail before implementation, and are tagged before any code is written. A hook blocks edits to them, and the merge gate checks their contents. If code and test disagree, the code changes. Fixing a genuinely broken test is allowed, twice, and every amendment is judged by the verifier.
+- **Nobody grades their own work.** `verify-pr` runs in a forked context with no plan or history, and judges the PR against the issue alone. The builder never fixes code to satisfy itself, and the verifier never fixes anything.
+- **A PR can't change its own rules.** `merge-gate.sh` is a script, not a model. It reads its config and check command from the main branch, so nothing in the PR under review can weaken the gate.
+- **Report only what makes the product wrong.** A reviewer told to find problems always finds something, and fixing every remark adds needless code. The verifier skips style and reports correctness.
+- **When unsure, ask a person.** Anything judged by feel, or that can't be cheaply undone, is `risk:high` and waits for the owner. A verdict the verifier can't prove is `human`, never `pass`.
+- **Escalate decisions, not questions.** An agent that's stuck, or would have to reinterpret a criterion, stops and asks. An agent whose question is already answered by the issue, the spec or the code takes that answer and keeps going.
+- **Scope doesn't move mid-flight.** Once an issue starts, its criteria are fixed. New requests are collected for the next `/shape`, not squeezed into the current PR.
+
+## Quick start
+
+Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a GitHub remote, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in.
 
 ```
-/plugin marketplace add drew-flowers/dev-skills
-/plugin install dev-skills@dev-skills
+/plugin marketplace add drew-flowers/agent-factory
+/plugin install agent-factory@agent-factory
 ```
+
+Then, in your project:
+
+1. Run `/shape <what you want>`. On first run it sets up the factory: `.factory/config`, a test-lock hook, labels and a `## Factory` section in `CLAUDE.md`.
+2. Fill in `.factory/check.sh` with your project's real verification command (build, lint, tests). The whole factory trusts this one command, so make it strict.
+3. Work through the design with `/shape`. It writes `SPEC.md`, a roadmap of milestones, and issues with testable acceptance criteria for the first one.
+4. Run `/loop /run-milestone <M>`, and come back to one pull request.
+
+`.factory/config` controls auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.
+
+## Limitations
+
+- **Claude Code only.** The skills rely on Claude Code features such as forked contexts, hooks and `/loop`.
+- **GitHub only.** Issues, milestones, labels and PRs are the factory's state, through `gh`.
+- **It's only as good as the check.** If `.factory/check.sh` doesn't catch a failure, nothing downstream will. Domain skills that make failures visible, for a game engine or a UI stack, are worth pairing with it.
+- **Taste still needs a person.** The factory flags work judged by feel for the owner instead of pretending to prove it.
+
+## License
+
+[MIT](LICENSE)
