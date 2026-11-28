@@ -1,9 +1,0 @@
-# Analyzer exceptions. Every rule is on as an error (see the .csproj); each exception here needs a
-# reason it's wrong for this project, never that it's loud. Prefer a narrow scope or a commented
-# #pragma at the line over a project-wide switch.
-root = true
-
-[test/**.cs]
-# gdUnit4 only discovers test suites in non-static classes (verified on gdUnit4.api 5.1.0-rc6), so a
-# suite whose tests are all static can't follow this rule's advice to make the class static.
-dotnet_diagnostic.CA1052.severity = none
