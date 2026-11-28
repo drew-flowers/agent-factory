@@ -1,14 +1,14 @@
 # Systems and simulation
 
-Notes for experiments where several systems share state and act on each other, such as an environmental simulation on a grid. The aim is evidence you can trust: a bug in a simulation looks exactly like emergence.
+Notes for experiments where several systems share state and act on each other, such as a job queue with retries, rate limiting and autoscaling. The aim is evidence you can trust: a bug in a simulation looks exactly like emergence.
 
 ## Build the model to be trusted
 
-- **Separate the model from its presentation.** The model is plain data and rules with no engine, UI or clock in it. Runners, image writers and viewers sit on top. This keeps experiments fast and headless, and it's the shape most simulation-heavy products want anyway.
-- **Advance in fixed ticks, not frames.** Keep the model deterministic, with a seeded random source passed in rather than a global one, so a seed and a tick count reproduce any result.
-- **Update from a snapshot.** Read the old grid and write a new one (double buffering). Updating in place makes results depend on scan order, which shows up as spread that leans one way.
-- **Use units and keep track of quantities.** Water volume, heat and fuel should be conserved, or change only through named sources and sinks. A total that drifts is a bug. Check it every tick as a sanity check.
-- **Limit rates per tick.** Nothing should move further than one cell, or transfer more than a cell holds, in one tick. Breaking this causes oscillation and values going negative. Take smaller steps, or move a fraction of the difference per tick.
+- **Separate the model from its presentation.** The model is plain data and rules with no framework, UI or clock in it. Runners, image writers and viewers sit on top. This keeps experiments fast and headless, and it's the shape most simulation-heavy products want anyway.
+- **Advance in fixed ticks, not wall-clock time.** Keep the model deterministic, with a seeded random source passed in rather than a global one, so a seed and a tick count reproduce any result.
+- **Update from a snapshot.** Read the old state and write a new one (double buffering). Updating in place makes results depend on update order, which shows up as a bias towards whatever updates first.
+- **Use units and keep track of quantities.** Jobs, requests and capacity should be conserved, or change only through named sources and sinks. A total that drifts is a bug. Check it every tick as a sanity check.
+- **Limit rates per tick.** Nothing should transfer more than its source holds in one tick: a queue can't release more jobs than it contains, and a worker can't finish more than its capacity. Breaking this causes oscillation and values going negative. Take smaller steps, or move a fraction of the difference per tick.
 - **Start with the fewest systems that answer the question.** Stub everything else as a fixed rule, and say so on the card.
 
 ## Check that systems really interact
@@ -17,18 +17,18 @@ Notes for experiments where several systems share state and act on each other, s
 - **Sweep the key parameters.** Interesting behaviour usually sits in a band between "nothing happens" and "everything happens". Find the band's edges and record them as the parameter range in the handoff.
 - **Look for runaways.** Chart every reinforcing loop's quantity per tick. Growth without a ceiling means a balancing loop is missing or too weak.
 - **Look for dead equilibria.** If every run settles into the same state quickly, the systems are balancing each other out. That may be fine for the product's intent, or may be a disappointment, so ask.
-- **Test across many seeds,** and look at the outliers as well as the average. The worst seed is often the one a player will find.
-- **Check that every run settled.** A run stopped by the tick cap gives a lower bound, not a result: a fire still burning at the cap has spread *at least* this far. Set the cap well above the slowest run, record whether each run ended on its own, and report any that didn't as lower bounds. Keep "how far" and "how fast" as separate measures.
+- **Test across many seeds,** and look at the outliers as well as the average. The worst seed is often the one production will find.
+- **Check that every run settled.** A run stopped by the tick cap gives a lower bound, not a result: a backlog still growing at the cap is *at least* this deep. Set the cap well above the slowest run, record whether each run ended on its own, and report any that didn't as lower bounds. Keep "how much" and "how fast" as separate measures.
 
 ## Turn findings into invariants
 
 The handoff's invariants are what the factory will test. Write each as a measurable property with bounds:
 
-- **Conservation:** "Total water changes only by rain and evaporation, to within rounding."
-- **Bounds:** "Across 500 seeds, no single fire burns more than 60% of a forest."
-- **Recovery:** "A burned area regrows to 50% cover within 2,000 ticks."
-- **Guarantees:** "Every generated river reaches the map edge or a lake."
-- **Interaction:** "Wet cells never ignite."
+- **Conservation:** "Jobs submitted always equal jobs completed, dead-lettered and still queued."
+- **Bounds:** "Across 500 seeds, queue depth never exceeds 10,000 jobs."
+- **Recovery:** "After a 60-second outage, p95 latency returns under 200 ms within 2,000 ticks."
+- **Guarantees:** "Every job reaches a final state: completed or dead-lettered."
+- **Interaction:** "A job in the dead-letter queue is never retried."
 
 Each needs the seeds, tick counts and parameter values to measure it, or a test can't reproduce it.
 
@@ -37,6 +37,6 @@ Each needs the seeds, tick counts and parameter values to measure it, or a test 
 Draw each loop as a chain of effects, with `+` where more of one thing means more of the next and `-` where it means less. A loop with an even number of `-` links reinforces; with an odd number it balances.
 
 ```
-heat --(+)--> ignition --(+)--> fire --(+)--> heat           reinforcing
-fire --(+)--> fuel burned --(-)--> fuel --(+)--> fire       balancing
+failures --(+)--> retries --(+)--> load --(+)--> failures         reinforcing
+queue depth --(+)--> workers --(-)--> queue depth                 balancing
 ```

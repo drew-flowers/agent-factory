@@ -71,8 +71,8 @@ A `## Roadmap` section in `SPEC.md` holds the whole plan as an ordered list of m
 
 ```markdown
 ## Roadmap
-1. **Core loop**: done when you can play one level start to finish.
-   Scope: movement, one enemy, win and lose. Not: menus, saving.
+1. **Core flow**: done when a new user can sign up and create their first project.
+   Scope: sign-up, email confirmation, one project type. Not: teams, billing.
 2. **Progression**: done when ...
 
 ### Later
@@ -121,15 +121,15 @@ What this issue doesn't do.
 Only when `.factory/config` sets `PARALLEL` above 1: the paths or globs this issue will likely change.
 ```
 
-`run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a main scene or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
+`run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
 
 ## Acceptance criteria
 
 An agent will turn each criterion into a test without seeing how the code gets written. So each one must be observable from outside and pass or fail without opinion.
 
-- Good: "When the player's health reaches 0, the game-over screen shows within one frame."
-- Too vague: "The game handles death properly."
-- Too implementation-specific: "`Player.Die()` calls `GameManager.End()`."
+- Good: "When the user submits the sign-up form with an empty email, an error shows beside the field and no account is created."
+- Too vague: "The form handles bad input properly."
+- Too implementation-specific: "`SignupForm.Submit()` calls `EmailValidator.Check()`."
 
 Include failure and boundary cases. If a criterion can't be tested automatically, say how a person would judge it, and label the issue `risk:high`.
 

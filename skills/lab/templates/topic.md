@@ -32,7 +32,7 @@ Items marked `(agent)` were added by the agent. Everything else is the owner's.
 
 | interaction | fidelity | why |
 |---|---|---|
-| <water → fire> | <scripted / rule-based / simulated> | <intent it serves> |
+| <retries → queue> | <scripted / rule-based / simulated> | <intent it serves> |
 
 ## Experiments
 

@@ -10,24 +10,24 @@ What every topic shares. `/lab` keeps this current; `/shape` reads it.
 
 | system | state | status | topic |
 |---|---|---|---|
-| <water> | <volume per cell> | <adopted / deferred / stubbed / parked> | <fire-and-water> |
+| <retries> | <attempts per job> | <adopted / deferred / stubbed / parked> | <retry-storms> |
 
 ## Interaction matrix
 
 Row acts on column. Each cell holds a short rule and its fidelity (scripted, rule-based, simulated), `—` for none by decision, or `?` for not yet explored.
 
-| | <water> | <fire> |
+| | <retries> | <queue> |
 |---|---|---|
-| **<water>** | — | <douses when volume ≥ threshold (simulated)> |
-| **<fire>** | ? | — |
+| **<retries>** | — | <re-enqueues failed jobs after backoff (simulated)> |
+| **<queue>** | ? | — |
 
 ## Feedback loops
 
-- **<Fire spread>** (reinforcing, confirmed by <fire-and-water> E2): fire heats neighbours → neighbours ignite → more fire.
-- **<Fuel burnout>** (balancing, ?): fire consumes fuel → less fuel → fire dies.
+- **<Retry storm>** (reinforcing, confirmed by <retry-storms> E2): failures → retries → more load → more failures.
+- **<Autoscaling>** (balancing, ?): deeper queue → more workers → shallower queue.
 
 ## Topics
 
 | topic | status |
 |---|---|
-| [<fire-and-water>](topics/<fire-and-water>.md) | <open / parked / ready / handed off> |
+| [<retry-storms>](topics/<retry-storms>.md) | <open / parked / ready / handed off> |

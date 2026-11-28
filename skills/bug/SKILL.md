@@ -14,7 +14,7 @@ Report: $ARGUMENTS
 ## Workflow
 
 1. **Read** `SPEC.md`, `CLAUDE.md` and `.factory/config`. If there's no `.factory/config`, the factory isn't set up: tell the owner to run `/shape` and stop.
-2. **Reproduce it** on `main`, or on the milestone branch if the report came from a milestone review, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a frame. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
+2. **Reproduce it** on `main`, or on the milestone branch if the report came from a milestone review, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a screenshot. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
 3. **Find what it breaks.** Search closed issues' criteria (`gh issue list --state closed --json number,title,body,milestone`) and `SPEC.md` for the behaviour, and quote the line with its source.
    - **Nothing covers it, or the line could be read either way:** it's a gap in the design, not a bug. Tell the owner, quote what comes closest, and suggest `/shape <the report>`. Stop.
    - **The issue it breaks is still open:** its PR hasn't merged, so the verifier will judge that criterion. Tell the owner, comment the reproduction on that issue, and stop.

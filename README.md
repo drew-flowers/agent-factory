@@ -70,7 +70,7 @@ Then, in your project:
 
 - **Claude Code only.** The skills rely on Claude Code features such as forked contexts, hooks and `/loop`.
 - **GitHub only.** Issues, milestones, labels and PRs are the factory's state, through `gh`.
-- **It's only as good as the check.** If `.factory/check.sh` doesn't catch a failure, nothing downstream will. Domain skills that make failures visible, for a game engine or a UI stack, are worth pairing with it.
+- **It's only as good as the check.** If `.factory/check.sh` doesn't catch a failure, nothing downstream will. Domain skills that make failures visible, for a specific framework or UI stack, are worth pairing with it.
 - **Taste still needs a person.** The factory flags work judged by feel for the owner instead of pretending to prove it.
 
 ## License
