@@ -1,11 +1,11 @@
 {
-  "name": "dev-skills",
+  "name": "agent-factory",
   "owner": { "name": "Drew Flowers" },
   "plugins": [
     {
-      "name": "dev-skills",
+      "name": "agent-factory",
       "source": "./",
-      "description": "Generic development skills."
+      "description": "A spec-driven software factory for Claude Code: you agree what done means, agents build, test and verify each issue, and you review one PR per milestone."
     }
   ]
 }
