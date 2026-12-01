@@ -42,7 +42,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
 
-7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
    Escalate only what the owner has to decide. If the issue, `SPEC.md`, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
