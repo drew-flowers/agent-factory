@@ -33,7 +33,9 @@ flowchart LR
 | [run-milestone](skills/run-milestone/SKILL.md) | Work through a milestone without you, one issue at a time or several in parallel when they touch different files, then open one PR for you to review. Run it with `/loop`. |
 | [work-issue](skills/work-issue/SKILL.md) | Build one issue to a PR: acceptance tests first and locked, then implementation, then a fixed-rule merge gate. |
 | [verify-pr](skills/verify-pr/SKILL.md) | Check a PR against its issue in a fresh context and record a verdict for the gate. |
-| [ste](skills/ste/SKILL.md) | Write or rewrite text the owner has to review, so that it reads one way only. Applies the sentence rules of Simplified Technical English and removes the shorthand a long session leaves behind. The other skills call it before a gate, an escalation or a milestone PR. |
+| [ste](skills/ste/SKILL.md) | Write or rewrite text the owner has to review, so that it reads one way only. Applies the sentence rules of Simplified Technical English and removes the shorthand a long session leaves behind. |
+
+`ste` isn't a stage in the diagram. The other skills call it wherever text reaches the owner: both `/shape` gates, a lab handoff, a filed bug, an escalation and the milestone PR. You can also run it yourself on any text or file, for example `/ste docs/plan.md`.
 
 ## Design principles
 
@@ -73,6 +75,7 @@ Then, in your project:
 - **Claude Code only.** The skills rely on Claude Code features such as forked contexts, hooks and `/loop`.
 - **GitHub only.** Issues, milestones, labels and PRs are the factory's state, through `gh`.
 - **It's only as good as the check.** If `.factory/check.sh` doesn't catch a failure, nothing downstream will. Domain skills that make failures visible, for a specific framework or UI stack, are worth pairing with it.
+- **Clear text isn't correct text.** `/ste` fixes how a plan reads, not what it says. A vague criterion comes back as a question for the owner, not as a better criterion. It follows the sentence rules of ASD-STE100 but isn't a certified STE tool.
 - **Taste still needs a person.** The factory flags work judged by feel for the owner instead of pretending to prove it.
 
 ## License
