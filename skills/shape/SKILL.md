@@ -41,7 +41,7 @@ The request can be anything from one small change to a whole project or a brain 
 4. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Turn the answers into criteria or `risk:high` flags, or return to step 3.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads `SPEC.md` too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
-   - Show the owner the changes to `SPEC.md`, roadmap included, and wait for their agreement.
+   - Invoke the `ste` skill on the changes to `SPEC.md`, roadmap included, because a long design session leaves shorthand that only you can read. Then show them to the owner and wait for their agreement.
 5. **Record it.** Update `SPEC.md` and keep it short:
    - **Intent:** the owner's words quoted, unedited, including what must be true and what would feel wrong.
    - **Decisions:** what was decided, including decisions against things.
@@ -52,7 +52,7 @@ The request can be anything from one small change to a whole project or a brain 
 6. **Split into issues and agree the changeset (gate 2).**
    - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to `main` or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` is above 1, fill in each issue's **Touches** so independent issues can be built together.
-   - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Adjust it. Change nothing until they agree.
+   - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 7. **Apply it.**
    - Close any GitHub milestone whose branch has merged into `main` (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title. Don't create its branch: `run-milestone` cuts it from `main` when building starts, so it's never stale.

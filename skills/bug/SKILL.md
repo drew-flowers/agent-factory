@@ -39,7 +39,7 @@ Report: $ARGUMENTS
    none
    ```
 
-   Criteria follow `/shape`'s rules: observable from outside, pass or fail without opinion. Copy the broken issue's risk label, and use `risk:high` when unsure.
+   Criteria follow `/shape`'s rules: observable from outside, pass or fail without opinion. Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
 5. **Place it.**
    - The broken issue's milestone is still open (being built or in review): file it in that milestone, `gh issue create --milestone "<title>" --label factory:ready --label type:bug --label risk:<level>`.
    - Otherwise: file it with no milestone, so its PR targets `main`.

@@ -33,6 +33,7 @@ flowchart LR
 | [run-milestone](skills/run-milestone/SKILL.md) | Work through a milestone without you, one issue at a time or several in parallel when they touch different files, then open one PR for you to review. Run it with `/loop`. |
 | [work-issue](skills/work-issue/SKILL.md) | Build one issue to a PR: acceptance tests first and locked, then implementation, then a fixed-rule merge gate. |
 | [verify-pr](skills/verify-pr/SKILL.md) | Check a PR against its issue in a fresh context and record a verdict for the gate. |
+| [ste](skills/ste/SKILL.md) | Write or rewrite text the owner has to review, so that it reads one way only. Applies the sentence rules of Simplified Technical English and removes the shorthand a long session leaves behind. The other skills call it before a gate, an escalation or a milestone PR. |
 
 ## Design principles
 
@@ -40,6 +41,7 @@ Each rule exists to stop a specific way that autonomous agents fail.
 
 - **The owner approves twice, and only twice.** Once when the design and issues are agreed, and once at the milestone review. Everything between is the factory's job, so acceptance criteria matter more than any later code review.
 - **Agent defaults must not pass for owner decisions.** The likeliest failure is a product that passes every check and still isn't what the owner pictured. `/shape` and `/lab` mark everything the agent invented, so the owner can see what's theirs and what isn't.
+- **What the owner approves must read one way.** The owner approves text, and the factory builds from it. A sentence with two readings gets one approved and the other built, and after a long session the agent can't see its own shorthand. `/ste` rewrites gate text for a reader who has only the page.
 - **Tests are written first, then locked.** Acceptance tests come from the issue alone, must fail before implementation, and are tagged before any code is written. A hook blocks edits to them, and the merge gate checks their contents. If code and test disagree, the code changes. Fixing a genuinely broken test is allowed, twice, and every amendment is judged by the verifier.
 - **Nobody grades their own work.** `verify-pr` runs in a forked context with no plan or history, and judges the PR against the issue alone. The builder never fixes code to satisfy itself, and the verifier never fixes anything.
 - **A PR can't change its own rules.** `merge-gate.sh` is a script, not a model. It reads its config and check command from the main branch, so nothing in the PR under review can weaken the gate.
@@ -50,7 +52,7 @@ Each rule exists to stop a specific way that autonomous agents fail.
 
 ## Quick start
 
-Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a GitHub remote, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in.
+Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a GitHub remote, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in. Python 3 is optional: `/ste` uses it for its linter.
 
 ```
 /plugin marketplace add drew-flowers/agent-factory
@@ -75,4 +77,4 @@ Then, in your project:
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The `ste` skill is adapted from [danyuchn/asd-ste100-skill](https://github.com/danyuchn/asd-ste100-skill), also MIT: see [its notice](skills/ste/UPSTREAM.md).

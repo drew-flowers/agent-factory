@@ -1,6 +1,6 @@
 {
   "name": "agent-factory",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "A spec-driven software factory for Claude Code: you agree what done means, agents build, test and verify each issue, and you review one PR per milestone.",
   "author": { "name": "Drew Flowers" }
 }

@@ -69,7 +69,7 @@ A topic is ready when:
 - its key parameters are known within a range;
 - every open question is cheap to change, or marked as judged by feel, which shape will label `risk:high`.
 
-Write the handoff in the journal:
+Write the handoff in the journal, and invoke the `ste` skill on it, because `/shape` reads it in a later session with none of this one's context:
 
 - **Intent:** the owner's words, quoted.
 - **Decisions:** including fidelity per interaction, and what was deferred or stubbed.
