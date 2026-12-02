@@ -320,3 +320,24 @@ ci_workflow_json() {
 # command `.factory/check.sh .`, maybe after bash or ./.
 # shellcheck disable=SC2034
 CI_JQ='def runs_check: (.run // "") | type == "string" and (split("\n") | any(test("^[[:space:]]*(bash[[:space:]]+)?([.]/)?[.]factory/check[.]sh[[:space:]]+[.][[:space:]]*$")));'
+
+# expect_one_refusal <line>: the gate exited 1, said NOT READY, and gave exactly one reason: <line>.
+expect_one_refusal() {
+  expect_status 1
+  expect_line "GATE: NOT READY"
+  local reasons
+  reasons="$(grep -E '^- ' "$OUT")"
+  [ "$reasons" = "$1" ] || fail "expected the one reason \"$1\", got: $reasons"
+}
+
+# fx_amend <issue> <k> <test body>: on the issue branch, change the issue's acceptance test to <test body>,
+# commit it, and lock it as amendment branch acceptance/<issue>.<k> on origin.
+fx_amend() {
+  fx_write_test "$1" "$3"
+  fx_commit_here "Amend acceptance tests for #$1"
+  fx_lock_ref branch "acceptance/$1.$2"
+}
+
+# LOCK_LINES: the gate's lines for the rules that protect locked tests, as grep -E patterns.
+# shellcheck disable=SC2034
+LOCK_LINES='^- (no acceptance tests locked|acceptance/[0-9]+ adds no acceptance tests|locked test changed:|changes an acceptance test it doesn.t own:|acceptance tests amended more than twice)'
