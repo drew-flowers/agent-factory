@@ -34,7 +34,7 @@ The owner passed on a friend's description of a scheduled job:
 
 > so like every 10 issues in a project it'll run "housekeeping" which looks for things it should be reusing, duplication, deviations from patterns, things that *should* be patterns, etc. it now moves stuff from memory into repo docs etc
 
-The owner confirmed that "memory" here means Claude's memory files.
+The owner said that "memory" here means Claude's memory files.
 
 ## Decisions
 
