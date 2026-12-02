@@ -15,11 +15,11 @@ Report: $ARGUMENTS
 
 1. **Read** `SPEC.md`, `CLAUDE.md` and `.factory/config`. If there's no `.factory/config`, the factory isn't set up: tell the owner to run `/shape` and stop.
 2. **Reproduce it** on `main`, or on the milestone branch if the report came from a milestone review, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a screenshot. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
-3. **Find what it breaks.** Search closed issues' criteria (`gh issue list --state closed --json number,title,body,milestone`) and `SPEC.md` for the behaviour, and quote the line with its source.
+3. **Find what it breaks.** Search closed issues' criteria (`gh api --paginate "repos/{owner}/{repo}/issues?state=closed&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, body, milestone: .milestone.number}'`) and `SPEC.md` for the behaviour, and quote the line with its source.
    - **Nothing covers it, or the line could be read either way:** it's a gap in the design, not a bug. Tell the owner, quote what comes closest, and suggest `/shape <the report>`. Stop.
    - **The issue it breaks is still open:** its PR hasn't merged, so the verifier will judge that criterion. Tell the owner, comment the reproduction on that issue, and stop.
    - **An older acceptance test passes while the behaviour is wrong:** that test misreads its criterion. File the bug as below, and say so in the issue, because the fix may need the owner (`work-issue` can't change another issue's tests).
-4. **File it.** Make sure the label exists (`gh label create type:bug --color D73A4A --description "Breaks behaviour the owner approved" --force`), then create the issue in the format `/shape` uses:
+4. **File it.** Make sure the label exists (`gh api -X PATCH "repos/{owner}/{repo}/labels/type:bug" -f color=D73A4A -f description="Breaks behaviour the owner approved"`, and if that fails because the label doesn't exist, `gh api "repos/{owner}/{repo}/labels" -f name=type:bug -f color=D73A4A -f description="Breaks behaviour the owner approved"`), then create the issue in the format `/shape` uses:
 
    ```markdown
    ## Goal
@@ -41,6 +41,6 @@ Report: $ARGUMENTS
 
    Criteria follow `/shape`'s rules: observable from outside, pass or fail without opinion. Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
 5. **Place it.**
-   - The broken issue's milestone is still open (being built or in review): file it in that milestone, `gh issue create --milestone "<title>" --label factory:ready --label type:bug --label risk:<level>`.
+   - The broken issue's milestone is still open (being built or in review): file it in that milestone, `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<milestone number> -f 'labels[]=factory:ready' -f 'labels[]=type:bug' -f 'labels[]=risk:<level>'`.
    - Otherwise: file it with no milestone, so its PR targets `main`.
 6. **Tell the owner** what you filed, the line it breaks, and how it'll be built: `/work-issue <N>` now, or the next `/loop /run-milestone <M>` if it's in a milestone. A milestone already in review needs the loop run again, which updates its PR.

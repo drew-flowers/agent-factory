@@ -21,7 +21,7 @@ If the repo has no `.factory/config`, run `bash ${CLAUDE_SKILL_DIR}/tools/setup.
 
 The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. If it's small and clear, skip steps 3 and 4 and say so, and list your assumptions at step 6.
 
-1. **Read** `SPEC.md` if it exists (its [Roadmap](#roadmap) above all), `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, open issues with their labels and milestones (`gh issue list --json number,title,labels,milestone`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), the `## For /shape` requests in any open milestone PR, and, if `CLAUDE.md` has a `## Lab` section, the lab's `LAB.md` and the journal of any topic the request names. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
+1. **Read** `SPEC.md` if it exists (its [Roadmap](#roadmap) above all), `CLAUDE.md`, the code the request touches, `.factory/design-draft.md` if a session left one, open issues with their labels and milestones (`gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, labels: [.labels[].name], milestone: .milestone.title}'`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), the `## For /shape` requests in any open milestone PR, and, if `CLAUDE.md` has a `## Lab` section, the lab's `LAB.md` and the journal of any topic the request names. If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the draft. This is the only write to GitHub before step 7.
 2. **Sort the request** into separate ideas, and propose where each one goes:
    - Into a planned milestone: widen its scope in the roadmap.
    - Into a detailed milestone whose issues haven't started: edit or add issues.
@@ -62,7 +62,7 @@ The request can be anything from one small change to a whole project or a brain 
      ```
 
    - If a milestone's branch already exists, merge `main` into it so agents and the verifier read the new `SPEC.md`: `git switch milestone-<M> && git pull && git merge origin/main && git push`.
-   - In dependency order, create issues with `gh issue create --milestone "<title>" --label factory:ready --label risk:<level>`. Update with `gh issue edit <N> --body-file <file>`, then restore `factory:ready` and correct the risk label if it changed.
+   - In dependency order, create issues with `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<M> -f 'labels[]=factory:ready' -f 'labels[]=risk:<level>'`. Update with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -F body=@<file>`, then restore `factory:ready` and correct the risk label if it changed.
    - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
 
 ## Roadmap
@@ -86,7 +86,7 @@ An entry is linked to its GitHub milestone by its exact title. Its status comes 
 Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has an acceptance tag (`git ls-remote --tags origin "acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
-- **Not started, but split, merged or dropped:** create any replacements first, close it with `gh issue close <N> --comment "Replaced by #<M>"`, and fix the issues that depend on it.
+- **Not started, but split, merged or dropped:** create any replacements first, comment `gh api "repos/{owner}/{repo}/issues/<N>/comments" -f body="Replaced by #<M>"` and close it with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed`, and fix the issues that depend on it.
 - **Started:** change nothing, and ask the owner. They can let it finish and add a follow-up issue, or abandon it: close the PR and the issue, and create a replacement. Reusing the number won't work, because the tests are locked to it. Editing the criteria won't either, because the verifier would judge the PR against criteria it wasn't built to.
 - **Closed:** leave it. Any change is a new issue.
 

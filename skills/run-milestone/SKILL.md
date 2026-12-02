@@ -16,7 +16,7 @@ Each run handles one batch of issues, so it can resume after a crash and is suit
 
    ```bash
    gh api "repos/{owner}/{repo}/milestones/<M>" --jq '{title, description, state}'
-   gh issue list --milestone "<title>" --state all --json number,title,state,labels,body
+   gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=all&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, state, labels: [.labels[].name], body}'
    git fetch origin && git branch -r --list 'origin/milestone-*'
    ```
 
@@ -55,7 +55,7 @@ Never write to a builder's branch except to rebase it as above, and never fix co
 
 1. Merge `main` into the branch so the PR is current: `git switch milestone-<M> && git pull && git merge origin/main`, then push. If it conflicts, abort the merge, notify the owner and end the loop.
 2. Run `main`'s `.factory/check.sh` on the branch (`git show origin/main:.factory/check.sh > /tmp/check.sh && bash /tmp/check.sh .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
-3. Open the PR, or update its body if one is already open: `gh pr create --base main --head milestone-<M> --title "Milestone: <title>" --body-file <file>`. Invoke the `ste` skill on the body first, because it's the one text the owner reviews. The body:
+3. Open the PR, or update its body if one is already open. Find an open one with `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=main&state=open" --jq '.[].number'`. Open it with `gh api "repos/{owner}/{repo}/pulls" -f base=main -f head=milestone-<M> -f title="Milestone: <title>" -F body=@<file>`, or update its body with `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -F body=@<file>`. Invoke the `ste` skill on the body first, because it's the one text the owner reviews. The body:
 
    ```markdown
    ## Done when

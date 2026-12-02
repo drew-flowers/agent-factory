@@ -12,12 +12,13 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 
 ## Workflow
 
-1. **Start.** Read the issue, `SPEC.md` and `CLAUDE.md`. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh issue view <N> --json milestone`), otherwise `main`. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `SPEC.md` and `CLAUDE.md`. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise `main`. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin
    git switch -c issue-<N>-<short-slug> origin/<base>
-   gh issue edit <N> --add-label factory:in-progress --remove-label factory:ready
+   gh api "repos/{owner}/{repo}/issues/<N>/labels" -f 'labels[]=factory:in-progress'
+   gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:ready"
    ```
 
 2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover them: bytes that aren't valid UTF-8, NUL and control characters, surrounding whitespace, signs, leading zeros, decimals, overflow, an unreadable file. The verifier will try them, and each one it finds costs a round. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
@@ -29,8 +30,9 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 6. **Open and verify.** Push, then open the PR:
 
    ```bash
-   gh pr create --base <base> --title "<title>" --body "Closes #<N>"
-   gh issue edit <N> --add-label factory:review --remove-label factory:in-progress
+   gh api "repos/{owner}/{repo}/pulls" -f base=<base> -f head=issue-<N>-<short-slug> -f title="<title>" -f body="Closes #<N>" --jq .number
+   gh api "repos/{owner}/{repo}/issues/<N>/labels" -f 'labels[]=factory:review'
+   gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
    Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone. If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
