@@ -1,23 +1,30 @@
 #!/usr/bin/env bash
-# Decide a PR with fixed rules, not a model. Config and the check script come from origin/main,
-# and the check runs on a clean checkout, so a PR can't weaken its own gate.
+# Decide a PR with fixed rules, not a model. Config and the check script come from the trunk on origin
+# (see trunk.sh), and the check runs on a clean checkout, so a PR can't weaken its own gate.
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner
-# is recorded as a flag for the milestone review instead, because the milestone PR into main waits for them.
+# is recorded as a flag for the milestone review instead, because the milestone PR into the trunk waits for them.
 #   merge-gate.sh <pr> [--dry-run]
 # Exit status: 0 merged (or would merge), 1 not ready, 2 ready but needs the owner.
 set -u
 # Stop Git Bash rewriting ref:path arguments into Windows paths.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# trunk.sh says why on standard error when it can't name the trunk.
+trunk="$(bash "$tools/trunk.sh")" || { echo "GATE: NOT READY"; echo "- can't find the trunk"; exit 1; }
+# GitHub closes an issue by itself only when its PR merges into the default branch.
+default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
 # GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
 R="repos/{owner}/{repo}"
 q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q --tags origin main "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" || { echo "can't fetch PR $PR" >&2; exit 1; }
-source <(git show origin/main:.factory/config) || { echo "no .factory/config on main" >&2; exit 1; }
+git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" || { echo "can't fetch PR $PR" >&2; exit 1; }
+config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
+source <(printf '%s
+' "$config")
 
 branch="$(q .head.ref)"
 # GitHub's API can lag just after a push.
@@ -42,7 +49,7 @@ else
   q '.body // ""' | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
   labels="$(list "$R/issues/$n/labels" '.[].name')"
   m="$(gh api "$R/issues/$n" --jq '.milestone.number // empty')"
-  want=main; [ -n "$m" ] && want="milestone-$m"
+  want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
   tag="acceptance/$n"
@@ -85,7 +92,7 @@ else
     *) no "verifier said: $verdict" ;;
   esac
 
-  [ "$base" != main ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
+  [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
   grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
   grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
@@ -99,7 +106,7 @@ lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | a
 # Slowest, so last: skip it if the PR already can't pass.
 if [ ${#fail[@]} -eq 0 ]; then
   tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
-  git show origin/main:.factory/check.sh > "$script"
+  git show "origin/$trunk:.factory/check.sh" > "$script"
   git worktree add -q --detach "$tmp" "$head"
   if bash "$script" "$tmp" > "$script.log" 2>&1; then echo "check: pass"; else
     no "check failed on a clean checkout"; tail -12 "$script.log"
@@ -111,7 +118,7 @@ if [ ${#fail[@]} -gt 0 ]; then
   echo "GATE: NOT READY"; printf -- '- %s\n' "${fail[@]}"; exit 1
 fi
 flags=()
-if [ "$base" != main ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); human=(); fi
+if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); human=(); fi
 if [ ${#human[@]} -gt 0 ]; then
   echo "GATE: NEEDS OWNER"; printf -- '- %s\n' "${human[@]}"
   if [ "$DRY" != --dry-run ]; then
@@ -131,6 +138,5 @@ if [ ${#flags[@]} -gt 0 ]; then
   gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null
   gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null
 fi
-# GitHub only closes issues for merges into the default branch.
-[ "$base" = main ] || gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null
+[ "$base" = "$default" ] || gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null
 echo "GATE: MERGED into $base"
