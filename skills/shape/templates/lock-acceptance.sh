@@ -29,26 +29,34 @@ block() {
 
 case "$flat" in
   *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*|*'"tool_name":"PowerShell"'*|*'"tool_name": "PowerShell"'*)
-    cmd="$(printf '%s' "$flat" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(.*)$/\1/p' | head -1)"
+    # Read the command from the raw JSON and undo its escapes, so quotes, tabs and line breaks reach the rules as
+    # the shell sees them. Backslashes left over, as in Windows paths, become /, as in the rest of the input.
+    raw="$(printf '%s' "$input" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)"
+    bs="\\"; q='"'; sl=/; nl=$'\n'; tab=$'\t'; esc=$'\001'
+    cmd=${raw//"$bs$bs"/$esc}; cmd=${cmd//"$bs$q"/$q}; cmd=${cmd//"${bs}n"/$nl}; cmd=${cmd//"${bs}r"/$nl}
+    cmd=${cmd//"${bs}t"/$tab}; cmd=${cmd//"$bs"/$sl}; cmd=${cmd//"$esc"/$sl}
     d="$(printf '%s' "$ACCEPTANCE_DIR" | sed 's/[.[\*^$/]/\\&/g')"
-    w='(^|[;&|[:space:]])'
+    w='(^|[;&|({`[:space:]])'
+    # git, with any options before its subcommand, such as git -C <dir>, git -c <name>=<value> or git --no-pager.
+    G="${w}([^[:space:];&|]*/)?git(\.exe)?([[:space:]]+(-[Cc]|--git-dir|--work-tree|--namespace|--config-env)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*[[:space:]]+"
     if [ -z "$amending" ] && grep -qE "$d" <<<"$cmd"; then
       # Only commands that write: redirection into the dir, in-place edits, and file or git operations that change files.
       grep -qE ">>?[[:space:]]*[^[:space:]]*$d" <<<"$cmd" && block "this command writes to the locked tests"
       grep -qE "${w}(rm|mv|cp|tee|touch|truncate|ln|Remove-Item|Move-Item|Copy-Item|Set-Content|Add-Content|Out-File|New-Item)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this command changes the locked tests"
       grep -qE "${w}(sed|perl|ruby)[[:space:]][^;&|]*-i[^;&|]*$d" <<<"$cmd" && block "this command edits the locked tests in place"
-      grep -qE "${w}git[[:space:]]+(rm|mv|checkout|restore|reset|stash|apply|am|cherry-pick|revert)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this git command changes the locked tests"
+      grep -qE "${G}(rm|mv|checkout|restore|reset|stash|apply|am|cherry-pick|revert)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this git command changes the locked tests"
     fi
-    grep -qE "${w}git[[:space:]]+tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
-    grep -qE "${w}git[[:space:]]+(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
+    grep -qE "${G}tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
+    grep -qE "${G}(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
       && grep -qE "acceptance/|refs/tags|update-ref" <<<"$cmd" && block "this command changes the lock tag"
     # A lock's name, such as acceptance/12 or acceptance/12.1, but not a file such as acceptance/12.test.sh.
     L='acceptance/[0-9]+(\.[0-9]+)?([^A-Za-z0-9._/-]|$)'
-    grep -qE "${w}git[[:space:]]+(push|update-ref)[[:space:]][^;&|]*$L" <<<"$cmd" && block "this command changes a lock branch"
-    # git branch that names a lock, unless it only lists branches.
-    grep -E "${w}git[[:space:]]+branch[[:space:]][^;&|]*$L" <<<"$cmd" \
-      | grep -qvE "git[[:space:]]+branch[[:space:]][^;&|]*(--list|-l[[:space:]]|--contains|--merged|--points-at)" \
-      && block "this command changes a lock branch"
+    grep -qE "${G}(push|update-ref)[[:space:]][^;&|]*$L" <<<"$cmd" && block "this command changes a lock branch"
+    # git branch that names a lock, unless it only lists branches. Each command of a list is judged on its own.
+    segs="$(grep -E "${G}branch[[:space:]].*$L" <<<"${cmd//[;&|]/$nl}" | sed -E 's/^.*[[:space:]]branch[[:space:]]/ /')"
+    listing='[[:space:]](-[a-zA-Z]*l|--(list|contains|no-contains|merged|no-merged|points-at))([[:space:]=]|$)'
+    changing='[[:space:]](-[a-zA-Z]*[dDmMcCfu]|--(delete|move|copy|force|set-upstream|unset-upstream|edit-description|track|no-track|create-reflog))'
+    { grep -vE "$listing" <<<"$segs" | grep -q . || grep -qE "$changing" <<<"$segs"; } && block "this command changes a lock branch"
     ;;
   *)
     path="$(printf '%s' "$flat" | sed -nE 's/.*"(file_path|notebook_path)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)"
