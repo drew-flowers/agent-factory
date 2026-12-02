@@ -32,9 +32,11 @@ case "$flat" in
     # Read the command from the raw JSON and undo its escapes, so quotes, tabs and line breaks reach the rules as
     # the shell sees them. Backslashes left over, as in Windows paths, become /, as in the rest of the input.
     raw="$(printf '%s' "$input" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)"
-    bs="\\"; q='"'; sl=/; nl=$'\n'; tab=$'\t'; esc=$'\001'
-    cmd=${raw//"$bs$bs"/$esc}; cmd=${cmd//"$bs$q"/$q}; cmd=${cmd//"${bs}n"/$nl}; cmd=${cmd//"${bs}r"/$nl}
-    cmd=${cmd//"${bs}t"/$tab}; cmd=${cmd//"$bs"/$sl}; cmd=${cmd//"$esc"/$sl}
+    bs="\\"; q='"'; bt='`'; sl=/; nl=$'\n'; tab=$'\t'; esc=$'\001'
+    cmd=${raw//"$bs$bs"/$esc}; cmd=${cmd//"$bs$q"/$q}; cmd=${cmd//"${bs}r"/}; cmd=${cmd//"${bs}n"/$nl}
+    cmd=${cmd//"${bs}t"/$tab}; cmd=${cmd//"$bs"/$sl}
+    # A line that ends in \ (bash) or ` (PowerShell) continues on the next line, so join the two.
+    cmd=${cmd//"$esc$nl"/ }; cmd=${cmd//"$bt$nl"/ }; cmd=${cmd//"$esc"/$sl}
     d="$(printf '%s' "$ACCEPTANCE_DIR" | sed 's/[.[\*^$/]/\\&/g')"
     w='(^|[;&|({`[:space:]])'
     # git, with any options before its subcommand, such as git -C <dir>, git -c <name>=<value> or git --no-pager.

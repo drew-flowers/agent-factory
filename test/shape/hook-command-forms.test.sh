@@ -44,6 +44,15 @@ block=(
   'echo x > "test/acceptance/5.test.sh"'
   'Set-Content test\acceptance\5.test.sh x'
   'git -C . checkout main -- test/acceptance'
+  # A line that ends in \ or ` continues on the next line.
+  $'rm \\\n test/acceptance/5.test.sh'
+  $'sed -i \\\n s/x/y/ test/acceptance/5.test.sh'
+  $'git checkout main -- \\\n test/acceptance'
+  $'git push origin \\\n --delete acceptance/5'
+  $'git push origin \\\n :refs/tags/acceptance/5'
+  $'git push origin \\\r\n HEAD:acceptance/5'
+  $'git branch -f \\\n acceptance/5 HEAD'
+  $'Remove-Item `\n test\\acceptance\\5.test.sh'
 )
 allow=(
   'git branch'
