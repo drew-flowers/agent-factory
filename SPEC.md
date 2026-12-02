@@ -12,7 +12,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe when the issue is done.
-- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then tags them in git. After that, nothing may change them except two amendments that the verifier judges.
+- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a branch in git. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
@@ -88,6 +88,16 @@ So the test lock uses branches, not tags, and `/shape` keeps its draft in a GitH
 - (agent) For an issue that a tag locked before this change, the tag still counts if no lock branch exists.
 - (agent) Lock branches stay on origin after the merge, because a cloud session can't delete a branch. Milestone 5's hygiene job deletes them. Until then, the repo's branch list grows by at least one branch for each issue.
 
+The owner decided who protects what:
+
+- The test-lock hook gives early feedback only. It stops the builder from editing a locked test file, with a tool or with a shell command such as `rm` or `git checkout`. It doesn't read commands that change lock branches. (agent) It also stops reading commands that change tags.
+- A GitHub ruleset protects the lock branches on origin. It refuses to update, force-push or delete a branch under `acceptance/`. It allows a new branch, so `lock-tests.sh` can push locks and amendments. Nobody can bypass the ruleset, not even the repo admin.
+- `/shape`'s setup creates the ruleset with `gh api`. If GitHub refuses, for example because a cloud session's token has no admin rights, setup prints the steps to add the ruleset by hand.
+- If the ruleset is missing, the gate decides as before and prints a warning.
+- The verifier already judges each amendment, including one that a builder pushed by hand.
+- To delete old lock branches, milestone 5's hygiene job switches the ruleset off, deletes them, and switches it on again. It needs the owner's admin rights for this.
+- Decided against: a hook that reads `git` commands to protect the lock branches. A hook that reads command text can't see every way to write a command. #24 tried this, and its PR failed verification five times.
+
 ### The design draft
 
 - `/shape` keeps its working design in the body of a GitHub issue with the label `factory:draft`. The owner can read it in the GitHub app, diagrams included. The owner chose this over a branch.
@@ -106,7 +116,11 @@ These issues came before milestone 1, with no milestone:
 
 The owner merged each PR.
 
-More issues come next, also before milestone 1 and with no milestone. (agent) First come the issues for the test lock on branches, then the issue for the design draft. Each issue merges into `master` on its own, as #14 to #16 did.
+More issues come next, also before milestone 1 and with no milestone. Each issue merges into `master` on its own, as #14 to #16 did.
+
+- #23 moved the test lock from tags to branches. The owner merged it.
+- #24 stopped without a merge. It made the hook read lock branches, and also read `git` commands. Milestone 1 has the issue that replaces it.
+- #25 keeps `/shape`'s draft in a GitHub issue. It comes next.
 
 ### Standards and context
 
@@ -125,7 +139,7 @@ More issues come next, also before milestone 1 and with no milestone. (agent) Fi
 The owner placed scheduled jobs in milestone 5. (agent) The grouping and order of milestones 1 to 4 is the agent's proposal.
 
 1. **The factory tests itself**: done when each way around the gate has a test. Each test fails if someone removes its rule from the gate. The scripts pass in CI on Linux and on macOS.
-   Scope: a fake `gh` and throwaway-repo helpers. Tests for `merge-gate.sh`, `lock-tests.sh` and the test-lock hook. CI on Linux and macOS. Fixes for `tac` and `source <(...)` on macOS. `lock-tests.sh` stops adding a commit trailer that names a model.
+   Scope: a fake `gh` and throwaway-repo helpers. Tests for `merge-gate.sh`, `lock-tests.sh` and the test-lock hook. The test-lock hook reads lock branches and guards test files only. A GitHub ruleset protects the lock branches, and the gate warns if it is missing. CI on Linux and macOS. Fixes for `tac` and `source <(...)` on macOS. `lock-tests.sh` stops adding a commit trailer that names a model.
    Also in scope (agent):
    - When the trunk holds the gate's own scripts, as in this repo, the gate refuses to run if its `merge-gate.sh` or `trunk.sh` differs from the trunk's copy.
    - A test of a gate that can't reach GitHub doesn't wait 15 seconds for the gate's retries.
@@ -136,6 +150,7 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    Scope: a results file that the check writes and the gate reads. A way for the gate to tell the verifier's verdict from a verdict that anyone else posted.
 3. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
    Scope: `/status`. `/retro`, which sorts each returned item by its cause. It also counts rounds, escalations and failed verdicts from the GitHub comments.
+   Also in scope (agent): `/shape` bounds a criterion that would have to hold for every possible input, such as every way to write a shell command. It names the inputs that the criterion covers, and puts the rest out of scope. A verifier can't prove a criterion with no bound. #24 showed this.
 4. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
    Also in scope (agent):
@@ -151,7 +166,7 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
    - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
    - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
-   - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags. The hygiene job also deletes the lock branches of each merged issue.
+   - **Hygiene:** remind the owner of old escalations, and delete stale branches, worktrees and tags. The hygiene job also deletes the lock branches of each merged issue. It switches the ruleset off for this, with the owner's admin rights.
    - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
 
    ? Is N a setting, or 10 as in the friend's description? Is the cost limit per job or for all jobs together? Which notification channel? These are for when milestone 5 is detailed.
@@ -163,5 +178,4 @@ These items have no milestone and no order.
 - Run the verifier on a different model from the builder.
 - (agent) The factory has no idea of test helpers that several issues share, in the projects it builds. The first issue that puts a helper in the locked test folder owns it, and the gate stops every later issue from changing it.
 - (agent) `setup.sh` starts a new `CLAUDE.md` with a blank line.
-- (agent) A GitHub ruleset (a branch rule that GitHub enforces) on `acceptance/**` that forbids force pushes and deletion. Tags have no such protection today.
 - (agent) When the owner merges a PR, the issue keeps its `factory:review` label after it closes.
