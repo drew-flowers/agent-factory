@@ -1,0 +1,19 @@
+# Factory settings. merge-gate.sh reads this from main, so a PR can't change its own rules.
+
+# For PRs straight into main. off: every PR waits for the owner. on: passing risk:low PRs merge themselves.
+# PRs into a milestone branch always merge on a pass, because the milestone PR waits for the owner.
+AUTO_MERGE=off
+
+# Tests here are written first, then locked for the rest of the issue.
+ACCEPTANCE_DIR=test/acceptance
+
+# Larger PRs need the owner. Paths matching IGNORE_SIZE don't count towards the limit.
+MAX_LINES=400
+IGNORE_SIZE='(\.lock|\.uid)$'
+
+# PRs touching paths matching this always need the owner.
+PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$|SPEC\.md$)'
+
+# How many issues run-milestone builds at once, each in its own worktree. Above 1, /shape gives each
+# issue a "## Touches" section, and only issues whose Touches don't overlap are built together.
+PARALLEL=1

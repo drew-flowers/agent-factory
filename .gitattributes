@@ -1,3 +1,6 @@
 *.sh text eol=lf
 *.py text eol=lf
 skills/shape/templates/** text eol=lf
+# Bash can't read CRLF scripts or config, even on Windows.
+.factory/** text eol=lf
+.claude/hooks/** text eol=lf
