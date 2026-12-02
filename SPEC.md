@@ -34,7 +34,7 @@ The owner passed on a friend's description of a scheduled job:
 
 > so like every 10 issues in a project it'll run "housekeeping" which looks for things it should be reusing, duplication, deviations from patterns, things that *should* be patterns, etc. it now moves stuff from memory into repo docs etc
 
-? Does "memory" here mean Claude's memory files, what a session knows but never wrote down, or both?
+The owner confirmed that "memory" here means Claude's memory files.
 
 ## Decisions
 
@@ -106,7 +106,7 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
    - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
    - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
-   - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns.
+   - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
 
    ? Is N a setting, or 10 as in the friend's description? Is the cost limit per job or for all jobs together? Which notification channel? These are for when milestone 5 is detailed.
 
