@@ -36,6 +36,10 @@ The owner passed on a friend's description of a scheduled job:
 
 The owner said that "memory" here means Claude's memory files.
 
+> I am often kicking off sessions from my phone, and would like this to be seamless.
+
+> I should be able to run the whole workflow, given an environment capable of supporting it.
+
 ## Decisions
 
 ### The trunk
@@ -65,15 +69,44 @@ flowchart RL
 - Shared test helpers go in `test/lib/`. Examples are a fake `gh` and the setup of a throwaway repo. Any issue can add to them, and the verifier judges a change to them as it judges any code.
 - (agent) The gate always runs from the trunk's copy of `merge-gate.sh`, never from the PR under review. Thus a PR can't change the gate that judges it.
 
+### Cloud sessions
+
+The owner wants to start every step of the factory from the phone, in Claude Code cloud sessions. That includes `/shape`, `/run-milestone`, answers to escalations, the milestone review and merges.
+
+These facts about cloud sessions come from the Claude Code docs:
+
+- GitHub's proxy rejects tag pushes and branch deletions. It accepts a push to any branch.
+- REST calls through `gh api` work. GraphQL calls get a 403 error.
+- A session starts from a fresh clone. A cloud environment doesn't include shellcheck. A setup script for the environment can install it.
+
+So the test lock uses branches, not tags, and `/shape` keeps its draft in a GitHub issue. The next two sections describe them.
+
+### The test lock
+
+- (agent) `lock-tests.sh` pushes a branch `acceptance/<N>` that points at the commit with the locked tests. Each amendment pushes a branch `acceptance/<N>.<k>`. The message of that commit holds the reason for the amendment.
+- (agent) The gate, the test-lock hook, `/verify-pr` and `/shape` read these lock branches instead of the tags they read today. They use full ref names, because older repos have tags with the same names.
+- (agent) For an issue that a tag locked before this change, the tag still counts if no lock branch exists.
+- (agent) Lock branches stay on origin after the merge, because a cloud session can't delete a branch. Milestone 5's hygiene job deletes them. Until then, the repo's branch list grows by at least one branch for each issue.
+
+### The design draft
+
+- `/shape` keeps its working design in the body of a GitHub issue with the label `factory:draft`. The owner can read it in the GitHub app, diagrams included. The owner chose this over a branch.
+- (agent) `/shape` continues from an open `factory:draft` issue if one exists. When it records the design in `SPEC.md`, it closes the issue.
+- (agent) The draft issue has no milestone and no `factory:ready` label, so no builder takes it.
+- (agent) In a public repo, the draft is public, as `SPEC.md` is.
+
 ### The first issues
 
-Three issues come before milestone 1, with no milestone, in this order:
+These issues came before milestone 1, with no milestone:
 
-1. #14: the factory calls GitHub only through its REST API. Claude Code cloud sessions refuse GitHub's GraphQL API, which the gate uses today.
+1. #14: the factory calls GitHub only through its REST API.
 2. #15: the gate merges into the trunk.
 3. #16: the skills, the templates and the README name the trunk.
+4. #20: the gate runs the check without the Git Bash settings (`MSYS_NO_PATHCONV`, `MSYS2_ARG_CONV_EXCL`) that the gate sets for its own `git` calls. The gate found this fault when it judged #16.
 
-(agent) This repo's default branch is `master`. Until #15 merges, `merge-gate.sh` looks for a branch named `main`, so it can't judge #14 or #15. Each of them follows every other step: locked tests first, then the verifier. Then the owner merges the PR. The gate judges #16. Because `AUTO_MERGE` is off, the gate then gives #16 to the owner to merge.
+The owner merged each PR.
+
+More issues come next, also before milestone 1 and with no milestone. (agent) First come the issues for the test lock on branches, then the issue for the design draft. Each issue merges into `master` on its own, as #14 to #16 did.
 
 ### Standards and context
 
@@ -93,6 +126,11 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
 
 1. **The factory tests itself**: done when each way around the gate has a test. Each test fails if someone removes its rule from the gate. The scripts pass in CI on Linux and on macOS.
    Scope: a fake `gh` and throwaway-repo helpers. Tests for `merge-gate.sh`, `lock-tests.sh` and the test-lock hook. CI on Linux and macOS. Fixes for `tac` and `source <(...)` on macOS. `lock-tests.sh` stops adding a commit trailer that names a model.
+   Also in scope (agent):
+   - When the trunk holds the gate's own scripts, as in this repo, the gate refuses to run if its `merge-gate.sh` or `trunk.sh` differs from the trunk's copy.
+   - A test of a gate that can't reach GitHub doesn't wait 15 seconds for the gate's retries.
+   - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces.
+   - A fix for `sed 's/\r$//'`, which on macOS probably deletes a final `r` from each line. Because of this fault, `BASE_BRANCH=master` reads as `maste`.
    Not: CI on Windows. (agent)
 2. **No unproven pass**: done when the gate refuses a PR unless every locked test ran and passed. The gate counts a verdict only from the verifier.
    Scope: a results file that the check writes and the gate reads. A way for the gate to tell the verifier's verdict from a verdict that anyone else posted.
@@ -100,6 +138,10 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    Scope: `/status`. `/retro`, which sorts each returned item by its cause. It also counts rounds, escalations and failed verdicts from the GitHub comments.
 4. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
+   Also in scope (agent):
+   - A setup script for a Claude Code cloud environment that installs what the check needs.
+   - `trunk.sh` names the trunk in a new repo before its first push.
+   - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
 5. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](#scheduled-jobs).
    Scope: the time and cost limit first. Then these jobs (agent):
    - **Resume:** start `/run-milestone` again after the owner answers an escalation.
@@ -109,7 +151,7 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
    - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
    - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
-   - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
+   - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags. The hygiene job also deletes the lock branches of each merged issue.
    - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
 
    ? Is N a setting, or 10 as in the friend's description? Is the cost limit per job or for all jobs together? Which notification channel? These are for when milestone 5 is detailed.
@@ -120,5 +162,6 @@ These items have no milestone and no order.
 
 - Run the verifier on a different model from the builder.
 - (agent) The factory has no idea of test helpers that several issues share, in the projects it builds. The first issue that puts a helper in the locked test folder owns it, and the gate stops every later issue from changing it.
-- (agent) `/shape` keeps its draft uncommitted. That fails in a temporary container, or with a hook that requires a clean working tree.
 - (agent) `setup.sh` starts a new `CLAUDE.md` with a blank line.
+- (agent) A GitHub ruleset (a branch rule that GitHub enforces) on `acceptance/**` that forbids force pushes and deletion. Tags have no such protection today.
+- (agent) When the owner merges a PR, the issue keeps its `factory:review` label after it closes.
