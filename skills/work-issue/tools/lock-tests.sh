@@ -23,6 +23,13 @@ locks="$( { awk '{print $2}' <<<"$remote" | sed -E 's#^refs/(heads|tags)/##; s#\
 locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
 amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
+# push_lock <name>: push the issue branch, and branch <name> at the same commit, in one push. Then make the
+# issue branch track itself: "push -u" with both would make it track the lock, and a later push would move the lock.
+push_lock() {
+  git push -q origin "$branch" "HEAD:refs/heads/$1"
+  git branch -q --set-upstream-to="origin/$branch" "$branch"
+}
+
 if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
@@ -41,7 +48,7 @@ if [ -e "$marker" ]; then
   reason="$(cat "$marker")"; new="$lock.$((amends + 1))"
   # The reason is in the commit message, where the verifier reads it.
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -m "$trailer" -- "$ACCEPTANCE_DIR"
-  git push -q -u origin "$branch" "HEAD:refs/heads/$new"
+  push_lock "$new"
   rm -f "$marker"
   echo "relocked: $new"
   exit 0
@@ -49,5 +56,5 @@ fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
 git commit -q -m "Add acceptance tests for #$n" -m "$trailer" -- "$ACCEPTANCE_DIR"
-git push -q -u origin "$branch" "HEAD:refs/heads/$lock"
+push_lock "$lock"
 echo "locked: $lock"
