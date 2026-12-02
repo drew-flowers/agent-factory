@@ -1,6 +1,6 @@
-# Factory settings. merge-gate.sh reads this from main, so a PR can't change its own rules.
+# Factory settings. merge-gate.sh reads this from the trunk, so a PR can't change its own rules.
 
-# For PRs straight into main. off: every PR waits for the owner. on: passing risk:low PRs merge themselves.
+# For PRs straight into the trunk. off: every PR waits for the owner. on: passing risk:low PRs merge themselves.
 # PRs into a milestone branch always merge on a pass, because the milestone PR waits for the owner.
 AUTO_MERGE=off
 
