@@ -278,3 +278,22 @@ fill() {
   sed -e 's/<PR>/9/g' -e 's/<N>/5/g' -e 's/<k>/1/g' -e 's#<latest>#acceptance/5.1#g' \
       -e 's#<ACCEPTANCE_DIR>#test/acceptance#g' -e 's/<base>/main/g' <<<"$1"
 }
+
+# --- The test-lock hook (#24) ---
+
+# Both copies of the hook: the template that setup.sh installs, and the copy this repo runs.
+# shellcheck disable=SC2034 # the tests use it
+HOOK_COPIES="$ROOT/skills/shape/templates/lock-acceptance.sh $ROOT/.claude/hooks/lock-acceptance.sh"
+
+# fx_hook <hook> <tool> <file path or command>: run the hook on one tool call in the clone, as Claude Code
+# would: JSON on standard input, with the clone as cwd. Sets STATUS; the output is in $OUT.
+fx_hook() {
+  local input
+  if [ "$2" = Bash ]; then
+    input="$(jq -nc --arg c "$3" --arg d "$WORK" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}')"
+  else
+    input="$(jq -nc --arg t "$2" --arg f "$3" --arg d "$WORK" '{tool_name: $t, tool_input: {file_path: $f}, cwd: $d}')"
+  fi
+  STATUS=0
+  bash "$1" <<<"$input" > "$OUT" 2>&1 || STATUS=$?
+}
