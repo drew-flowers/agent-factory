@@ -12,7 +12,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 
 ## Workflow
 
-1. **Start.** Read the issue, `SPEC.md` and `CLAUDE.md`. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise `main`. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `SPEC.md` and `CLAUDE.md`. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin

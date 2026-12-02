@@ -17,6 +17,8 @@ Request: $ARGUMENTS
 
 If the repo has no `.factory/config`, run `bash ${CLAUDE_SKILL_DIR}/tools/setup.sh <repo>`, then fill in `.factory/check.sh` with the project's real verification command. Everything else depends on that command. Review `.factory/config` while you're there.
 
+The trunk is the branch the factory merges work into. `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints its name, `<trunk>` below.
+
 ## Workflow
 
 The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. If it's small and clear, skip steps 3 and 4 and say so, and list your assumptions at step 6.
@@ -48,20 +50,20 @@ The request can be anything from one small change to a whole project or a brain 
    - **Diagrams:** only those worth correcting if the code changed.
    - **Roadmap:** see [Roadmap](#roadmap).
 
-   If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Delete the draft, then commit and push `SPEC.md` to `main`, because milestone branches start from there. If `main` refuses direct pushes, open a PR and wait for it to merge before step 7.
+   If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Delete the draft, then commit and push `SPEC.md` to the trunk, because milestone branches start from there. If the trunk refuses direct pushes, open a PR and wait for it to merge before step 7.
 6. **Split into issues and agree the changeset (gate 2).**
-   - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to `main` or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
+   - **Detail the next milestone** if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Offer this even when the request was about something else, so the owner never has to ask. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` is above 1, fill in each issue's **Touches** so independent issues can be built together.
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 7. **Apply it.**
-   - Close any GitHub milestone whose branch has merged into `main` (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
-   - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title. Don't create its branch: `run-milestone` cuts it from `main` when building starts, so it's never stale.
+   - Close any GitHub milestone whose branch has merged into the trunk (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
+   - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title. Don't create its branch: `run-milestone` cuts it from the trunk when building starts, so it's never stale.
 
      ```bash
      gh api "repos/{owner}/{repo}/milestones" -f title="<title>" -f description="<done when>" --jq .number
      ```
 
-   - If a milestone's branch already exists, merge `main` into it so agents and the verifier read the new `SPEC.md`: `git switch milestone-<M> && git pull && git merge origin/main && git push`.
+   - If a milestone's branch already exists, merge the trunk into it so agents and the verifier read the new `SPEC.md`: `git switch milestone-<M> && git pull && git merge origin/<trunk> && git push`.
    - In dependency order, create issues with `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<M> -f 'labels[]=factory:ready' -f 'labels[]=risk:<level>'`. Update with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -F body=@<file>`, then restore `factory:ready` and correct the risk label if it changed.
    - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
 
@@ -135,7 +137,7 @@ Include failure and boundary cases. If a criterion can't be tested automatically
 
 ## Risk labels
 
-In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into `main` without the owner.
+In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into the trunk without the owner.
 
 - **`risk:low`**: a mistake is cheap and quick to undo, and tests can fully prove the result.
 - **`risk:high`**: anything else. That includes architecture, stored data formats, security, money, public interfaces, and anything judged by feel or taste.

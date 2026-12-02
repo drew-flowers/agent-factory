@@ -27,7 +27,7 @@ The lab is the directory holding `LAB.md`: this repo's root, or the path in the 
   out/                  generated evidence: regenerable, not committed
 ```
 
-If there's no lab, ask the owner where it goes: a directory in the product repo, or its own repo or folder beside it. A separate repo suits a lab that will outgrow the product's tooling, or a `main` that refuses direct pushes. Then run `bash ${CLAUDE_SKILL_DIR}/tools/setup.sh <lab-dir> [product-repo]`, and set up the firewall.
+If there's no lab, ask the owner where it goes: a directory in the product repo, or its own repo or folder beside it. A separate repo suits a lab that will outgrow the product's tooling, or a trunk that refuses direct pushes. Then run `bash ${CLAUDE_SKILL_DIR}/tools/setup.sh <lab-dir> [product-repo]`, and set up the firewall.
 
 ### The firewall
 

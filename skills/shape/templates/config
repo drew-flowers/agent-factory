@@ -1,6 +1,11 @@
-# Factory settings. merge-gate.sh reads this from main, so a PR can't change its own rules.
+# Factory settings. merge-gate.sh reads this from the trunk, so a PR can't change its own rules.
 
-# For PRs straight into main. off: every PR waits for the owner. on: passing risk:low PRs merge themselves.
+# The trunk is the branch the factory merges work into. If BASE_BRANCH isn't set, the trunk is the default branch
+# on GitHub. If the team merges work into develop and later releases develop, set BASE_BRANCH=develop. The factory
+# reads this one setting from the default branch, and every other setting from the trunk.
+# BASE_BRANCH=develop
+
+# For PRs straight into the trunk. off: every PR waits for the owner. on: passing risk:low PRs merge themselves.
 # PRs into a milestone branch always merge on a pass, because the milestone PR waits for the owner.
 AUTO_MERGE=off
 

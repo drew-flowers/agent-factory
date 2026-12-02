@@ -46,7 +46,7 @@ Each rule exists to stop a specific way that autonomous agents fail.
 - **What the owner approves must read one way.** The owner approves text, and the factory builds from it. A sentence with two readings gets one approved and the other built, and after a long session the agent can't see its own shorthand. `/ste` rewrites gate text for a reader who has only the page.
 - **Tests are written first, then locked.** Acceptance tests come from the issue alone, must fail before implementation, and are tagged before any code is written. A hook blocks edits to them, and the merge gate checks their contents. If code and test disagree, the code changes. Fixing a genuinely broken test is allowed, twice, and every amendment is judged by the verifier.
 - **Nobody grades their own work.** `verify-pr` runs in a forked context with no plan or history, and judges the PR against the issue alone. The builder never fixes code to satisfy itself, and the verifier never fixes anything.
-- **A PR can't change its own rules.** `merge-gate.sh` is a script, not a model. It reads its config and check command from the main branch, so nothing in the PR under review can weaken the gate.
+- **A PR can't change its own rules.** `merge-gate.sh` is a script, not a model. It reads its config and check command from the trunk, so nothing in the PR under review can weaken the gate.
 - **Report only what makes the product wrong.** A reviewer told to find problems always finds something, and fixing every remark adds needless code. The verifier skips style and reports correctness.
 - **When unsure, ask a person.** Anything judged by feel, or that can't be cheaply undone, is `risk:high` and waits for the owner. A verdict the verifier can't prove is `human`, never `pass`.
 - **Escalate decisions, not questions.** An agent that's stuck, or would have to reinterpret a criterion, stops and asks. An agent whose question is already answered by the issue, the spec or the code takes that answer and keeps going.
@@ -68,7 +68,9 @@ Then, in your project:
 3. Work through the design with `/shape`. It writes `SPEC.md`, a roadmap of milestones, and issues with testable acceptance criteria for the first one.
 4. Run `/loop /run-milestone <M>`, and come back to one pull request.
 
-`.factory/config` controls auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.
+`.factory/config` controls the trunk, auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.
+
+The trunk is the branch the factory merges work into. By default it's the repo's default branch on GitHub. If your team merges work into `develop` and later releases `develop`, set `BASE_BRANCH=develop` in `.factory/config` on the default branch. The factory then cuts milestone branches from `develop` and opens milestone PRs into it, and never merges into the default branch.
 
 ## Limitations
 

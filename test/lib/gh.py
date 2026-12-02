@@ -4,7 +4,7 @@
 Any other gh command, and `gh api graphql`, exits 1, as Claude Code cloud sessions do.
 
 Environment:
-  FAKE_GH_STATE   the state file (JSON): {"pulls": {}, "issues": {}, "comments": {}}
+  FAKE_GH_STATE   the state file (JSON): {"pulls": {}, "issues": {}, "comments": {}, "labels": {}}
   FAKE_GH_LOG     each call is appended here as one JSON line: {"method", "path", "fields"}
   FAKE_GH_ORIGIN  the bare repo that plays GitHub's copy; deleting a branch deletes it there
 
@@ -13,6 +13,7 @@ State:
                  "head": {"ref", "sha"}, "base": {"ref"}}
   issues["3"]   {"number", "state", "state_reason", "labels": [{"name"}], "milestone": {"number", "title"} | null}
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
+  labels["x"]   {"name", "color", "description"}   the repo's labels
 """
 import json
 import os
@@ -34,7 +35,7 @@ def die(msg, code=1):
 def load():
     with open(STATE) as f:
         s = json.load(f)
-    for k in ("pulls", "issues", "comments"):
+    for k in ("pulls", "issues", "comments", "labels"):
         s.setdefault(k, {})
     return s
 
@@ -195,6 +196,21 @@ def handle(s, method, path, fields, page_no):
             c = {"id": 1000 + sum(len(v) for v in s["comments"].values()), "body": fields.get("body", "")}
             lst.append(c)
             return c, False
+    if rest == "labels":
+        if method == "GET":
+            return list(s["labels"].values()), True
+        if method == "POST":
+            name = fields.get("name")
+            if name in s["labels"]:
+                raise HTTPError(422, "Validation Failed: already_exists")
+            s["labels"][name] = {"name": name, "color": fields.get("color"), "description": fields.get("description")}
+            return s["labels"][name], False
+    if (mm := re.fullmatch(r"labels/(.+)", rest)) and method == "PATCH":
+        label = s["labels"].get(urllib.parse.unquote(mm.group(1))) or _404(rest)
+        for k in ("color", "description"):
+            if k in fields:
+                label[k] = fields[k]
+        return label, False
     if (mm := re.fullmatch(r"git/refs/heads/(.+)", rest)) and method == "DELETE":
         ref = "refs/heads/" + urllib.parse.unquote(mm.group(1))
         if ORIGIN:
