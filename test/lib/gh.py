@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""A fake gh (run through bin/gh) that answers only REST calls through `gh api`, from a JSON state file.
+
+Any other gh command, and `gh api graphql`, exits 1, as Claude Code cloud sessions do.
+
+Environment:
+  FAKE_GH_STATE   the state file (JSON): {"pulls": {}, "issues": {}, "comments": {}}
+  FAKE_GH_LOG     each call is appended here as one JSON line: {"method", "path", "fields"}
+  FAKE_GH_ORIGIN  the bare repo that plays GitHub's copy; deleting a branch deletes it there
+
+State:
+  pulls["7"]    {"number", "state": "open", "draft", "body", "merged",
+                 "head": {"ref", "sha"}, "base": {"ref"}}
+  issues["3"]   {"number", "state", "state_reason", "labels": [{"name"}], "milestone": {"number", "title"} | null}
+  comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+
+STATE = os.environ.get("FAKE_GH_STATE", "")
+LOG = os.environ.get("FAKE_GH_LOG", "")
+ORIGIN = os.environ.get("FAKE_GH_ORIGIN", "")
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def load():
+    with open(STATE) as f:
+        s = json.load(f)
+    for k in ("pulls", "issues", "comments"):
+        s.setdefault(k, {})
+    return s
+
+
+def save(s):
+    with open(STATE, "w") as f:
+        json.dump(s, f, indent=1)
+
+
+def typed(v):
+    """Value conversion for -F, as gh does it."""
+    if v in ("true", "false"):
+        return v == "true"
+    if v == "null":
+        return None
+    if re.fullmatch(r"-?\d+", v):
+        return int(v)
+    if v.startswith("@"):
+        with open(v[1:]) as f:
+            return f.read()
+    return v
+
+
+def parse(argv):
+    method, fields, jq, paginate, silent, path, body = None, {}, None, False, False, None, None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        nxt = argv[i + 1] if i + 1 < len(argv) else None
+        if a in ("-X", "--method"):
+            method = nxt.upper(); i += 2; continue
+        if a.startswith("--method="):
+            method = a.split("=", 1)[1].upper(); i += 1; continue
+        if a in ("-f", "--raw-field", "-F", "--field"):
+            k, _, v = nxt.partition("=")
+            v = v if a in ("-f", "--raw-field") else typed(v)
+            if k.endswith("[]"):
+                fields.setdefault(k[:-2], []).append(v)
+            else:
+                fields[k] = v
+            i += 2; continue
+        if a in ("-q", "--jq"):
+            jq = nxt; i += 2; continue
+        if a.startswith("--jq="):
+            jq = a.split("=", 1)[1]; i += 1; continue
+        if a == "--paginate":
+            paginate = True; i += 1; continue
+        if a == "--silent":
+            silent = True; i += 1; continue
+        if a in ("-H", "--header", "-p", "--preview", "--hostname", "--cache"):
+            i += 2; continue
+        if a == "--input":
+            src = sys.stdin.read() if nxt == "-" else open(nxt).read()
+            body = json.loads(src) if src.strip() else {}
+            i += 2; continue
+        if a.startswith("-"):
+            die(f"fake gh: unsupported flag {a}")
+        if path is None:
+            path = a; i += 1; continue
+        die(f"fake gh: unexpected argument {a}")
+    if path is None:
+        die("fake gh: gh api needs a path")
+    if body is not None:
+        fields.update(body)
+    if method is None:
+        method = "POST" if fields else "GET"
+    return method, path, fields, jq, paginate, silent
+
+
+class HTTPError(Exception):
+    def __init__(self, code, msg):
+        super().__init__(msg)
+        self.code = code
+
+
+def page(items, query, page_no):
+    per = min(int(query.get("per_page", ["30"])[0]), 100)
+    start = (page_no - 1) * per
+    return items[start:start + per]
+
+
+def label_names(issue):
+    return [l["name"] for l in issue.get("labels", [])]
+
+
+def set_labels(issue, names):
+    seen = []
+    for n in names:
+        if n not in seen:
+            seen.append(n)
+    issue["labels"] = [{"name": n} for n in seen]
+
+
+def handle(s, method, path, fields, page_no):
+    """Return the response for one request. Lists are paged."""
+    path = path.lstrip("/")
+    parsed = urllib.parse.urlsplit(path)
+    query = urllib.parse.parse_qs(parsed.query)
+    for k, v in fields.items():
+        if method == "GET":
+            query[k] = [str(v)]
+    p = parsed.path
+    if p == "graphql":
+        raise HTTPError(403, "GitHub GraphQL is not available")
+    m = re.fullmatch(r"repos/[^/]+/[^/]+/(.*)", p)
+    if not m:
+        raise HTTPError(404, f"Not Found: {p}")
+    rest = m.group(1)
+
+    if (mm := re.fullmatch(r"pulls/(\d+)", rest)) and method == "GET":
+        pr = s["pulls"].get(mm.group(1)) or _404(rest)
+        return pr, False
+    if (mm := re.fullmatch(r"pulls/(\d+)/merge", rest)) and method == "PUT":
+        pr = s["pulls"].get(mm.group(1)) or _404(rest)
+        if pr.get("state") != "open":
+            raise HTTPError(405, "Pull Request is not mergeable")
+        if "sha" in fields and fields["sha"] != pr["head"]["sha"]:
+            raise HTTPError(409, "Head branch was modified. Review and try the merge again.")
+        pr["merged"] = True
+        pr["state"] = "closed"
+        pr["merge_method"] = fields.get("merge_method", "merge")
+        pr["merge_sha_requested"] = fields.get("sha")
+        return {"merged": True, "sha": "0" * 40, "message": "Pull Request successfully merged"}, False
+    if (mm := re.fullmatch(r"issues/(\d+)", rest)):
+        issue = s["issues"].get(mm.group(1)) or _404(rest)
+        if method == "GET":
+            return issue, False
+        if method == "PATCH":
+            for k in ("state", "state_reason", "title", "body"):
+                if k in fields:
+                    issue[k] = fields[k]
+            if "labels" in fields:
+                set_labels(issue, fields["labels"])
+            return issue, False
+    if (mm := re.fullmatch(r"issues/(\d+)/labels", rest)):
+        issue = s["issues"].get(mm.group(1)) or _404(rest)
+        if method == "GET":
+            return issue.get("labels", []), True
+        if method in ("POST", "PUT"):
+            names = fields.get("labels", [])
+            set_labels(issue, (label_names(issue) if method == "POST" else []) + list(names))
+            return issue["labels"], False
+    if (mm := re.fullmatch(r"issues/(\d+)/labels/(.+)", rest)) and method == "DELETE":
+        issue = s["issues"].get(mm.group(1)) or _404(rest)
+        name = urllib.parse.unquote(mm.group(2))
+        if name not in label_names(issue):
+            raise HTTPError(404, "Label does not exist")
+        set_labels(issue, [n for n in label_names(issue) if n != name])
+        return issue["labels"], False
+    if (mm := re.fullmatch(r"issues/(\d+)/comments", rest)):
+        n = mm.group(1)
+        if n not in s["issues"] and n not in s["pulls"]:
+            _404(rest)
+        lst = s["comments"].setdefault(n, [])
+        if method == "GET":
+            return lst, True
+        if method == "POST":
+            c = {"id": 1000 + sum(len(v) for v in s["comments"].values()), "body": fields.get("body", "")}
+            lst.append(c)
+            return c, False
+    if (mm := re.fullmatch(r"git/refs/heads/(.+)", rest)) and method == "DELETE":
+        ref = "refs/heads/" + urllib.parse.unquote(mm.group(1))
+        if ORIGIN:
+            r = subprocess.run(["git", "-C", ORIGIN, "update-ref", "-d", ref], capture_output=True)
+            if r.returncode:
+                raise HTTPError(422, "Reference does not exist")
+        return None, False
+    raise HTTPError(404, f"fake gh doesn't know {method} {p}")
+
+
+def _404(what):
+    raise HTTPError(404, f"Not Found: {what}")
+
+
+def run_jq(expr, doc):
+    r = subprocess.run(["jq", "-r", expr], input=json.dumps(doc), capture_output=True, text=True)
+    if r.returncode:
+        die(f"jq: {r.stderr.strip()}")
+    return r.stdout
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv or argv[0] != "api":
+        die(f"fake gh: only REST calls through gh api are allowed, not: gh {' '.join(argv)}")
+    if not STATE:
+        die("fake gh: FAKE_GH_STATE isn't set")
+    method, path, fields, jq, paginate, silent = parse(argv[1:])
+    if LOG:
+        with open(LOG, "a") as f:
+            f.write(json.dumps({"method": method, "path": path, "fields": fields}) + "\n")
+    s = load()
+    out = []
+    page_no = int((urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("page") or ["1"])[0])
+    try:
+        while True:
+            resp, is_list = handle(s, method, path, fields, page_no)
+            if is_list:
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+                for k, v in fields.items():
+                    if method == "GET":
+                        q[k] = [str(v)]
+                resp = page(resp, q, page_no)
+            out.append(resp)
+            if not (paginate and is_list and resp):
+                break
+            page_no += 1
+    except HTTPError as e:
+        die(f"gh: {e} (HTTP {e.code})")
+    save(s)
+    if silent:
+        return
+    for resp in out:
+        if resp is None:
+            continue
+        sys.stdout.write(run_jq(jq, resp) if jq else json.dumps(resp) + "\n")
+
+
+main()

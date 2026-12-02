@@ -10,15 +10,19 @@ set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-q() { gh pr view "$PR" --json "$1" --jq "$2"; }
-base="$(q baseRefName .baseRefName)"
+# GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
+R="repos/{owner}/{repo}"
+q() { gh api "$R/pulls/$PR" --jq "$1"; }
+# list <path>: every page of a list, 100 a page.
+list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
+base="$(q .base.ref)"
 git fetch -q --tags origin main "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" || { echo "can't fetch PR $PR" >&2; exit 1; }
 source <(git show origin/main:.factory/config) || { echo "no .factory/config on main" >&2; exit 1; }
 
-branch="$(q headRefName .headRefName)"
+branch="$(q .head.ref)"
 # GitHub's API can lag just after a push.
 for _ in 1 2 3 4 5; do
-  head="$(q headRefOid .headRefOid)"
+  head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
   sleep 3; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
@@ -26,8 +30,8 @@ fail=(); human=()
 no() { fail+=("$1"); }
 ask() { human+=("$1"); }
 
-[ "$(q state .state)" = OPEN ] || no "PR isn't open"
-[ "$(q isDraft .isDraft)" = false ] || no "PR is a draft"
+[ "$(q .state)" = open ] || no "PR isn't open"
+[ "$(q .draft)" = false ] || no "PR is a draft"
 [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
 git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
 
@@ -35,9 +39,9 @@ n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
 if [ -z "$n" ]; then
   no "branch isn't named issue-<N>-..."
 else
-  q body .body | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
-  labels="$(gh issue view "$n" --json labels --jq '.labels[].name')"
-  m="$(gh issue view "$n" --json milestone --jq '.milestone.number // empty')"
+  q '.body // ""' | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
+  labels="$(list "$R/issues/$n/labels" '.[].name')"
+  m="$(gh api "$R/issues/$n" --jq '.milestone.number // empty')"
   want=main; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
@@ -65,7 +69,7 @@ else
   # only moved the base changes the commit but not what the verifier judged. Context lines count, so a
   # rebase onto neighbouring changes needs a fresh verdict. The check below still runs on the new head.
   patch() { git diff "$(git merge-base "origin/$base" "$1")" "$1" | git patch-id --stable | awk '{print $1}'; }
-  verdicts="$(q comments '.comments[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
+  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
   verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
     now="$(patch "$head")"
@@ -111,19 +115,22 @@ if [ "$base" != main ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); hu
 if [ ${#human[@]} -gt 0 ]; then
   echo "GATE: NEEDS OWNER"; printf -- '- %s\n' "${human[@]}"
   if [ "$DRY" != --dry-run ]; then
-    gh issue edit "$n" --add-label factory:needs-human >/dev/null
-    gh pr comment "$PR" --body "Gate passed its checks but needs the owner: $(printf '%s; ' "${human[@]}")" >/dev/null
+    gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:needs-human' >/dev/null
+    gh api -X POST "$R/issues/$PR/comments" -f body="Gate passed its checks but needs the owner: $(printf '%s; ' "${human[@]}")" >/dev/null
   fi
   exit 2
 fi
 [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
 if [ "$DRY" = --dry-run ]; then echo "GATE: WOULD MERGE into $base"; exit 0; fi
-gh pr merge "$PR" --squash --delete-branch --match-head-commit "$head" || { echo "merge failed" >&2; exit 1; }
-gh issue edit "$n" --remove-label factory:review >/dev/null
+# The sha makes GitHub refuse the merge if the head moved after the checks above.
+gh api -X PUT "$R/pulls/$PR/merge" -f merge_method=squash -f sha="$head" >/dev/null || { echo "merge failed" >&2; exit 1; }
+gh api -X DELETE "$R/git/refs/heads/$branch" >/dev/null || echo "merged, but couldn't delete branch $branch" >&2
+# Not an error if the label is already gone.
+gh api -X DELETE "$R/issues/$n/labels/factory:review" >/dev/null 2>&1
 if [ ${#flags[@]} -gt 0 ]; then
-  gh issue edit "$n" --add-label factory:flagged >/dev/null
-  gh pr comment "$PR" --body "factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null
+  gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null
+  gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null
 fi
 # GitHub only closes issues for merges into the default branch.
-[ "$base" = main ] || gh issue close "$n" --reason completed >/dev/null
+[ "$base" = main ] || gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null
 echo "GATE: MERGED into $base"
