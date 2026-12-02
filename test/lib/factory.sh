@@ -171,3 +171,25 @@ fx_check_script() {
   printf '#!/usr/bin/env bash\n%s\n' "$2" > "$WORK/.factory/check.sh"
   fx_commit "$1" "Change the check on $1"
 }
+
+# --- Naming the trunk (#16) ---
+
+SETUP_SH="$ROOT/skills/shape/tools/setup.sh"
+MDCODE="$ROOT/test/lib/mdcode.py"
+
+# fx_new_repo: a new repo with nothing in it: an empty bare repo on origin and a clone of it in $WORK.
+fx_new_repo() {
+  git init -q --bare "$ORIGIN" || fail "git init"
+  git clone -q "$ORIGIN" "$WORK" 2>/dev/null || fail "git clone"
+  echo '{"pulls": {}, "issues": {}, "comments": {}, "labels": {}}' > "$FAKE_GH_STATE"
+}
+
+# fx_setup: run /shape's setup.sh on the clone, with the fake gh. Sets STATUS; the output is in $OUT.
+fx_setup() {
+  STATUS=0
+  bash "$SETUP_SH" "$WORK" > "$OUT" 2>&1 || STATUS=$?
+}
+
+# md_code <file>: the code in a Markdown file, one line each: <line number>, a tab, then the code.
+# See mdcode.py.
+md_code() { python3 "$MDCODE" "$1" || fail "mdcode.py $1"; }
