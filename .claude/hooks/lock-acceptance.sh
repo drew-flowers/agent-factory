@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse hook: once an issue's acceptance tests are tagged, block writes to them on that branch.
+# PreToolUse hook: once an issue's acceptance tests are locked, block writes to them on that branch.
 # Reading and running them stays allowed. This gives instant feedback. merge-gate.sh is the real
 # enforcement, because no hook can read every shell command. Fails open, so a broken hook can't stop all work.
 input="$(cat)"
@@ -14,8 +14,10 @@ source <(sed 's/\r$//' .factory/config)
 branch="$(git branch --show-current 2>/dev/null)"
 [[ "$branch" =~ ^issue-([0-9]+) ]] || exit 0
 n="${BASH_REMATCH[1]}"; tag="acceptance/$n"
-git rev-parse -q --verify "refs/tags/$tag" >/dev/null || exit 0
-# lock-tests.sh --amend opens the tests for fixing; the tags stay guarded.
+# lock-tests.sh locks with a branch acceptance/<N>; issues locked earlier have a tag of that name. Only refs
+# already in the checkout count: the hook runs on every tool call, so it never asks origin.
+[ -n "$(git for-each-ref --count=1 --format=x "refs/heads/$tag" "refs/remotes/*/$tag" "refs/tags/$tag")" ] || exit 0
+# lock-tests.sh --amend opens the tests for fixing; the lock branches and tags stay guarded.
 amending=""; [ -e "$(git rev-parse --git-path "factory-amend-$n")" ] && amending=1
 
 block() {
@@ -40,6 +42,13 @@ case "$flat" in
     grep -qE "${w}git[[:space:]]+tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
     grep -qE "${w}git[[:space:]]+(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
       && grep -qE "acceptance/|refs/tags|update-ref" <<<"$cmd" && block "this command changes the lock tag"
+    # A lock's name, such as acceptance/12 or acceptance/12.1, but not a file such as acceptance/12.test.sh.
+    L='acceptance/[0-9]+(\.[0-9]+)?([^A-Za-z0-9._/-]|$)'
+    grep -qE "${w}git[[:space:]]+(push|update-ref)[[:space:]][^;&|]*$L" <<<"$cmd" && block "this command changes a lock branch"
+    # git branch that names a lock, unless it only lists branches.
+    grep -E "${w}git[[:space:]]+branch[[:space:]][^;&|]*$L" <<<"$cmd" \
+      | grep -qvE "git[[:space:]]+branch[[:space:]][^;&|]*(--list|-l[[:space:]]|--contains|--merged|--points-at)" \
+      && block "this command changes a lock branch"
     ;;
   *)
     path="$(printf '%s' "$flat" | sed -nE 's/.*"(file_path|notebook_path)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)"
