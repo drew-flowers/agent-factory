@@ -18,11 +18,14 @@ Each run handles one batch of issues, so it can resume after a crash and is suit
    gh api "repos/{owner}/{repo}/milestones/<M>" --jq '{title, description, state}'
    gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=all&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, state, labels: [.labels[].name], body}'
    git fetch origin && git branch -r --list 'origin/milestone-*'
+   bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh
    ```
 
+   The last command prints the trunk, `<trunk>` below.
+
    - If the milestone is missing or has no issues, tell the owner to run `/shape`, and end the loop.
-   - Milestones are built one at a time, in roadmap order. If another `milestone-*` branch isn't merged into `main` (`git merge-base --is-ancestor origin/<branch> origin/main` fails), tell the owner which, and end the loop.
-   - If `milestone-<M>` doesn't exist yet, cut it from `main` now, so it starts current: `git push origin origin/main:refs/heads/milestone-<M>`.
+   - Milestones are built one at a time, in roadmap order. If another `milestone-*` branch isn't merged into the trunk (`git merge-base --is-ancestor origin/<branch> origin/<trunk>` fails), tell the owner which, and end the loop.
+   - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
 
 2. **Pick the batch.**
    - Open issues labelled `factory:in-progress` or `factory:review` mean an earlier run stopped part way. They're the batch: resume them all.
@@ -53,9 +56,9 @@ Never write to a builder's branch except to rebase it as above, and never fix co
 
 ## Finish the milestone
 
-1. Merge `main` into the branch so the PR is current: `git switch milestone-<M> && git pull && git merge origin/main`, then push. If it conflicts, abort the merge, notify the owner and end the loop.
-2. Run `main`'s `.factory/check.sh` on the branch (`git show origin/main:.factory/check.sh > /tmp/check.sh && bash /tmp/check.sh .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
-3. Open the PR, or update its body if one is already open. Find an open one with `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=main&state=open" --jq '.[].number'`. Open it with `gh api "repos/{owner}/{repo}/pulls" -f base=main -f head=milestone-<M> -f title="Milestone: <title>" -F body=@<file>`, or update its body with `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -F body=@<file>`. Invoke the `ste` skill on the body first, because it's the one text the owner reviews. The body:
+1. Merge the trunk into the branch so the PR is current: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then push. If it conflicts, abort the merge, notify the owner and end the loop.
+2. Run the trunk's `.factory/check.sh` on the branch (`git show origin/<trunk>:.factory/check.sh > /tmp/check.sh && bash /tmp/check.sh .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
+3. Open the PR, or update its body if one is already open. Find an open one with `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=<trunk>&state=open" --jq '.[].number'`. Open it with `gh api "repos/{owner}/{repo}/pulls" -f base=<trunk> -f head=milestone-<M> -f title="Milestone: <title>" -F body=@<file>`, or update its body with `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -F body=@<file>`. Invoke the `ste` skill on the body first, because it's the one text the owner reviews. The body:
 
    ```markdown
    ## Done when
