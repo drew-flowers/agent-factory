@@ -25,9 +25,11 @@ amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
 # push_lock <name>: push the issue branch, and branch <name> at the same commit, in one push. Then make the
 # issue branch track itself: "push -u" with both would make it track the lock, and a later push would move the lock.
+# git config, not "branch --set-upstream-to", which fails in a shallow or single-branch clone with no origin/<branch>.
 push_lock() {
   git push -q origin "$branch" "HEAD:refs/heads/$1"
-  git branch -q --set-upstream-to="origin/$branch" "$branch"
+  git config "branch.$branch.remote" origin
+  git config "branch.$branch.merge" "refs/heads/$branch"
 }
 
 if [ "${1:-}" = --amend ]; then
