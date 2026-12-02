@@ -34,7 +34,7 @@ The owner passed on a friend's description of a scheduled job:
 
 > so like every 10 issues in a project it'll run "housekeeping" which looks for things it should be reusing, duplication, deviations from patterns, things that *should* be patterns, etc. it now moves stuff from memory into repo docs etc
 
-The owner confirmed that "memory" here means Claude's memory files.
+The owner said that "memory" here means Claude's memory files.
 
 ## Decisions
 
@@ -65,11 +65,15 @@ flowchart RL
 - Shared test helpers go in `test/lib/`. Examples are a fake `gh` and the setup of a throwaway repo. Any issue can add to them, and the verifier judges a change to them as it judges any code.
 - (agent) The gate always runs from the trunk's copy of `merge-gate.sh`, never from the PR under review. Thus a PR can't change the gate that judges it.
 
-### The first issue
+### The first issues
 
-The first issue adds the trunk. It comes before milestone 1 and has no milestone.
+Three issues come before milestone 1, with no milestone, in this order:
 
-(agent) This repo's default branch is `master`. Today's `merge-gate.sh` looks for a branch named `main`, so it can't judge this issue's PR. The issue follows every other step: locked tests first, then the verifier. Then the owner merges the PR.
+1. #14: the factory calls GitHub only through its REST API. Claude Code cloud sessions refuse GitHub's GraphQL API, which the gate uses today.
+2. #15: the gate merges into the trunk.
+3. #16: the skills, the templates and the README name the trunk.
+
+(agent) This repo's default branch is `master`. Until #15 merges, `merge-gate.sh` looks for a branch named `main`, so it can't judge #14 or #15. Each of them follows every other step: locked tests first, then the verifier. Then the owner merges the PR. The gate judges #16. Because `AUTO_MERGE` is off, the gate then gives #16 to the owner to merge.
 
 ### Standards and context
 
