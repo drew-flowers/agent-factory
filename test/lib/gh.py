@@ -11,7 +11,12 @@ Environment:
 State:
   pulls["7"]    {"number", "state": "open", "draft", "body", "merged",
                  "head": {"ref", "sha"}, "base": {"ref"}}
-  issues["3"]   {"number", "state", "state_reason", "labels": [{"name"}], "milestone": {"number", "title"} | null}
+  issues["3"]   {"number", "title", "body", "state", "state_reason", "labels": [{"name"}],
+                 "milestone": {"number", "title"} | null}
+                GET issues filters by ?state= (open, closed or all) and ?labels=a,b; POST issues makes one.
+                Neither adds a label to the repo's labels.
+
+-F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
   labels["x"]   {"name", "color", "description"}   the repo's labels
 """
@@ -53,6 +58,8 @@ def typed(v):
         return None
     if re.fullmatch(r"-?\d+", v):
         return int(v)
+    if v == "@-":
+        return sys.stdin.read()
     if v.startswith("@"):
         with open(v[1:]) as f:
             return f.read()
@@ -159,6 +166,22 @@ def handle(s, method, path, fields, page_no):
         pr["merge_method"] = fields.get("merge_method", "merge")
         pr["merge_sha_requested"] = fields.get("sha")
         return {"merged": True, "sha": "0" * 40, "message": "Pull Request successfully merged"}, False
+    if rest == "issues":
+        if method == "GET":
+            state = query.get("state", ["open"])[0]
+            want = [w for w in query.get("labels", [""])[0].split(",") if w]
+            found = [i for i in s["issues"].values()
+                     if (state == "all" or i.get("state", "open") == state)
+                     and all(w in label_names(i) for w in want)]
+            return sorted(found, key=lambda i: -i["number"]), True
+        if method == "POST":
+            n = 1 + max([int(k) for k in list(s["issues"]) + list(s["pulls"])] or [0])
+            issue = {"number": n, "title": fields.get("title", ""), "body": fields.get("body", ""),
+                     "state": "open", "state_reason": None, "labels": [],
+                     "milestone": {"number": fields["milestone"]} if fields.get("milestone") else None}
+            set_labels(issue, fields.get("labels", []))
+            s["issues"][str(n)] = issue
+            return issue, False
     if (mm := re.fullmatch(r"issues/(\d+)", rest)):
         issue = s["issues"].get(mm.group(1)) or _404(rest)
         if method == "GET":
