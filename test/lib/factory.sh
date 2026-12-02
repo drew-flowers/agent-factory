@@ -162,3 +162,12 @@ expect_trunk() {
   [ "$(cat "$OUT.stdout")" = "$1" ] && [ "$(wc -l < "$OUT.stdout")" -eq 1 ] \
     || fail "expected trunk.sh to print one line, '$1', but it printed: $(cat "$OUT.stdout")"
 }
+
+# --- The check's environment (#20) ---
+
+# fx_check_script <branch> <body>: make <branch>'s check a bash script with <body> as its text.
+fx_check_script() {
+  fx_on "$1"
+  printf '#!/usr/bin/env bash\n%s\n' "$2" > "$WORK/.factory/check.sh"
+  fx_commit "$1" "Change the check on $1"
+}
