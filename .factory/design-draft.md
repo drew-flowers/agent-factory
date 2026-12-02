@@ -2,6 +2,12 @@
 
 Not committed. `?` marks an open question. `(agent)` marks something the agent invented.
 
+## Intent (owner's words)
+
+> Iterative improvement as AI technology and best practices evolve.
+
+> This is future scope, but I'd like to see capacity for automated jobs that can be run on a set cadence.
+
 ## Request, sorted
 
 The owner agreed the review's seven gaps and four smaller items, and asked that branch layout comes first: the default branch can be `master`, and some teams merge into `develop` before `main`.
@@ -33,11 +39,34 @@ main  <-- milestone-1 <-- issue-4       master <-- milestone-1         main  <--
                                                                        develop <-- milestone-1 <-- issue-4
 ```
 
-- ? Where the trunk is set. Option A: the trunk is always the GitHub default branch; a team that integrates into `develop` makes `develop` the default. Option B: a `BASE_BRANCH` setting in the default branch's `.factory/config`, defaulting to the default branch, and everything else is read from the trunk.
+- Where the trunk is set (owner: B): a `BASE_BRANCH` setting in the GitHub default branch's `.factory/config`. With no setting, the trunk is the default branch. The gate reads every other setting, and `.factory/check.sh`, from the trunk.
 - Releasing trunk to `main` stays the team's job; the factory never touches `main` in a develop flow. (agent)
 - Existing projects need no change: with no setting, the trunk is the default branch, which is `main` for them. (agent)
 - Every skill's text says "the trunk" where it says `main` today, and says how to find it. (agent)
 
 ## Test harness
 
-- ? Where shared test helpers live. In `test/acceptance/`, the first issue that adds them owns them, and the gate stops every later issue from changing them. In `test/lib/` (agent's choice), any issue can extend them, and the verifier judges changes to them like any code. Either way it's a gap in the factory: it has no idea of shared fixtures. Proposed for Later.
+- Shared test helpers live in `test/lib/` (owner agreed). Any issue can extend them, and the verifier judges changes to them like any code. The factory has no idea of shared fixtures: proposed for Later.
+
+## Scheduled jobs (owner: future scope)
+
+? Placement: Later list, or milestone 5 after 3 and 4. Most jobs read what milestones 1, 3 and 4 produce.
+
+Rule for every job (agent): a job observes, measures and proposes. It never changes what the owner approved. Its output goes through doors that exist: a `/bug`, a `## For /shape` request, a notification.
+
+Candidate jobs (agent):
+- Resume: restart `/run-milestone` when the owner clears a `factory:needs-human` issue.
+- Digest: `/status` as a daily notification.
+- Trunk health: run the check on the trunk with nothing changed, and flaky-test reruns.
+- Upstream watch: Claude Code releases, models, the pinned `ste` upstream; proposals only.
+- Benchmark: run the factory end to end on the example project per model; pass rate, rounds, cost.
+- Verifier audit: re-verify a sample of merged PRs in a fresh context, on another model; false-pass rate.
+- Test strength: mutation testing on the trunk.
+- Hygiene: stale `needs-human` reminders, orphan branches, worktrees and tags.
+
+## Dogfood findings (for the retro)
+- `main` hardcoded (issue 0).
+- `setup.sh` starts a new `CLAUDE.md` with a blank line.
+- No idea of shared test fixtures.
+- Nothing stops the gate judging a PR that changes the gate.
+- `/shape` assumes its draft can stay uncommitted; a temporary container or a clean-tree hook breaks that.
