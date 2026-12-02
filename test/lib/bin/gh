@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The fake gh for tests: see ../gh.py. On Windows, Git Bash converts /c/... paths for native programs
+# such as python only when MSYS_NO_PATHCONV is unset, and merge-gate.sh sets it, so unset it here.
+unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL
+exec python3 "$(dirname "${BASH_SOURCE[0]}")/../gh.py" "$@"

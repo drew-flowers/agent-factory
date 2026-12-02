@@ -13,7 +13,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 ## Workflow
 
 1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue and `SPEC.md`.
-2. **Check out the PR's exact commit:** `gh pr checkout <PR> && git fetch --tags origin`, then record `git rev-parse HEAD`.
+2. **Check out the PR's exact commit:** `git fetch --tags origin "+refs/pull/<PR>/head:refs/factory/pr-<PR>" && git switch --detach refs/factory/pr-<PR>`, then record `git rev-parse HEAD`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
@@ -27,7 +27,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
 5. **Judge any amended tests.** Tests are locked at `acceptance/<N>`, and each fix to them is relocked as `acceptance/<N>.1`, `.2`. If `git tag -l "acceptance/<N>.*"` lists any, read each reason (`git tag -l --format='%(refname:short): %(contents)' "acceptance/<N>.*"`) and the change (`git diff acceptance/<N> <latest> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
-6. **Read the diff** (`gh pr diff <PR>`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
+6. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
 7. **Record the verdict** as a PR comment, with this exact last line, using the commit from step 2:
 
    ```
@@ -40,7 +40,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
    - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
 
-   Post with `gh pr comment <PR> --body-file <file>`.
+   Post with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`.
 
 8. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
 

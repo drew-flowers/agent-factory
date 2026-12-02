@@ -21,7 +21,11 @@ fi
 grep -qs '^\.factory/' .gitattributes || cat "$T/gitattributes" >> .gitattributes
 [ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md || cat "$T/CLAUDE-factory.md" >> CLAUDE.md
 
-label() { gh label create "$1" --color "$2" --description "$3" --force >/dev/null; }
+# GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
+# Create the label, or update it if it exists.
+label() {
+  gh api "repos/{owner}/{repo}/labels" -f name="$1" -f color="$2" -f description="$3" >/dev/null 2>&1     || gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$2" -f description="$3" >/dev/null
+}
 label factory:ready 0E8A16 "Shaped and ready to build"
 label factory:in-progress FBCA04 "An agent is building this"
 label factory:review 1D76DB "PR open, awaiting verification or the gate"
