@@ -297,3 +297,26 @@ fill() {
   sed -e 's/<PR>/9/g' -e 's/<N>/5/g' -e 's/<k>/1/g' -e 's#<latest>#acceptance/5.1#g' \
       -e 's#<ACCEPTANCE_DIR>#test/acceptance#g' -e 's/<base>/main/g' <<<"$1"
 }
+
+# ci_workflows: print each workflow file in the checkout's .github/workflows/ that mentions .factory/check.sh.
+ci_workflows() {
+  local f
+  for f in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
+    if [ -f "$f" ] && grep -qF '.factory/check.sh' "$f"; then echo "$f"; fi
+  done
+}
+
+# ci_workflow_json: read the one workflow that mentions .factory/check.sh into $FX/workflow.json as JSON,
+# using yamlsub.py, and set $WORKFLOW to its path. Fails unless there's exactly one.
+ci_workflow_json() {
+  local files
+  mapfile -t files < <(ci_workflows)
+  [ ${#files[@]} = 1 ] || fail "expected one workflow that runs .factory/check.sh, found ${#files[@]}: ${files[*]}"
+  WORKFLOW="${files[0]}"
+  python3 "$ROOT/test/lib/yamlsub.py" "$WORKFLOW" > "$FX/workflow.json" || fail "can't read $WORKFLOW"
+}
+
+# CI_JQ: jq definitions for tests of the workflow. runs_check: a step whose run has a line that is the
+# command `.factory/check.sh .`, maybe after bash or ./.
+# shellcheck disable=SC2034
+CI_JQ='def runs_check: (.run // "") | type == "string" and (split("\n") | any(test("^[[:space:]]*(bash[[:space:]]+)?([.]/)?[.]factory/check[.]sh[[:space:]]+[.][[:space:]]*$")));'
