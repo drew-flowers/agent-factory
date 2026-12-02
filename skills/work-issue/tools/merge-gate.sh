@@ -7,6 +7,8 @@
 # Exit status: 0 merged (or would merge), 1 not ready, 2 ready but needs the owner.
 set -u
 # Stop Git Bash rewriting ref:path arguments into Windows paths.
+# The check doesn't get these: it runs with the caller's own values, or none, as it would without the gate.
+caller_msys="$(declare -p MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL 2>/dev/null)"
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,7 +110,9 @@ if [ ${#fail[@]} -eq 0 ]; then
   tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
   git show "origin/$trunk:.factory/check.sh" > "$script"
   git worktree add -q --detach "$tmp" "$head"
-  if bash "$script" "$tmp" > "$script.log" 2>&1; then echo "check: pass"; else
+  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; bash "$script" "$tmp") > "$script.log" 2>&1; then
+    echo "check: pass"
+  else
     no "check failed on a clean checkout"; tail -12 "$script.log"
   fi
   git worktree remove --force "$tmp"; rm -f "$script" "$script.log"
