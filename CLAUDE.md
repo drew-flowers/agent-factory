@@ -4,7 +4,7 @@ A Claude Code plugin: skills in `skills/<name>/SKILL.md`, with their scripts in 
 
 To run the product, run its scripts against a throwaway git repo. `merge-gate.sh`, `lock-tests.sh` and `setup.sh` also call `gh`, so tests use a fake `gh` on `PATH` instead of GitHub. Tests are files named `*.test.sh` under `test/`. `.factory/check.sh .` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest.
 
-This repo builds itself with its own factory. Run `merge-gate.sh` from the default branch's copy, never from the PR under review, so a PR can't change the gate that judges it.
+This repo builds itself with its own factory. Run `merge-gate.sh` from the trunk's copy (today, `master`), never from the PR under review, so a PR can't change the gate that judges it.
 
 ## Factory
 
