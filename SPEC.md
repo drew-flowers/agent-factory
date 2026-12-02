@@ -103,7 +103,7 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
    - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
-   - **Verifier audit:** verify a sample of merged PRs again, on a different model, and record how often a pass was wrong.
+   - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
    - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
    - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
    - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns.
