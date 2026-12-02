@@ -49,11 +49,16 @@ case "$flat" in
     grep -qE "${G}tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
     grep -qE "${G}(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
       && grep -qE "acceptance/|refs/tags|update-ref" <<<"$cmd" && block "this command changes the lock tag"
-    # A lock's name, such as acceptance/12 or acceptance/12.1, but not a file such as acceptance/12.test.sh.
-    L='acceptance/[0-9]+(\.[0-9]+)?([^A-Za-z0-9._/-]|$)'
-    grep -qE "${G}(push|update-ref)[[:space:]][^;&|]*$L" <<<"$cmd" && block "this command changes a lock branch"
-    # git branch that names a lock, unless it only lists branches. Each command of a list is judged on its own.
-    segs="$(grep -E "${G}branch[[:space:]].*$L" <<<"${cmd//[;&|]/$nl}" | sed -E 's/^.*[[:space:]]branch[[:space:]]/ /')"
+    # Each command of a list is judged on its own.
+    cmds=${cmd//[;&|]/$nl}
+    # A ref under acceptance/ in a command that takes refs, not files: acceptance/12, refs/heads/acceptance/12.1,
+    # origin/acceptance/12 or acceptance/*.
+    R="(^|[[:space:]:+'\"])([^[:space:]:+'\"]*/)?acceptance/"
+    grep -qE "${G}(push|update-ref).*$R" <<<"$cmds" && block "this command changes a lock branch"
+    grep -qE "${G}(checkout|switch)[[:space:]].*-[bBcC][[:space:]]+['\"]?(refs/heads/)?acceptance/" <<<"$cmds" \
+      && block "this command makes a branch named like a lock"
+    # git branch that names a lock, unless it only lists branches.
+    segs="$(grep -E "${G}branch.*$R" <<<"$cmds" | sed -E 's/^.*[[:space:]]branch[[:space:]]/ /')"
     listing='[[:space:]](-[a-zA-Z]*l|--(list|contains|no-contains|merged|no-merged|points-at))([[:space:]=]|$)'
     changing='[[:space:]](-[a-zA-Z]*[dDmMcCfu]|--(delete|move|copy|force|set-upstream|unset-upstream|edit-description|track|no-track|create-reflog))'
     { grep -vE "$listing" <<<"$segs" | grep -q . || grep -qE "$changing" <<<"$segs"; } && block "this command changes a lock branch"
