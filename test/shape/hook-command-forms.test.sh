@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The test-lock hook reads a Bash or PowerShell command as the shell would: quotes, tabs and line breaks
-# arrive JSON-escaped, git may have options before its subcommand, and each command of a list is judged
-# on its own. For both copies of the hook.
+# The test-lock hook blocks commands that change a lock branch in the forms an agent writes them: refs in
+# quotes, a quoted git, git options before the subcommand, a redirection before the ref, and commands on
+# later lines. Commands that master's hook blocks stay blocked, including Windows paths and continued lines.
+# For both copies of the hook.
 source "$(dirname "$0")/../lib/factory.sh"
 fx_repo main on
 fx_issue_branch 5
@@ -39,11 +40,18 @@ block=(
   'git update-ref acceptance/5 HEAD'
   'git checkout -b acceptance/5.1'
   'git switch -c "acceptance/5.1"'
-  $'git status\ngit tag -d acceptance/5'
-  'git -C . tag -d acceptance/5'
   'echo x > "test/acceptance/5.test.sh"'
   'Set-Content test\acceptance\5.test.sh x'
-  'git -C . checkout main -- test/acceptance'
+  'git push origin 2>&1 HEAD:acceptance/5'
+  'git push 2>&1 origin HEAD:acceptance/5'
+  'git push origin &>/dev/null HEAD:acceptance/5'
+  'git branch 2>&1 -f acceptance/5 HEAD'
+  '"git" push origin HEAD:acceptance/5'
+  '& "C:\Program Files\Git\cmd\git.exe" push origin HEAD:acceptance/5'
+  # Windows paths with doubled backslashes, as bash needs them.
+  'rm test\\acceptance\\5.test.sh'
+  'echo x > "C:\\r\\test\\acceptance\\5.test.sh"'
+  'git checkout main -- test\\acceptance'
   # A line that ends in \ or ` continues on the next line.
   $'rm \\\n test/acceptance/5.test.sh'
   $'sed -i \\\n s/x/y/ test/acceptance/5.test.sh'

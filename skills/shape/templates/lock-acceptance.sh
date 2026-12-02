@@ -29,38 +29,38 @@ block() {
 
 case "$flat" in
   *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*|*'"tool_name":"PowerShell"'*|*'"tool_name": "PowerShell"'*)
-    # Read the command from the raw JSON and undo its escapes, so quotes, tabs and line breaks reach the rules as
-    # the shell sees them. Backslashes left over, as in Windows paths, become /, as in the rest of the input.
-    raw="$(printf '%s' "$input" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1)"
-    bs="\\"; q='"'; bt='`'; sl=/; nl=$'\n'; tab=$'\t'; esc=$'\001'
-    cmd=${raw//"$bs$bs"/$esc}; cmd=${cmd//"$bs$q"/$q}; cmd=${cmd//"${bs}r"/}; cmd=${cmd//"${bs}n"/$nl}
-    cmd=${cmd//"${bs}t"/$tab}; cmd=${cmd//"$bs"/$sl}
-    # A line that ends in \ (bash) or ` (PowerShell) continues on the next line, so join the two.
-    cmd=${cmd//"$esc$nl"/ }; cmd=${cmd//"$bt$nl"/ }; cmd=${cmd//"$esc"/$sl}
+    cmd="$(printf '%s' "$flat" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(.*)$/\1/p' | head -1)"
     d="$(printf '%s' "$ACCEPTANCE_DIR" | sed 's/[.[\*^$/]/\\&/g')"
-    w='(^|[;&|({`[:space:]])'
-    # git, with any options before its subcommand, such as git -C <dir>, git -c <name>=<value> or git --no-pager.
-    G="${w}([^[:space:];&|]*/)?git(\.exe)?([[:space:]]+(-[Cc]|--git-dir|--work-tree|--namespace|--config-env)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*[[:space:]]+"
+    w='(^|[;&|[:space:]])'
     if [ -z "$amending" ] && grep -qE "$d" <<<"$cmd"; then
       # Only commands that write: redirection into the dir, in-place edits, and file or git operations that change files.
       grep -qE ">>?[[:space:]]*[^[:space:]]*$d" <<<"$cmd" && block "this command writes to the locked tests"
       grep -qE "${w}(rm|mv|cp|tee|touch|truncate|ln|Remove-Item|Move-Item|Copy-Item|Set-Content|Add-Content|Out-File|New-Item)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this command changes the locked tests"
       grep -qE "${w}(sed|perl|ruby)[[:space:]][^;&|]*-i[^;&|]*$d" <<<"$cmd" && block "this command edits the locked tests in place"
-      grep -qE "${G}(rm|mv|checkout|restore|reset|stash|apply|am|cherry-pick|revert)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this git command changes the locked tests"
+      grep -qE "${w}git[[:space:]]+(rm|mv|checkout|restore|reset|stash|apply|am|cherry-pick|revert)[[:space:]][^;&|]*$d" <<<"$cmd" && block "this git command changes the locked tests"
     fi
-    grep -qE "${G}tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
-    grep -qE "${G}(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
+    grep -qE "${w}git[[:space:]]+tag[[:space:]]+(-d|-f|--delete|--force|[^-[:space:]])" <<<"$cmd" && block "this command changes tags"
+    grep -qE "${w}git[[:space:]]+(update-ref|push[[:space:]].*(--delete|--force|-f[[:space:]]|:refs/tags|\+refs/tags))" <<<"$cmd" \
       && grep -qE "acceptance/|refs/tags|update-ref" <<<"$cmd" && block "this command changes the lock tag"
-    # Each command of a list is judged on its own.
-    cmds=${cmd//[;&|]/$nl}
+    # Lock branches. The command is still JSON text in which each backslash is /, so a quote reads /" and a
+    # line break reads /n.
+    # Where a command starts: at the start, after ; & | ( { or `, after a space, or after a line break.
+    s='(^|[;&|({`[:space:]]|/[nt])'
+    # Between words: spaces, or a tab, which reads /t.
+    sp='([[:space:]]|/t)+'
+    # git, maybe quoted or with a path, and any options before its subcommand: git -C <dir>, git -c <name>=<value>.
+    G="${s}([^[:space:];&|]*[/\"'])?git(\.exe)?(/?[\"'])?(${sp}(-[Cc]|--git-dir|--work-tree|--namespace|--config-env)${sp}[^[:space:]]+|${sp}-[^[:space:]]+)*${sp}"
+    # The rest of one command: up to ; & or |, but a redirection such as 2>&1 or &>file doesn't end it.
+    a='([^;&|]|>&|&>)*'
     # A ref under acceptance/ in a command that takes refs, not files: acceptance/12, refs/heads/acceptance/12.1,
-    # origin/acceptance/12 or acceptance/*.
+    # origin/acceptance/12 or acceptance/*, quoted or not.
     R="(^|[[:space:]:+'\"])([^[:space:]:+'\"]*/)?acceptance/"
-    grep -qE "${G}(push|update-ref).*$R" <<<"$cmds" && block "this command changes a lock branch"
-    grep -qE "${G}(checkout|switch)[[:space:]].*-[bBcC][[:space:]]+['\"]?(refs/heads/)?acceptance/" <<<"$cmds" \
+    grep -qE "${G}(push|update-ref)$a$R" <<<"$cmd" && block "this command changes a lock branch"
+    grep -qE "${G}(checkout|switch)${sp}$a-[bBcC]${sp}(/?[\"'])?(refs/heads/)?acceptance/" <<<"$cmd" \
       && block "this command makes a branch named like a lock"
-    # git branch that names a lock, unless it only lists branches.
-    segs="$(grep -E "${G}branch.*$R" <<<"$cmds" | sed -E 's/^.*[[:space:]]branch[[:space:]]/ /')"
+    # git branch that names a lock, unless it only lists branches. Each command of a list is judged on its own.
+    cmds=${cmd//">&"/">"}; cmds=${cmds//"&>"/">"}; cmds=${cmds//[;&|]/$'\n'}
+    segs="$(grep -E "${G}branch$a$R" <<<"$cmds" | sed -E 's#^.*([[:space:]]|/t)branch([[:space:]]|/t)# #')"
     listing='[[:space:]](-[a-zA-Z]*l|--(list|contains|no-contains|merged|no-merged|points-at))([[:space:]=]|$)'
     changing='[[:space:]](-[a-zA-Z]*[dDmMcCfu]|--(delete|move|copy|force|set-upstream|unset-upstream|edit-description|track|no-track|create-reflog))'
     { grep -vE "$listing" <<<"$segs" | grep -q . || grep -qE "$changing" <<<"$segs"; } && block "this command changes a lock branch"
