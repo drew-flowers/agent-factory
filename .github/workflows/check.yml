@@ -1,0 +1,16 @@
+# Runs the project's verification command, .factory/check.sh, on Linux.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [master, "milestone-*"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The same shellcheck that the check's own message names. pipx comes with the runner.
+      - name: Install shellcheck
+        run: pipx install shellcheck-py
+      - name: Run the check
+        run: .factory/check.sh .
