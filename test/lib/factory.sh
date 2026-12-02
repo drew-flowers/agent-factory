@@ -273,6 +273,25 @@ skill_step_code() {
   md_code "$1" | awk -F '\t' -v a="$from" -v b="$to" '$1 >= a && $1 < b { sub(/^[^\t]*\t/, ""); print }'
 }
 
+# skill_step_blocks <skill file> <step> <dir>: write each fenced code block in step <step> of a numbered list
+# in a skill to <dir>/1.sh, <dir>/2.sh and so on, without the list item's indent. Prints how many there are.
+skill_step_blocks() {
+  local from to
+  from="$(grep -nE "^$2\. " "$1" | head -1 | cut -d: -f1)"
+  to="$(grep -nE "^$(($2 + 1))\. " "$1" | head -1 | cut -d: -f1)"
+  [ -n "$from" ] || fail "$1 has no step $2"
+  [ -n "$to" ] || to=999999
+  mkdir -p "$3"
+  sed 's/\r$//' "$1" | awk -v a="$from" -v b="$to" -v d="$3" '
+    NR < a || NR >= b { next }
+    /^ *```/ {
+      if (inb) { inb = 0; close(f) } else { inb = 1; n++; f = d "/" n ".sh"; match($0, /^ */); ind = RLENGTH; printf "" > f }
+      next
+    }
+    inb { line = $0; for (i = 0; i < ind && substr(line, 1, 1) == " "; i++) line = substr(line, 2); print line > f }
+    END { print n + 0 }'
+}
+
 # fill <text>: fill the factory's placeholders with this test's values: PR 9, issue 5, amendment 1.
 fill() {
   sed -e 's/<PR>/9/g' -e 's/<N>/5/g' -e 's/<k>/1/g' -e 's#<latest>#acceptance/5.1#g' \
