@@ -341,3 +341,11 @@ fx_amend() {
 # LOCK_LINES: the gate's lines for the rules that protect locked tests, as grep -E patterns.
 # shellcheck disable=SC2034
 LOCK_LINES='^- (no acceptance tests locked|acceptance/[0-9]+ adds no acceptance tests|locked test changed:|changes an acceptance test it doesn.t own:|acceptance tests amended more than twice)'
+
+# fx_verdicts <pr> <comment>...: replace the PR's comments on the fake GitHub with these, in this order.
+fx_verdicts() {
+  local pr="$1"; shift
+  local bodies
+  bodies="$(jq -n '$ARGS.positional' --args "$@")" || fail "jq: comments"
+  fx_state --arg pr "$pr" --argjson b "$bodies" '.comments[$pr] = ($b | to_entries | map({id: (.key + 1), body: .value}))'
+}
