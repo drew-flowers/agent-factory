@@ -97,3 +97,68 @@ expect_line() { grep -qxF -- "$1" "$OUT" || fail "no output line: $1"; }
 expect_output() { grep -qF -- "$1" "$OUT" || fail "output doesn't contain: $1"; }
 # state_is <jq expression that must be true>
 state_is() { jq -e "$1" "$FAKE_GH_STATE" >/dev/null || fail "fake GitHub state isn't: $1"; }
+
+# --- The trunk (#15) ---
+
+TRUNK_SH="$ROOT/skills/work-issue/tools/trunk.sh"
+
+# fx_commit <branch> <message>: commit every change in the clone onto <branch> on origin, then detach again.
+fx_commit() {
+  g add -A
+  g commit -q -m "$2"
+  g push -q origin "HEAD:refs/heads/$1"
+  g fetch -q origin
+}
+
+# fx_on <branch>: check out <branch> from origin in the clone, detached, to change it with fx_commit.
+fx_on() { g fetch -q origin; g switch -q --detach "origin/$1"; }
+
+# fx_set <branch> <key> <value>: set a setting in <branch>'s .factory/config, replacing any line for it.
+fx_set() {
+  fx_on "$1"
+  local f="$WORK/.factory/config"
+  grep -v "^$2=" "$f" > "$f.tmp"; mv "$f.tmp" "$f"
+  printf '%s=%s\n' "$2" "$3" >> "$f"
+  fx_commit "$1" "Set $2 on $1"
+}
+
+# fx_config_line <branch> <line>: add a line, exactly as given, to <branch>'s .factory/config.
+fx_config_line() {
+  fx_on "$1"
+  printf '%s\n' "$2" >> "$WORK/.factory/config"
+  fx_commit "$1" "Add a config line on $1"
+}
+
+# fx_check <branch> pass|fail: make the check on <branch> pass or always fail.
+fx_check() {
+  fx_on "$1"
+  local code=0; [ "$2" = pass ] || code=1
+  printf '#!/usr/bin/env bash\nexit %s\n' "$code" > "$WORK/.factory/check.sh"
+  fx_commit "$1" "Make the check $2 on $1"
+}
+
+# fx_develop_repo: the develop repo of #15. The default branch is master, with a full config plus
+# BASE_BRANCH=develop and AUTO_MERGE=off. develop has a full config plus AUTO_MERGE=on.
+# The check passes on develop and always fails on master.
+fx_develop_repo() {
+  fx_repo master off
+  fx_branch develop master
+  fx_set develop AUTO_MERGE on
+  fx_set master BASE_BRANCH develop
+  fx_check master fail
+}
+
+# fx_trunk [dir]: run trunk.sh in a folder of the clone. Sets STATUS. Standard output goes to $OUT.stdout,
+# standard error to $OUT.stderr, and both to $OUT.
+fx_trunk() {
+  STATUS=0
+  (cd "${1:-$WORK}" && bash "$TRUNK_SH") > "$OUT.stdout" 2> "$OUT.stderr" || STATUS=$?
+  cat "$OUT.stdout" "$OUT.stderr" > "$OUT"
+}
+
+# expect_trunk <name>: trunk.sh exited 0 and its standard output is exactly one line, <name>.
+expect_trunk() {
+  expect_status 0
+  [ "$(cat "$OUT.stdout")" = "$1" ] && [ "$(wc -l < "$OUT.stdout")" -eq 1 ] \
+    || fail "expected trunk.sh to print one line, '$1', but it printed: $(cat "$OUT.stdout")"
+}
