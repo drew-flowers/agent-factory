@@ -60,21 +60,45 @@ fx_state() {
 # fx_pr <issue> <pr> [base]
 # A ready PR: branch issue-<issue>-change from base, locked acceptance tests, then an implementation.
 # Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head commit.
+# FX_LOCK=branch locks the tests with a lock branch acceptance/<issue>; the default is a lock tag.
 # Sets BRANCH and HEAD_SHA.
 fx_pr() {
-  local n="$1" pr="$2" base="${3:-main}"
-  BRANCH="issue-$n-change"
-  g fetch -q origin
-  g switch -q -c "$BRANCH" "origin/$base"
-  mkdir -p "$WORK/test/acceptance"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/test/acceptance/$n.test.sh"
-  g add -A
-  g commit -q -m "Add acceptance tests for #$n"
-  g tag "acceptance/$n"
+  local n="$1" pr="$2" base="${3:-main}" lock
+  fx_issue_branch "$n" "$base"
+  fx_write_test "$n" 'exit 0'
+  fx_commit_here "Add acceptance tests for #$n"
+  if [ "${FX_LOCK:-tag}" = branch ]; then
+    lock="HEAD:refs/heads/acceptance/$n"
+  else
+    g tag "acceptance/$n"; lock="refs/tags/acceptance/$n"
+  fi
+  g push -q origin "$lock"
   echo "change for #$n" > "$WORK/change-$n.txt"
-  g add -A
-  g commit -q -m "Implement #$n"
-  g push -q -u origin "$BRANCH" "refs/tags/acceptance/$n"
+  fx_commit_here "Implement #$n"
+  fx_pr_open "$n" "$pr" "$base"
+}
+
+# fx_issue_branch <issue> [base]: start branch issue-<issue>-change from base in the clone. Sets BRANCH.
+fx_issue_branch() {
+  BRANCH="issue-$1-change"
+  g fetch -q origin
+  g switch -q -c "$BRANCH" "origin/${2:-main}"
+}
+
+# fx_write_test <issue> <body>: write the acceptance test <issue>.test.sh, a bash script with <body>.
+fx_write_test() {
+  mkdir -p "$WORK/test/acceptance"
+  printf '#!/usr/bin/env bash\n%s\n' "$2" > "$WORK/test/acceptance/$1.test.sh"
+}
+
+# fx_commit_here <message>: commit every change in the clone on the current branch, without pushing.
+fx_commit_here() { g add -A; g commit -q -m "$1"; }
+
+# fx_pr_open <issue> <pr> [base]: push the current branch, and open PR <pr> for its head on the fake GitHub.
+# Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head. Sets HEAD_SHA.
+fx_pr_open() {
+  local n="$1" pr="$2" base="${3:-main}"
+  g push -q -u origin "$BRANCH"
   HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
   git -C "$ORIGIN" update-ref "refs/pull/$pr/head" "$HEAD_SHA" || fail "update-ref"
   g switch -q --detach "origin/$base"
@@ -193,3 +217,64 @@ fx_setup() {
 # md_code <file>: the code in a Markdown file, one line each: <line number>, a tab, then the code.
 # See mdcode.py.
 md_code() { python3 "$MDCODE" "$1" || fail "mdcode.py $1"; }
+
+# --- Lock branches (#23) ---
+
+LOCK_SH="$ROOT/skills/work-issue/tools/lock-tests.sh"
+
+# fx_lock [args...]: run lock-tests.sh in the clone. Sets STATUS; the output is in $OUT.
+fx_lock() {
+  STATUS=0
+  (cd "$WORK" && bash "$LOCK_SH" "$@") > "$OUT" 2>&1 || STATUS=$?
+}
+
+# fx_reject_tags: make origin act as a Claude Code cloud session's proxy does. It rejects every push that
+# contains a tag, and every branch deletion.
+fx_reject_tags() {
+  cat > "$ORIGIN/hooks/pre-receive" <<'HOOK'
+#!/bin/sh
+while read -r old new ref; do
+  case "$ref" in refs/tags/*) echo "tag pushes are refused: $ref" >&2; exit 1 ;; esac
+  [ "$new" != 0000000000000000000000000000000000000000 ] || { echo "branch deletions are refused: $ref" >&2; exit 1; }
+done
+exit 0
+HOOK
+  chmod +x "$ORIGIN/hooks/pre-receive"
+}
+
+# fx_lock_ref tag|branch <name>: lock HEAD of the clone as tag <name> (annotated, message <name>) or as
+# branch <name>, on origin.
+fx_lock_ref() {
+  if [ "$1" = tag ]; then
+    g tag -a "$2" -m "$2"; g push -q origin "refs/tags/$2"
+  else
+    g push -q origin "HEAD:refs/heads/$2"
+  fi
+}
+
+# fx_pr_change <issue> <pr> <file> <text>: on the PR's branch, set <file> to <text>, push, and move the
+# PR's head there with a pass verdict for the new head. Sets HEAD_SHA.
+fx_pr_change() {
+  g switch -q "$BRANCH"
+  mkdir -p "$(dirname "$WORK/$3")"
+  printf '%s\n' "$4" > "$WORK/$3"
+  fx_commit_here "Change $3"
+  fx_pr_open "$1" "$2" main
+}
+
+# skill_step_code <skill file> <step>: the code in step <step> of a numbered list in a skill, one item a line.
+# Uses mdcode.py, so it reads both code spans and lines of fenced blocks.
+skill_step_code() {
+  local from to
+  from="$(grep -nE "^$2\. " "$1" | head -1 | cut -d: -f1)"
+  to="$(grep -nE "^$(($2 + 1))\. " "$1" | head -1 | cut -d: -f1)"
+  [ -n "$from" ] || fail "$1 has no step $2"
+  [ -n "$to" ] || to=999999
+  md_code "$1" | awk -F '\t' -v a="$from" -v b="$to" '$1 >= a && $1 < b { sub(/^[^\t]*\t/, ""); print }'
+}
+
+# fill <text>: fill the factory's placeholders with this test's values: PR 9, issue 5, amendment 1.
+fill() {
+  sed -e 's/<PR>/9/g' -e 's/<N>/5/g' -e 's/<k>/1/g' -e 's#<latest>#acceptance/5.1#g' \
+      -e 's#<ACCEPTANCE_DIR>#test/acceptance#g' -e 's/<base>/main/g' <<<"$1"
+}

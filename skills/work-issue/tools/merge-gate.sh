@@ -23,7 +23,9 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" || { echo "can't fetch PR $PR" >&2; exit 1; }
+# Lock branches go to refs/factory/acceptance/.
+git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
+  "+refs/heads/acceptance/*:refs/factory/acceptance/*" || { echo "can't fetch PR $PR" >&2; exit 1; }
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 source <(printf '%s
 ' "$config")
@@ -54,16 +56,25 @@ else
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
-  tag="acceptance/$n"
-  if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  # lock-tests.sh locks the tests with a lock branch acceptance/<N>, and relocks fixed tests as acceptance/<N>.1,
+  # .2; the verifier judges each amendment. Issues locked before branches have tags of the same names.
+  # lockref <name>: the lock branch of that name, or else the tag. Full names, because both may exist.
+  lockref() {
+    if git rev-parse -q --verify "refs/factory/$1^{commit}" >/dev/null; then echo "refs/factory/$1"
+    elif git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then echo "refs/tags/$1"; fi
+  }
+  tag="acceptance/$n"; base_lock="$(lockref "$tag")"
+  if [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    # lock-tests.sh --amend relocks fixed tests as $tag.1, $tag.2; the verifier judges each amendment.
-    amends="$(git tag -l "$tag.*" | sort -t. -k2 -n)"
-    latest="$tag"; [ -z "$amends" ] || latest="$(tail -1 <<<"$amends")"
+    # Each amendment counts once, whether a branch, a tag or both hold it.
+    amends="$(git for-each-ref --format='%(refname)' "refs/factory/$tag.*" "refs/tags/$tag.*" \
+      | sed -E 's#^refs/(factory|tags)/##' | grep -E "^$tag\.[0-9]+$" | sort -u | sort -t. -k2 -n)"
+    refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
+    latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    [ -n "$(git diff --name-only "$tag^" "$tag" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
-    locked="$(for t in "$tag" $amends; do git diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
+    [ -n "$(git diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    locked="$(for t in $refs; do git diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
       [ -z "$f" ] && continue
