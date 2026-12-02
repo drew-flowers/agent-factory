@@ -85,7 +85,7 @@ An entry is linked to its GitHub milestone by its exact title. Its status comes 
 
 ## Changing existing issues
 
-Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has an acceptance tag (`git ls-remote --tags origin "acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
+Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has a lock branch or a lock tag (`git ls-remote origin "refs/heads/acceptance/<N>" "refs/tags/acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
 - **Not started, but split, merged or dropped:** create any replacements first, comment `gh api "repos/{owner}/{repo}/issues/<N>/comments" -f body="Replaced by #<M>"` and close it with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed`, and fix the issues that depend on it.
