@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Commit the issue's acceptance tests and push a lock branch at that commit, which locks them for the rest of
-# the issue. Branches, not tags, because Claude Code cloud sessions can't push tags.
+# Commit the issue's acceptance tests, push the issue branch, and comment "factory-lock: <commit>" on the issue.
+# The factory-lock workflow then tags that commit acceptance/<N>, or acceptance/<N>.<k> for an amendment, which
+# locks the tests for the rest of the issue. A comment, not a tag push, because Claude Code cloud sessions can't
+# push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default) for the tag: a refusal from the workflow stops
+# with exit 1, and no answer only warns, because the gate checks the tag later anyway.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
 set -eu
+WAIT="${FACTORY_LOCK_WAIT:-180}"
+[[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
 MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
 # eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
@@ -16,21 +21,40 @@ n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
 # Per checkout, so worktrees don't share it. The hook allows edits to the tests while it exists.
 marker="$(git rev-parse --git-path "factory-amend-$n")"
 
-# The issue's locks, one name a line: lock branches on origin, and lock tags from before branches.
-# Ask origin, because a fresh clone may not have fetched another session's lock.
-remote="$(git ls-remote --heads --tags origin)" || { echo "can't read origin's branches" >&2; exit 1; }
-locks="$( { awk '{print $2}' <<<"$remote" | sed -E 's#^refs/(heads|tags)/##; s#\^\{\}$##'; git tag -l; } \
+# The issue's lock tags on origin, one name a line. Ask origin, because a fresh clone may not have fetched
+# another session's lock, and a tag made by hand counts too.
+remote="$(git ls-remote --tags origin)" || { echo "can't read origin's tags" >&2; exit 1; }
+locks="$(awk '{print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
   | grep -E "^acceptance/$n(\.[0-9]+)?$" | sort -u || true)"
 locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
 amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
-# push_lock <name>: push the issue branch, and branch <name> at the same commit, in one push. Then make the
-# issue branch track itself: "push -u" with both would make it track the lock, and a later push would move the lock.
-# git config, not "branch --set-upstream-to", which fails in a shallow or single-branch clone with no origin/<branch>.
+# push_lock <tag> [reason]: push the issue branch, comment "factory-lock: <HEAD>" on the issue, with the reason on
+# the lines after it, and wait for the workflow to create <tag>. Exits.
+# git config, not "push -u" or "branch --set-upstream-to", which fails in a shallow or single-branch clone.
 push_lock() {
-  git push -q origin "$branch" "HEAD:refs/heads/$1"
+  local tag="$1" sha id reply
+  sha="$(git rev-parse HEAD)"
+  git push -q origin "$branch"
   git config "branch.$branch.remote" origin
   git config "branch.$branch.merge" "refs/heads/$branch"
+  id="$(printf 'factory-lock: %s\n%s' "$sha" "${2:+
+$2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
+    || { echo "pushed $branch, but couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+  echo "asked for $tag at $sha, in a comment on issue #$n"
+  local end=$((SECONDS + WAIT))
+  while :; do
+    if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then echo "locked: $tag"; exit 0; fi
+    # A refusal counts only if it comes after the comment: ids grow.
+    reply="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
+      --jq ".[] | select(.id > $id and (.body | startswith(\"factory-lock refused:\"))) | .body" 2>/dev/null | head -n 20 || true)"
+    if [ -n "$reply" ]; then printf '%s\n' "$reply" >&2; exit 1; fi
+    [ "$SECONDS" -lt "$end" ] || break
+    sleep 3
+  done
+  echo "warning: no tag $tag on origin after ${WAIT}s. The factory-lock workflow may be slow or not installed:" \
+    "check the issue's comments and the repo's Actions. The gate refuses the PR until $tag exists." >&2
+  exit 0
 }
 
 # clean_reason: print stdin without any Co-Authored-By: line, so the lock commits don't name a model or anyone
@@ -62,15 +86,11 @@ git diff --cached --quiet -- "$ACCEPTANCE_DIR" && { echo "no changes to the test
 if [ -e "$marker" ]; then
   # The reason is in the commit message, where the verifier reads it.
   reason="$(clean_reason < "$marker")" || exit 1
-  new="$lock.$((amends + 1))"
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
-  push_lock "$new"
   rm -f "$marker"
-  echo "relocked: $new"
-  exit 0
+  push_lock "$lock.$((amends + 1))" "$reason"
 fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
 git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"
-echo "locked: $lock"

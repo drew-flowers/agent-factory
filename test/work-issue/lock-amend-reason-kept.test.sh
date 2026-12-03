@@ -20,7 +20,7 @@ expect_status 0
 fx_write_test 5 'exit 0 # fixed'
 fx_lock
 expect_status 0
-sha="$(git -C "$ORIGIN" rev-parse -q --verify refs/heads/acceptance/5.1)" || fail "origin has no acceptance/5.1"
+sha="$(git -C "$ORIGIN" rev-parse -q --verify refs/tags/acceptance/5.1)" || fail "origin has no acceptance/5.1"
 # git log may show the byte re-encoded, so match the text on either side of it.
 msg="$(git -C "$ORIGIN" log -1 --format=%B "$sha")"
 grep -aqE '^the test is wrong .+ here$' <<<"$msg" || fail "the amendment commit lost the reason: $msg"
