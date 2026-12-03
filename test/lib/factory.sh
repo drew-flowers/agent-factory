@@ -472,8 +472,9 @@ fx_lock_event() {
   }' > "$FX/event.json" || fail "can't write the event"
 }
 
-# fx_lock_workflow [workflow]: run the step of the lock workflow whose run reads GITHUB_EVENT_PATH, in the clone,
-# with the event from fx_lock_event, as a workflow run would. Sets STATUS; the output is in $OUT.
+# fx_lock_workflow [workflow]: run the step of the lock workflow whose run reads GITHUB_EVENT_PATH, with the
+# event from fx_lock_event, as a workflow run would: in a fresh clone of origin's default branch, $RUNNER, not in
+# the builder's clone. Sets STATUS; the output is in $OUT.
 fx_lock_workflow() {
   local wf="${1:-$LOCK_WORKFLOW}"
   [ -f "$wf" ] || fail "no lock workflow at $wf"
@@ -482,10 +483,16 @@ fx_lock_workflow() {
           and ((.run // "") | test("GITHUB_EVENT_PATH")))] | if length == 1 then .[0].run else error("steps: \(length)") end' \
     "$FX/lock-workflow.json" > "$FX/lock-step.sh" 2>/dev/null \
     || fail "the lock workflow needs exactly one step whose run reads GITHUB_EVENT_PATH"
+  RUNNER="$FX/runner"
+  rm -rf "$RUNNER"
+  git clone -q "$ORIGIN" "$RUNNER" 2>/dev/null || fail "can't clone origin for the workflow run"
   STATUS=0
-  (cd "$WORK" && GITHUB_EVENT_PATH="$FX/event.json" GITHUB_REPOSITORY=o/r GH_TOKEN=fake bash "$FX/lock-step.sh") \
+  (cd "$RUNNER" && GITHUB_EVENT_PATH="$FX/event.json" GITHUB_REPOSITORY=o/r GH_TOKEN=fake bash "$FX/lock-step.sh") \
     > "$OUT" 2>&1 || STATUS=$?
 }
+
+# fx_tag <name>: print the commit that origin's tag <name> points at, or nothing if there's no such tag.
+fx_tag() { git -C "$ORIGIN" rev-parse -q --verify "refs/tags/$1^{commit}" 2>/dev/null; }
 
 # fx_comments <issue>: print the bodies of the issue's comments on the fake GitHub, one JSON string a line.
 fx_comments() { jq -c --arg n "$1" '(.comments[$n] // [])[] | .body' "$FAKE_GH_STATE"; }
