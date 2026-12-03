@@ -12,7 +12,7 @@ expect_status 0
 fx_write_test 5 'exit 0 # fixed'
 fx_lock
 expect_status 0
-sha="$(git -C "$ORIGIN" rev-parse -q --verify refs/heads/acceptance/5.1)" || fail "origin has no acceptance/5.1"
+sha="$(git -C "$ORIGIN" rev-parse -q --verify refs/tags/acceptance/5.1)" || fail "origin has no acceptance/5.1"
 msg="$(git -C "$ORIGIN" log -1 --format=%B "$sha")"
 grep -qiE '^Co-Authored-By:' <<<"$msg" && fail "the amendment commit names a co-author: $msg"
 grep -qxF "the test is wrong" <<<"$msg" || fail "the amendment commit lost the reason: $msg"
