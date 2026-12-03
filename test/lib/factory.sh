@@ -446,3 +446,46 @@ fx_locked_checkout() {
   fx_commit_here "Add acceptance tests for #$1"
   g tag -a "acceptance/$1" -m "acceptance/$1"
 }
+
+# --- The lock workflow (#57) ---
+
+LOCK_WORKFLOW="$ROOT/skills/shape/templates/factory-lock.yml"
+
+# fx_issue <n> [state]: issue <n> exists on the fake GitHub, open unless <state> says otherwise.
+fx_issue() {
+  fx_state --arg n "$1" --arg st "${2:-open}" \
+    '.issues[$n] = {number: ($n | tonumber), title: "Issue \($n)", body: "", state: $st, labels: [], milestone: null}'
+}
+
+# fx_permission <login> <permission>: <login> has <permission> on the repo (admin, write, read, none...).
+fx_permission() { fx_state --arg l "$1" --arg p "$2" '.permissions[$l] = $p'; }
+
+# fx_lock_event <action> <issue> <login> <body> [pr]: write an issue_comment event to $FX/event.json, as GitHub
+# sends it: <action> is created, edited or deleted. With "pr" as the fifth argument, the comment is on a PR.
+fx_lock_event() {
+  jq -n --arg a "$1" --argjson n "$2" --arg l "$3" --arg b "$4" --arg pr "${5:-}" '{
+    action: $a,
+    issue: ({number: $n, state: "open", title: "Issue \($n)"}
+            + (if $pr == "pr" then {pull_request: {url: "https://api.github.com/repos/o/r/pulls/\($n)"}} else {} end)),
+    comment: {id: 4242, body: $b, user: {login: $l}},
+    repository: {full_name: "o/r"}
+  }' > "$FX/event.json" || fail "can't write the event"
+}
+
+# fx_lock_workflow [workflow]: run the step of the lock workflow whose run reads GITHUB_EVENT_PATH, in the clone,
+# with the event from fx_lock_event, as a workflow run would. Sets STATUS; the output is in $OUT.
+fx_lock_workflow() {
+  local wf="${1:-$LOCK_WORKFLOW}"
+  [ -f "$wf" ] || fail "no lock workflow at $wf"
+  python3 "$ROOT/test/lib/yamlsub.py" "$wf" > "$FX/lock-workflow.json" || fail "can't read $wf"
+  jq -r '[.jobs[]?.steps[]? | select(type == "object" and ((.run // "") | type == "string")
+          and ((.run // "") | test("GITHUB_EVENT_PATH")))] | if length == 1 then .[0].run else error("steps: \(length)") end' \
+    "$FX/lock-workflow.json" > "$FX/lock-step.sh" 2>/dev/null \
+    || fail "the lock workflow needs exactly one step whose run reads GITHUB_EVENT_PATH"
+  STATUS=0
+  (cd "$WORK" && GITHUB_EVENT_PATH="$FX/event.json" GITHUB_REPOSITORY=o/r GH_TOKEN=fake bash "$FX/lock-step.sh") \
+    > "$OUT" 2>&1 || STATUS=$?
+}
+
+# fx_comments <issue>: print the bodies of the issue's comments on the fake GitHub, one JSON string a line.
+fx_comments() { jq -c --arg n "$1" '(.comments[$n] // [])[] | .body' "$FAKE_GH_STATE"; }
