@@ -26,6 +26,19 @@ base="$(q .base.ref)"
 # Lock branches go to refs/factory/acceptance/.
 git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   "+refs/heads/acceptance/*:refs/factory/acceptance/*" || { echo "can't fetch PR $PR" >&2; exit 1; }
+# In a repo whose trunk holds the gate, such as the factory's own, only the trunk's copy may judge a PR,
+# so a PR can't change the gate that judges it. Line endings don't count: a Windows checkout may add CRs.
+own="skills/work-issue/tools"
+if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
+  for f in merge-gate.sh trunk.sh; do
+    mine="$tools/$f"; [ "$f" = merge-gate.sh ] && mine="$tools/$(basename "${BASH_SOURCE[0]}")"
+    if ! cmp -s <(tr -d '\r' < "$mine") <(git show "origin/$trunk:$own/$f" 2>/dev/null | tr -d '\r'); then
+      echo "GATE: NOT READY"
+      echo "- this gate's $own/$f isn't $trunk's copy: run the gate from a worktree of origin/$trunk"
+      exit 1
+    fi
+  done
+fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 source <(printf '%s
 ' "$config")
