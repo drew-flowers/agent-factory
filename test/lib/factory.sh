@@ -5,6 +5,19 @@
 # shellcheck shell=bash
 set -u
 
+# mapfile -t <name>: bash 3.2, macOS's bash, has no mapfile. This stand-in reads stdin's lines into the array
+# <name>, so tests that use mapfile -t run there too.
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  mapfile() {
+    [ "${1:-}" = -t ] && shift
+    local __line __n=0
+    eval "$1=()"
+    while IFS= read -r __line || [ -n "$__line" ]; do
+      eval "$1[\$__n]=\$__line"; __n=$((__n + 1))
+    done
+  }
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/skills/work-issue/tools/merge-gate.sh"
 FX="$(mktemp -d)"
@@ -282,7 +295,7 @@ skill_step_blocks() {
   [ -n "$from" ] || fail "$1 has no step $2"
   [ -n "$to" ] || to=999999
   mkdir -p "$3"
-  sed 's/\r$//' "$1" | awk -v a="$from" -v b="$to" -v d="$3" '
+  sed $'s/\r$//' "$1" | awk -v a="$from" -v b="$to" -v d="$3" '
     NR < a || NR >= b { next }
     /^ *```/ {
       if (inb) { inb = 0; close(f) } else { inb = 1; n++; f = d "/" n ".sh"; match($0, /^ */); ind = RLENGTH; printf "" > f }
@@ -309,8 +322,8 @@ ci_workflows() {
 # ci_workflow_json: read the one workflow that mentions .factory/check.sh into $FX/workflow.json as JSON,
 # using yamlsub.py, and set $WORKFLOW to its path. Fails unless there's exactly one.
 ci_workflow_json() {
-  local files
-  mapfile -t files < <(ci_workflows)
+  local files=() f
+  while IFS= read -r f; do files+=("$f"); done < <(ci_workflows)
   [ ${#files[@]} = 1 ] || fail "expected one workflow that runs .factory/check.sh, found ${#files[@]}: ${files[*]}"
   WORKFLOW="${files[0]}"
   python3 "$ROOT/test/lib/yamlsub.py" "$WORKFLOW" > "$FX/workflow.json" || fail "can't read $WORKFLOW"

@@ -7,7 +7,9 @@
 set -eu
 MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
-source <(sed 's/\r$//' .factory/config)
+# eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
+# because BSD sed reads \r as r.
+eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current)"
 [[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"

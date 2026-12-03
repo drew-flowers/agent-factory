@@ -18,8 +18,9 @@ git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" || die "
 trunk="$default"
 if config="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
   # Read the setting as the scripts that source the config would, CRLF line endings included.
-  # eval, not source <(...), which reads nothing on macOS's bash 3.2.
-  set="$(set +u; eval "$(printf '%s\n' "$config" | sed 's/\r$//')" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
+  # eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
+  # because BSD sed reads \r as r and drops a final r from each line.
+  set="$(set +u; eval "$(printf '%s\n' "$config" | sed $'s/\r$//')" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
   [ -z "$set" ] || trunk="$set"
 fi
 

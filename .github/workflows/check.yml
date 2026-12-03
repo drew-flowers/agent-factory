@@ -1,4 +1,4 @@
-# Runs the project's verification command, .factory/check.sh, on Linux.
+# Runs the project's verification command, .factory/check.sh, on Linux and on macOS.
 name: check
 on:
   pull_request:
@@ -14,3 +14,22 @@ jobs:
         run: pipx install shellcheck-py
       - name: Run the check
         run: .factory/check.sh .
+  check-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: brew install shellcheck
+      # Every script runs with macOS's own bash, 3.2, as an owner's Mac runs them: put a bash that is
+      # /bin/bash first on PATH, ahead of any newer bash the runner has. Fail if that isn't bash 3.2.
+      - name: Use bash 3.2
+        run: |
+          mkdir -p "$RUNNER_TEMP/bash32"
+          ln -sf /bin/bash "$RUNNER_TEMP/bash32/bash"
+          echo "$RUNNER_TEMP/bash32" >> "$GITHUB_PATH"
+          PATH="$RUNNER_TEMP/bash32:$PATH" bash --version | tee "$RUNNER_TEMP/bash-version"
+          grep -qF 'version 3.2' "$RUNNER_TEMP/bash-version"
+      - name: Run the check
+        run: |
+          bash --version | head -1
+          .factory/check.sh .
