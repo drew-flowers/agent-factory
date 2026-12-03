@@ -195,6 +195,7 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
 
 These items have no milestone and no order.
 
+- The owner: "In the future, I want to revisit how SPEC.md is updated."
 - Run the verifier on a different model from the builder.
 - (agent) The factory has no idea of test helpers that several issues share, in the projects it builds. The first issue that puts a helper in the locked test folder owns it, and the gate stops every later issue from changing it.
 - (agent) `setup.sh` starts a new `CLAUDE.md` with a blank line.
