@@ -367,3 +367,16 @@ fx_pr_stale_head() {
 
 # now_ms: the time in milliseconds.
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+
+# expect_one_owner_reason <line>: the gate exited 2, said NEEDS OWNER, and gave exactly one reason: <line>.
+# Trailing spaces on the reason don't count.
+expect_one_owner_reason() {
+  expect_status 2
+  expect_line "GATE: NEEDS OWNER"
+  local reasons
+  reasons="$(grep -E '^- ' "$OUT" | sed 's/[[:space:]]*$//')"
+  [ "$reasons" = "$1" ] || fail "expected the one reason \"$1\", got: $reasons"
+}
+
+# fx_lines <n>: print <n> numbered lines.
+fx_lines() { seq 1 "$1" | sed 's/^/line /'; }
