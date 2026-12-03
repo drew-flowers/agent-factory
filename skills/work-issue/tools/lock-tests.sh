@@ -9,7 +9,7 @@ MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
 source <(sed 's/\r$//' .factory/config)
 branch="$(git branch --show-current)"
-[[ "$branch" =~ ^issue-([0-9]+) ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
+[[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
 # Per checkout, so worktrees don't share it. The hook allows edits to the tests while it exists.
 marker="$(git rev-parse --git-path "factory-amend-$n")"
@@ -46,8 +46,9 @@ git add -- "$ACCEPTANCE_DIR"
 git diff --cached --quiet -- "$ACCEPTANCE_DIR" && { echo "no changes to the tests in $ACCEPTANCE_DIR" >&2; exit 1; }
 
 if [ -e "$marker" ]; then
-  reason="$(cat "$marker")"; new="$lock.$((amends + 1))"
-  # The reason is in the commit message, where the verifier reads it.
+  # The reason is in the commit message, where the verifier reads it. Without any Co-Authored-By: line, so the
+  # lock commits don't name a model or anyone else.
+  reason="$(grep -viE '^[[:space:]]*Co-Authored-By:' "$marker" || true)"; new="$lock.$((amends + 1))"
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$new"
   rm -f "$marker"
