@@ -32,9 +32,8 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-# Lock branches go to refs/factory/acceptance/.
 git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
-  "+refs/heads/acceptance/*:refs/factory/acceptance/*" || { echo "can't fetch PR $PR" >&2; exit 1; }
+  || { echo "can't fetch PR $PR" >&2; exit 1; }
 # In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
 # that judges it.
 # same <file> <rev:path>: the file is that blob byte for byte, or with every line ending in CRLF, as a
@@ -89,20 +88,18 @@ else
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
-  # lock-tests.sh locks the tests with a lock branch acceptance/<N>, and relocks fixed tests as acceptance/<N>.1,
-  # .2; the verifier judges each amendment. Issues locked before branches have tags of the same names.
-  # lockref <name>: the lock branch of that name, or else the tag. Full names, because both may exist.
+  # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
+  # The lock workflow creates them. A branch of the same name isn't a lock.
+  # lockref <name>: the lock tag of that name, by its full name, or nothing.
   lockref() {
-    if git rev-parse -q --verify "refs/factory/$1^{commit}" >/dev/null; then echo "refs/factory/$1"
-    elif git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then echo "refs/tags/$1"; fi
+    if git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then echo "refs/tags/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   if [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    # Each amendment counts once, whether a branch, a tag or both hold it.
-    amends="$(git for-each-ref --format='%(refname)' "refs/factory/$tag.*" "refs/tags/$tag.*" \
-      | sed -E 's#^refs/(factory|tags)/##' | grep -E "^$tag\.[0-9]+$" | sort -u | sort -t. -k2 -n)"
+    amends="$(git for-each-ref --format='%(refname)' "refs/tags/$tag.*" \
+      | sed 's#^refs/tags/##' | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
