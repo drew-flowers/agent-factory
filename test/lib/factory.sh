@@ -349,3 +349,21 @@ fx_verdicts() {
   bodies="$(jq -n '$ARGS.positional' --args "$@")" || fail "jq: comments"
   fx_state --arg pr "$pr" --argjson b "$bodies" '.comments[$pr] = ($b | to_entries | map({id: (.key + 1), body: .value}))'
 }
+
+# fx_pr_stale_head <issue> <pr>: a ready PR, as fx_pr makes, whose head on the fake GitHub is a newer commit
+# on its branch than refs/pull/<pr>/head on origin, so the fetched head never matches. The verdict names the
+# newer commit. Sets HEAD_SHA to the newer commit.
+fx_pr_stale_head() {
+  fx_pr "$1" "$2"
+  g switch -q "$BRANCH"
+  echo "more for #$1" >> "$WORK/change-$1.txt"
+  fx_commit_here "More for #$1"
+  g push -q origin "$BRANCH"
+  HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
+  g switch -q --detach origin/main
+  fx_state --arg pr "$2" --arg sha "$HEAD_SHA" \
+    '.pulls[$pr].head.sha = $sha | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha)"}]'
+}
+
+# now_ms: the time in milliseconds.
+now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
