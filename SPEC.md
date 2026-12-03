@@ -12,7 +12,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe when the issue is done.
-- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a branch in git. After that, nothing may change them except two amendments that the verifier judges.
+- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
@@ -39,6 +39,12 @@ The owner said that "memory" here means Claude's memory files.
 > I am often kicking off sessions from my phone, and would like this to be seamless.
 
 > I should be able to run the whole workflow, given an environment capable of supporting it.
+
+On locking tests, after lock branches turned out to need their own protection:
+
+> The solutions thus far seem like workarounds, so I don't want to invest too heavily into getting them to work, when tags seem like the right solution for the job.
+
+> The only thing I'm worried about is making the correct workflow unnecessarily difficult for the purposes of making the incorrect one impossible.
 
 ## Decisions
 
@@ -75,28 +81,37 @@ The owner wants to start every step of the factory from the phone, in Claude Cod
 
 These facts about cloud sessions come from the Claude Code docs:
 
-- GitHub's proxy rejects tag pushes and branch deletions. It accepts a push to any branch.
+- GitHub's proxy rejects tag pushes and branch deletions. It accepts a push to any branch. (agent) It also refuses writes to refs through the GitHub API, as seen in this repo's sessions.
 - REST calls through `gh api` work. GraphQL calls get a 403 error.
 - A session starts from a fresh clone. A cloud environment doesn't include shellcheck. A setup script for the environment can install it.
 
-So the test lock uses branches, not tags, and `/shape` keeps its draft in a GitHub issue. The next two sections describe them.
+So a GitHub Action creates the test lock's tags, and `/shape` keeps its draft in a GitHub issue. The next two sections describe them.
 
 ### The test lock
 
-- (agent) `lock-tests.sh` pushes a branch `acceptance/<N>` that points at the commit with the locked tests. Each amendment pushes a branch `acceptance/<N>.<k>`. The message of that commit holds the reason for the amendment.
-- (agent) The gate, the test-lock hook, `/verify-pr` and `/shape` read these lock branches instead of the tags they read today. They use full ref names, because older repos have tags with the same names.
-- (agent) For an issue that a tag locked before this change, the tag still counts if no lock branch exists.
-- (agent) Lock branches stay on origin after the merge, because a cloud session can't delete a branch. Milestone 5's hygiene job deletes them. Until then, the repo's branch list grows by at least one branch for each issue.
+The owner decided:
 
-The owner decided who protects what:
+- A lock is a tag: `acceptance/<N>` for the first lock, and `acceptance/<N>.<k>` for each amendment.
+- A GitHub Action creates the tags, because a cloud session can't push them. `lock-tests.sh` pushes the issue branch and posts a comment `factory-lock: <commit>` on the issue. For an amendment, the comment also holds the reason.
+- The workflow runs on issue comments, so GitHub runs the default branch's copy, and a builder's branch can't change it.
+- A check belongs in the workflow only if nothing later catches the same mistake. The workflow checks three things: the comment's author has write access, the commit exists on origin, and the tag doesn't exist yet. It never moves a tag. The gate catches the rest: a lock that adds no tests, a third amendment, a test changed after locking.
+- Only a refusal stops the builder. If the workflow refuses, it replies on the issue with the reason, and `lock-tests.sh` exits 1 and prints it. If no tag appears within 3 minutes and no reply either, `lock-tests.sh` warns and carries on. The gate refuses the PR later if the tag never appears.
+- A tag that the owner creates by hand counts as a lock. That's the way round a broken workflow.
+- No ruleset protects the tags. A normal push never moves a tag, and the workflow never moves one. Someone with push rights can still move a tag by hand.
+- When a PR from an `issue-<N>-...` branch merges, the workflow deletes that branch. The lock branches that milestone 1 left on origin get deleted once.
+- The gate, the test-lock hook and `/verify-pr` read only tags. The code for lock branches comes out.
+- The test-lock hook gives early feedback only. It stops the builder from editing a locked test file, with a tool or with a shell command such as `rm` or `git checkout`. It doesn't read commands that change tags.
+- Decided against: a hook that reads `git` commands to protect the locks. A hook that reads command text can't see every way to write a command. #24 tried this, and its PR failed verification five times.
+- Decided against: lock branches with a ruleset. They needed admin setup and their own protection, and cloud sessions couldn't delete them.
+- Decided against: a lock that lives only in a comment. The owner chose real tags.
 
-- The test-lock hook gives early feedback only. It stops the builder from editing a locked test file, with a tool or with a shell command such as `rm` or `git checkout`. It doesn't read commands that change lock branches. (agent) It also stops reading commands that change tags.
-- A GitHub ruleset protects the lock branches on origin. It refuses to update, force-push or delete a branch under `acceptance/`. It allows a new branch, so `lock-tests.sh` can push locks and amendments. Nobody can bypass the ruleset, not even the repo admin.
-- `/shape`'s setup creates the ruleset with `gh api`. If GitHub refuses, for example because a cloud session's token has no admin rights, setup prints the steps to add the ruleset by hand.
-- If the ruleset is missing, the gate decides as before and prints a warning.
-- The verifier already judges each amendment, including one that a builder pushed by hand.
-- To delete old lock branches, milestone 5's hygiene job switches the ruleset off, deletes them, and switches it on again. It needs the owner's admin rights for this.
-- Decided against: a hook that reads `git` commands to protect the lock branches. A hook that reads command text can't see every way to write a command. #24 tried this, and its PR failed verification five times.
+(agent):
+
+- `lock-tests.sh` always locks through a comment, even on the owner's own computer, so there is one way to lock.
+- The workflow's checks live in a script that the workflow runs, so tests can run it with the fake `gh`.
+- `setup.sh` installs the workflow in a project, with the other factory files.
+- The workflow run that deletes a merged branch also deletes any `acceptance/*` branch whose issue is closed. That covers the one-time clean-up.
+- The repo is public, so Actions cost nothing. On a private repo, each lock uses about one minute of the plan's Actions allowance.
 
 ### The design draft
 
@@ -124,7 +139,7 @@ More issues come next, also before milestone 1 and with no milestone. Each issue
 
 ### Standards and context
 
-(agent) A repo can tell the factory its standards, its architecture and other context (milestone 4). Each rule that a tool can check goes into the check. Builders read the other rules from the repo's docs. The verifier still judges correctness only. Housekeeping (milestone 5) reports where the code drifts from the rules.
+(agent) A repo can tell the factory its standards, its architecture and other context (milestone 5). Each rule that a tool can check goes into the check. Builders read the other rules from the repo's docs. The verifier still judges correctness only. Housekeeping (milestone 6) reports where the code drifts from the rules.
 
 ### Scheduled jobs
 
@@ -136,28 +151,33 @@ More issues come next, also before milestone 1 and with no milestone. Each issue
 
 ## Roadmap
 
-The owner placed scheduled jobs in milestone 5. (agent) The grouping and order of milestones 1 to 4 is the agent's proposal.
+The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. (agent) The grouping and order of the other milestones is the agent's proposal.
 
 1. **The factory tests itself**: done when each way around the gate has a test. Each test fails if someone removes its rule from the gate. The scripts pass in CI on Linux and on macOS.
-   Scope: a fake `gh` and throwaway-repo helpers. Tests for `merge-gate.sh`, `lock-tests.sh` and the test-lock hook. The test-lock hook reads lock branches and guards test files only. A GitHub ruleset protects the lock branches, and the gate warns if it is missing. CI on Linux and macOS. Fixes for `tac` and `source <(...)` on macOS. `lock-tests.sh` stops adding a commit trailer that names a model.
+   Scope: a fake `gh` and throwaway-repo helpers. Tests for `merge-gate.sh`, `lock-tests.sh` and the test-lock hook. CI on Linux and macOS. Fixes for `tac` and `source <(...)` on macOS. `lock-tests.sh` stops adding a commit trailer that names a model.
+   The owner trimmed this milestone during the build. The owner dropped lock-branch protection, and milestone 3 took the code-fence fix.
    Also in scope (agent):
    - When the trunk holds the gate's own scripts, as in this repo, the gate refuses to run if its `merge-gate.sh` or `trunk.sh` differs from the trunk's copy.
    - A test of a gate that can't reach GitHub doesn't wait 15 seconds for the gate's retries.
-   - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces.
    - A fix for `sed 's/\r$//'`, which on macOS probably deletes a final `r` from each line. Because of this fault, `BASE_BRANCH=master` reads as `maste`.
    Not: CI on Windows. (agent)
-2. **No unproven pass**: done when the gate refuses a PR unless every locked test ran and passed. The gate counts a verdict only from the verifier.
+2. **Locks are tags**: done when a builder in a cloud session locks its tests with a tag, with no step from the owner. Merged issue branches and the old lock branches are gone from origin.
+   Scope: the lock workflow and its script, and `lock-tests.sh` locking through a comment. Readers of tags only. Deletion of merged issue branches and old lock branches. `setup.sh` installs the workflow.
+3. **No unproven pass**: done when the gate refuses a PR unless every locked test ran and passed. The gate counts a verdict only from the verifier.
    Scope: a results file that the check writes and the gate reads. A way for the gate to tell the verifier's verdict from a verdict that anyone else posted.
-3. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
+   Also in scope:
+   - The gate names the trunk itself, with no `trunk.sh`, so a changed `trunk.sh` can't get past the gate's check. (#50)
+   - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces. (#34)
+4. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
    Scope: `/status`. `/retro`, which sorts each returned item by its cause. It also counts rounds, escalations and failed verdicts from the GitHub comments.
    Also in scope (agent): `/shape` bounds a criterion that would have to hold for every possible input, such as every way to write a shell command. It names the inputs that the criterion covers, and puts the rest out of scope. A verifier can't prove a criterion with no bound. #24 showed this.
-4. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+5. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
    Also in scope (agent):
    - A setup script for a Claude Code cloud environment that installs what the check needs.
    - `trunk.sh` names the trunk in a new repo before its first push.
    - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
-5. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](#scheduled-jobs).
+6. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](#scheduled-jobs).
    Scope: the time and cost limit first. Then these jobs (agent):
    - **Resume:** start `/run-milestone` again after the owner answers an escalation.
    - **Digest:** send `/status` to the owner every day.
@@ -166,10 +186,10 @@ The owner placed scheduled jobs in milestone 5. (agent) The grouping and order o
    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
    - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
    - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
-   - **Hygiene:** remind the owner of old escalations, and delete stale branches, worktrees and tags. The hygiene job also deletes the lock branches of each merged issue. It switches the ruleset off for this, with the owner's admin rights.
+   - **Hygiene:** remind the owner of old escalations, and delete stale branches, worktrees and tags.
    - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
 
-   ? Is N a setting, or 10 as in the friend's description? Is the cost limit per job or for all jobs together? Which notification channel? These are for when milestone 5 is detailed.
+   ? Is N a setting, or 10 as in the friend's description? Is the cost limit per job or for all jobs together? Which notification channel? These are for when milestone 6 is detailed.
 
 ### Later
 
