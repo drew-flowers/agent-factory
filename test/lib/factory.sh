@@ -406,3 +406,30 @@ expect_no_writes() {
   writes="$(jq -r 'select(.method != "GET") | "\(.method) \(.path)"' "$FAKE_GH_LOG")"
   [ -z "$writes" ] || fail "the gate wrote to GitHub: $writes"
 }
+
+# --- The test-lock hook (#33) ---
+
+HOOK_SH="$ROOT/skills/shape/templates/lock-acceptance.sh"
+
+# fx_hook <tool> <command-or-file-path>: run the hook with one tool call, as Claude Code sends it, with the
+# clone as cwd. Bash and PowerShell get a command; any other tool gets a file_path. Sets STATUS; the output
+# is in $OUT. ACCEPTANCE_DIR is unset, so the hook reads it only from the checkout's .factory/config.
+fx_hook() {
+  local input
+  if [ "$1" = Bash ] || [ "$1" = PowerShell ]; then
+    input="$(jq -cn --arg t "$1" --arg v "$2" --arg c "$WORK" '{tool_name: $t, tool_input: {command: $v}, cwd: $c}')"
+  else
+    input="$(jq -cn --arg t "$1" --arg v "$2" --arg c "$WORK" '{tool_name: $t, tool_input: {file_path: $v}, cwd: $c}')"
+  fi
+  STATUS=0
+  (cd "$WORK" && printf '%s' "$input" | env -u ACCEPTANCE_DIR -u CLAUDE_PROJECT_DIR bash "$HOOK_SH") > "$OUT" 2>&1 || STATUS=$?
+}
+
+# fx_locked_checkout <issue>: the clone on branch issue-<issue>-change, with a test in ACCEPTANCE_DIR,
+# committed, and the lock tag acceptance/<issue>, which is what the hook reads.
+fx_locked_checkout() {
+  fx_issue_branch "$1"
+  fx_write_test "$1" 'exit 0'
+  fx_commit_here "Add acceptance tests for #$1"
+  g tag -a "acceptance/$1" -m "acceptance/$1"
+}
