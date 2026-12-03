@@ -60,8 +60,8 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
   done
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
-source <(printf '%s
-' "$config")
+# eval, not source <(...), which reads nothing on macOS's bash 3.2.
+eval "$config"
 
 branch="$(q .head.ref)"
 # GitHub's API can lag just after a push. FACTORY_GATE_RETRY_WAIT sets the seconds between tries, for tests.
@@ -129,7 +129,7 @@ else
     while read -r _ v sha; do
       git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
       [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
-    done < <(tac <<<"$verdicts")
+    done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
   fi
   case "$verdict" in
     pass) ;;

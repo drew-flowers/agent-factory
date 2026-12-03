@@ -10,7 +10,9 @@ cwd="$(printf '%s' "$flat" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"([^"]*)
 cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" 2>/dev/null || exit 0
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 [ -f .factory/config ] || exit 0
-source <(sed 's/\r$//' .factory/config)
+# eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
+# because BSD sed reads \r as r.
+eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current 2>/dev/null)"
 [[ "$branch" =~ ^issue-([0-9]+) ]] || exit 0
 n="${BASH_REMATCH[1]}"; tag="acceptance/$n"
