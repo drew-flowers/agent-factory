@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Add the factory to a git repo with a GitHub remote: config, check stub, test lock hook, labels.
+# Add the factory to a git repo with a GitHub remote: config, check stub, test lock hook, the lock and clean-up
+# workflows, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 cd "${1:?usage: setup.sh <repo-dir>}"
 git rev-parse --is-inside-work-tree >/dev/null
-mkdir -p .factory .claude/hooks
+mkdir -p .factory .claude/hooks .github/workflows
 
 put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
 put config .factory/config
 put check.sh .factory/check.sh
 put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
+# Cloud sessions can't push tags or delete branches, so these workflows do it for them.
+put factory-lock.yml .github/workflows/factory-lock.yml
+put factory-cleanup.yml .github/workflows/factory-cleanup.yml
 if [ -e .claude/settings.json ]; then
   grep -q lock-acceptance .claude/settings.json \
     || echo "WARNING: add the hook from $T/settings.json to .claude/settings.json by hand" >&2
@@ -35,4 +39,4 @@ label factory:draft 5319E7 "/shape's working design: not for builders"
 label type:bug D73A4A "Breaks behaviour the owner approved"
 label risk:low C2E0C6 "Tests can prove it and mistakes are cheap"
 label risk:high B60205 "Always needs the owner"
-echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude and CLAUDE.md."
+echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github and CLAUDE.md."
