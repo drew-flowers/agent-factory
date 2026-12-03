@@ -31,11 +31,23 @@ push_lock() {
   git config "branch.$branch.merge" "refs/heads/$branch"
 }
 
+# clean_reason: print stdin without any Co-Authored-By: line, so the lock commits don't name a model or anyone
+# else. Fail if nothing but white space is left. -a, so a byte that isn't valid UTF-8 doesn't make grep treat
+# the reason as binary and print nothing.
+clean_reason() {
+  local r
+  r="$(grep -aviE '^[[:space:]]*Co-Authored-By:' || true)"
+  [ -n "$(printf '%s' "$r" | tr -d '[:space:]')" ] \
+    || { echo "the reason is empty once its Co-Authored-By: lines are left out: say what's wrong with the tests" >&2; return 1; }
+  printf '%s\n' "$r"
+}
+
 if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
   [ ! -e "$marker" ] || { echo "already unlocked: fix the tests, then run lock-tests.sh" >&2; exit 1; }
   [ "$amends" -lt "$MAX_AMENDMENTS" ] || { echo "already amended $amends times: escalate instead (work-issue step 7)" >&2; exit 1; }
+  reason="$(printf '%s\n' "$reason" | clean_reason)" || exit 1
   printf '%s\n' "$reason" > "$marker"
   echo "unlocked $ACCEPTANCE_DIR: fix the tests, then run lock-tests.sh to relock"
   exit 0
@@ -46,9 +58,9 @@ git add -- "$ACCEPTANCE_DIR"
 git diff --cached --quiet -- "$ACCEPTANCE_DIR" && { echo "no changes to the tests in $ACCEPTANCE_DIR" >&2; exit 1; }
 
 if [ -e "$marker" ]; then
-  # The reason is in the commit message, where the verifier reads it. Without any Co-Authored-By: line, so the
-  # lock commits don't name a model or anyone else.
-  reason="$(grep -viE '^[[:space:]]*Co-Authored-By:' "$marker" || true)"; new="$lock.$((amends + 1))"
+  # The reason is in the commit message, where the verifier reads it.
+  reason="$(clean_reason < "$marker")" || exit 1
+  new="$lock.$((amends + 1))"
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$new"
   rm -f "$marker"
