@@ -5,6 +5,19 @@
 # shellcheck shell=bash
 set -u
 
+# mapfile -t <name>: bash 3.2, macOS's bash, has no mapfile. This stand-in reads stdin's lines into the array
+# <name>, so tests that use mapfile -t run there too.
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  mapfile() {
+    [ "${1:-}" = -t ] && shift
+    local __line __n=0
+    eval "$1=()"
+    while IFS= read -r __line || [ -n "$__line" ]; do
+      eval "$1[\$__n]=\$__line"; __n=$((__n + 1))
+    done
+  }
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/skills/work-issue/tools/merge-gate.sh"
 FX="$(mktemp -d)"
@@ -282,7 +295,7 @@ skill_step_blocks() {
   [ -n "$from" ] || fail "$1 has no step $2"
   [ -n "$to" ] || to=999999
   mkdir -p "$3"
-  sed 's/\r$//' "$1" | awk -v a="$from" -v b="$to" -v d="$3" '
+  sed $'s/\r$//' "$1" | awk -v a="$from" -v b="$to" -v d="$3" '
     NR < a || NR >= b { next }
     /^ *```/ {
       if (inb) { inb = 0; close(f) } else { inb = 1; n++; f = d "/" n ".sh"; match($0, /^ */); ind = RLENGTH; printf "" > f }
@@ -296,4 +309,140 @@ skill_step_blocks() {
 fill() {
   sed -e 's/<PR>/9/g' -e 's/<N>/5/g' -e 's/<k>/1/g' -e 's#<latest>#acceptance/5.1#g' \
       -e 's#<ACCEPTANCE_DIR>#test/acceptance#g' -e 's/<base>/main/g' <<<"$1"
+}
+
+# ci_workflows: print each workflow file in the checkout's .github/workflows/ that mentions .factory/check.sh.
+ci_workflows() {
+  local f
+  for f in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
+    if [ -f "$f" ] && grep -qF '.factory/check.sh' "$f"; then echo "$f"; fi
+  done
+}
+
+# ci_workflow_json: read the one workflow that mentions .factory/check.sh into $FX/workflow.json as JSON,
+# using yamlsub.py, and set $WORKFLOW to its path. Fails unless there's exactly one.
+ci_workflow_json() {
+  local files=() f
+  while IFS= read -r f; do files+=("$f"); done < <(ci_workflows)
+  [ ${#files[@]} = 1 ] || fail "expected one workflow that runs .factory/check.sh, found ${#files[@]}: ${files[*]}"
+  WORKFLOW="${files[0]}"
+  python3 "$ROOT/test/lib/yamlsub.py" "$WORKFLOW" > "$FX/workflow.json" || fail "can't read $WORKFLOW"
+}
+
+# CI_JQ: jq definitions for tests of the workflow. runs_check: a step whose run has a line that is the
+# command `.factory/check.sh .`, maybe after bash or ./.
+# shellcheck disable=SC2034
+CI_JQ='def runs_check: (.run // "") | type == "string" and (split("\n") | any(test("^[[:space:]]*(bash[[:space:]]+)?([.]/)?[.]factory/check[.]sh[[:space:]]+[.][[:space:]]*$")));'
+
+# expect_one_refusal <line>: the gate exited 1, said NOT READY, and gave exactly one reason: <line>.
+expect_one_refusal() {
+  expect_status 1
+  expect_line "GATE: NOT READY"
+  local reasons
+  reasons="$(grep -E '^- ' "$OUT")"
+  [ "$reasons" = "$1" ] || fail "expected the one reason \"$1\", got: $reasons"
+}
+
+# fx_amend <issue> <k> <test body>: on the issue branch, change the issue's acceptance test to <test body>,
+# commit it, and lock it as amendment branch acceptance/<issue>.<k> on origin.
+fx_amend() {
+  fx_write_test "$1" "$3"
+  fx_commit_here "Amend acceptance tests for #$1"
+  fx_lock_ref branch "acceptance/$1.$2"
+}
+
+# LOCK_LINES: the gate's lines for the rules that protect locked tests, as grep -E patterns.
+# shellcheck disable=SC2034
+LOCK_LINES='^- (no acceptance tests locked|acceptance/[0-9]+ adds no acceptance tests|locked test changed:|changes an acceptance test it doesn.t own:|acceptance tests amended more than twice)'
+
+# fx_verdicts <pr> <comment>...: replace the PR's comments on the fake GitHub with these, in this order.
+fx_verdicts() {
+  local pr="$1"; shift
+  local bodies
+  bodies="$(jq -n '$ARGS.positional' --args "$@")" || fail "jq: comments"
+  fx_state --arg pr "$pr" --argjson b "$bodies" '.comments[$pr] = ($b | to_entries | map({id: (.key + 1), body: .value}))'
+}
+
+# fx_pr_stale_head <issue> <pr>: a ready PR, as fx_pr makes, whose head on the fake GitHub is a newer commit
+# on its branch than refs/pull/<pr>/head on origin, so the fetched head never matches. The verdict names the
+# newer commit. Sets HEAD_SHA to the newer commit.
+fx_pr_stale_head() {
+  fx_pr "$1" "$2"
+  g switch -q "$BRANCH"
+  echo "more for #$1" >> "$WORK/change-$1.txt"
+  fx_commit_here "More for #$1"
+  g push -q origin "$BRANCH"
+  HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
+  g switch -q --detach origin/main
+  fx_state --arg pr "$2" --arg sha "$HEAD_SHA" \
+    '.pulls[$pr].head.sha = $sha | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha)"}]'
+}
+
+# now_ms: the time in milliseconds.
+now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+
+# expect_one_owner_reason <line>: the gate exited 2, said NEEDS OWNER, and gave exactly one reason: <line>.
+# Trailing spaces on the reason don't count.
+expect_one_owner_reason() {
+  expect_status 2
+  expect_line "GATE: NEEDS OWNER"
+  local reasons
+  reasons="$(grep -E '^- ' "$OUT" | sed 's/[[:space:]]*$//')"
+  [ "$reasons" = "$1" ] || fail "expected the one reason \"$1\", got: $reasons"
+}
+
+# fx_lines <n>: print <n> numbered lines.
+fx_lines() { seq 1 "$1" | sed 's/^/line /'; }
+
+# --- The gate's own scripts (#31) ---
+
+# fx_trunk_holds_gate: commit this checkout's merge-gate.sh and trunk.sh to main, at skills/work-issue/tools/,
+# as in a repo that builds the factory itself.
+fx_trunk_holds_gate() {
+  fx_on main
+  mkdir -p "$WORK/skills/work-issue/tools"
+  cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
+  fx_commit main "Add the gate's scripts"
+}
+
+# fx_gate_copy <name>: copy this checkout's skills/work-issue/tools/ to $FX/<name>/ and print the copy's
+# merge-gate.sh, to run with GATE=... fx_gate.
+fx_gate_copy() {
+  mkdir -p "$FX/$1/skills/work-issue"
+  cp -R "$ROOT/skills/work-issue/tools" "$FX/$1/skills/work-issue/" || fail "copy the gate"
+  echo "$FX/$1/skills/work-issue/tools/merge-gate.sh"
+}
+
+# expect_no_writes: the fake GitHub got no call other than GET.
+expect_no_writes() {
+  local writes
+  writes="$(jq -r 'select(.method != "GET") | "\(.method) \(.path)"' "$FAKE_GH_LOG")"
+  [ -z "$writes" ] || fail "the gate wrote to GitHub: $writes"
+}
+
+# --- The test-lock hook (#33) ---
+
+HOOK_SH="$ROOT/skills/shape/templates/lock-acceptance.sh"
+
+# fx_hook <tool> <command-or-file-path>: run the hook with one tool call, as Claude Code sends it, with the
+# clone as cwd. Bash and PowerShell get a command; any other tool gets a file_path. Sets STATUS; the output
+# is in $OUT. ACCEPTANCE_DIR is unset, so the hook reads it only from the checkout's .factory/config.
+fx_hook() {
+  local input
+  if [ "$1" = Bash ] || [ "$1" = PowerShell ]; then
+    input="$(jq -cn --arg t "$1" --arg v "$2" --arg c "$WORK" '{tool_name: $t, tool_input: {command: $v}, cwd: $c}')"
+  else
+    input="$(jq -cn --arg t "$1" --arg v "$2" --arg c "$WORK" '{tool_name: $t, tool_input: {file_path: $v}, cwd: $c}')"
+  fi
+  STATUS=0
+  (cd "$WORK" && printf '%s' "$input" | env -u ACCEPTANCE_DIR -u CLAUDE_PROJECT_DIR bash "$HOOK_SH") > "$OUT" 2>&1 || STATUS=$?
+}
+
+# fx_locked_checkout <issue>: the clone on branch issue-<issue>-change, with a test in ACCEPTANCE_DIR,
+# committed, and the lock tag acceptance/<issue>, which is what the hook reads.
+fx_locked_checkout() {
+  fx_issue_branch "$1"
+  fx_write_test "$1" 'exit 0'
+  fx_commit_here "Add acceptance tests for #$1"
+  g tag -a "acceptance/$1" -m "acceptance/$1"
 }

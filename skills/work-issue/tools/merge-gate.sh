@@ -13,10 +13,19 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# trunk.sh says why on standard error when it can't name the trunk.
-trunk="$(bash "$tools/trunk.sh")" || { echo "GATE: NOT READY"; echo "- can't find the trunk"; exit 1; }
+own="skills/work-issue/tools"
 # GitHub closes an issue by itself only when its PR merges into the default branch.
 default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
+# In a repo whose default branch holds the gate, such as the factory's own, that branch's trunk.sh names the
+# trunk, not this gate's copy: a changed trunk.sh could name a branch that holds no gate to compare with.
+trunk_sh="$tools/trunk.sh"
+if [ -n "$default" ] && git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null \
+  && git cat-file -e "origin/$default:$own/trunk.sh" 2>/dev/null; then
+  trunk_sh="$(mktemp)"; git show "origin/$default:$own/trunk.sh" > "$trunk_sh"
+fi
+# trunk.sh says why on standard error when it can't name the trunk.
+trunk="$(bash "$trunk_sh")" || { echo "GATE: NOT READY"; echo "- can't find the trunk"; exit 1; }
+[ "$trunk_sh" = "$tools/trunk.sh" ] || rm -f "$trunk_sh"
 # GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
 R="repos/{owner}/{repo}"
 q() { gh api "$R/pulls/$PR" --jq "$1"; }
@@ -26,16 +35,40 @@ base="$(q .base.ref)"
 # Lock branches go to refs/factory/acceptance/.
 git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   "+refs/heads/acceptance/*:refs/factory/acceptance/*" || { echo "can't fetch PR $PR" >&2; exit 1; }
+# In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
+# that judges it.
+# same <file> <rev:path>: the file is that blob byte for byte, or with every line ending in CRLF, as a
+# Windows checkout may write it.
+same() {
+  local want r
+  want="$(mktemp)"
+  if git show "$2" > "$want" 2>/dev/null; then
+    cmp -s "$1" "$want" || cmp -s "$1" <(awk '{ printf "%s\r\n", $0 }' "$want"); r=$?
+  else
+    r=1
+  fi
+  rm -f "$want"; return "$r"
+}
+if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
+  for f in merge-gate.sh trunk.sh; do
+    mine="$tools/$f"; [ "$f" = merge-gate.sh ] && mine="$tools/$(basename "${BASH_SOURCE[0]}")"
+    if ! same "$mine" "origin/$trunk:$own/$f"; then
+      echo "GATE: NOT READY"
+      echo "- this gate's $own/$f isn't $trunk's copy: run the gate from a worktree of origin/$trunk"
+      exit 1
+    fi
+  done
+fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
-source <(printf '%s
-' "$config")
+# eval, not source <(...), which reads nothing on macOS's bash 3.2.
+eval "$config"
 
 branch="$(q .head.ref)"
-# GitHub's API can lag just after a push.
+# GitHub's API can lag just after a push. FACTORY_GATE_RETRY_WAIT sets the seconds between tries, for tests.
 for _ in 1 2 3 4 5; do
   head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
-  sleep 3; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
 fail=(); human=()
 no() { fail+=("$1"); }
@@ -96,7 +129,7 @@ else
     while read -r _ v sha; do
       git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
       [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
-    done < <(tac <<<"$verdicts")
+    done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
   fi
   case "$verdict" in
     pass) ;;
