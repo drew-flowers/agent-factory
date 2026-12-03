@@ -19,6 +19,8 @@ State:
 -F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
   labels["x"]   {"name", "color", "description"}   the repo's labels
+  permissions["login"]  "admin" | "maintain" | "write" | "triage" | "read" | "none"   a user's permission on
+                the repo, as GET collaborators/<login>/permission reports it; a missing login is "none"
 """
 import json
 import os
@@ -234,6 +236,9 @@ def handle(s, method, path, fields, page_no):
             if k in fields:
                 label[k] = fields[k]
         return label, False
+    if (mm := re.fullmatch(r"collaborators/([^/]+)/permission", rest)) and method == "GET":
+        login = urllib.parse.unquote(mm.group(1))
+        return {"permission": s.get("permissions", {}).get(login, "none"), "user": {"login": login}}, False
     if (mm := re.fullmatch(r"git/refs/heads/(.+)", rest)) and method == "DELETE":
         ref = "refs/heads/" + urllib.parse.unquote(mm.group(1))
         if ORIGIN:
