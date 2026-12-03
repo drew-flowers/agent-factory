@@ -1,0 +1,56 @@
+# Creates the lock tag for an issue's acceptance tests. Claude Code cloud sessions can't push tags, so
+# lock-tests.sh comments `factory-lock: <commit>` on the issue, and this workflow tags that commit
+# acceptance/<N>, or the next free acceptance/<N>.<k> for an amendment. GitHub runs issue_comment workflows from
+# the default branch's copy, so an issue branch can't change this file.
+# It checks only what nothing later catches: the author has write access, the commit is on origin, and the tag
+# is new. It never moves a tag. The gate checks the rest. A refusal is a reply that starts "factory-lock refused:".
+name: factory-lock
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  lock:
+    # Skip other comments without starting the script. The script checks again, exactly.
+    if: ${{ !github.event.issue.pull_request && startsWith(github.event.comment.body, 'factory-lock:') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          ev="$GITHUB_EVENT_PATH"
+          jq -e '.action == "created" and (.issue.pull_request == null)' "$ev" >/dev/null || exit 0
+          first="$(jq -r '.comment.body // ""' "$ev" | head -n 1 | tr -d '\r')"
+          case "$first" in factory-lock:*) ;; *) exit 0 ;; esac
+          n="$(jq -r '.issue.number' "$ev")"
+          author="$(jq -r '.comment.user.login' "$ev")"
+          refuse() {
+            printf 'factory-lock refused: %s\n' "$1" | gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -F body=@- >/dev/null
+            echo "refused: $1"
+            exit 0
+          }
+          perm="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$author/permission" --jq .permission 2>/dev/null)" || perm=none
+          case "$perm" in
+            admin | maintain | write) ;;
+            *) refuse "$author has ${perm:-no} access to this repo, and a lock needs write access." ;;
+          esac
+          commit="$(printf '%s' "${first#factory-lock:}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || refuse "\`$commit\` isn't a full commit hash of 40 hex characters."
+          { git fetch -q origin "$commit" 2>/dev/null && [ "$(git cat-file -t "$commit" 2>/dev/null)" = commit ]; } \
+            || refuse "$commit isn't a commit on origin. Push the issue branch first."
+          # The issue's lock tags: acceptance/<N>, then the next free acceptance/<N>.<k>.
+          tags="$(git ls-remote --tags origin | awk '{print $2}' | sed 's#^refs/tags/##; s#\^{}$##' | sort -u)"
+          tag="acceptance/$n"
+          if grep -qxF "$tag" <<<"$tags"; then
+            k=1
+            while grep -qxF "acceptance/$n.$k" <<<"$tags"; do k=$((k + 1)); done
+            tag="acceptance/$n.$k"
+          fi
+          # Without --force, git refuses to move a tag that exists.
+          git push -q origin "$commit:refs/tags/$tag" || refuse "couldn't create $tag. Another lock may have taken it: comment again."
+          echo "locked: $tag at $commit"
