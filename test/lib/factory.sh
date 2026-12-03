@@ -496,3 +496,24 @@ fx_tag() { git -C "$ORIGIN" rev-parse -q --verify "refs/tags/$1^{commit}" 2>/dev
 
 # fx_comments <issue>: print the bodies of the issue's comments on the fake GitHub, one JSON string a line.
 fx_comments() { jq -c --arg n "$1" '(.comments[$n] // [])[] | .body' "$FAKE_GH_STATE"; }
+
+# --- The clean-up workflow (#58) ---
+
+# shellcheck disable=SC2034
+CLEANUP_WORKFLOW="$ROOT/skills/shape/templates/factory-cleanup.yml"
+
+# fx_pr_closed_event <merged> <head-ref> [head-repo]: write a pull_request closed event to $FX/event.json, as
+# GitHub sends it for pull_request_target. <merged> is true or false. The head repo defaults to this repo, o/r;
+# another name means the PR came from a fork. Run the workflow with fx_lock_workflow "$CLEANUP_WORKFLOW".
+fx_pr_closed_event() {
+  jq -n --argjson m "$1" --arg h "$2" --arg hr "${3:-o/r}" '{
+    action: "closed",
+    number: 9,
+    pull_request: {number: 9, merged: $m, state: "closed",
+                   head: {ref: $h, repo: {full_name: $hr}}, base: {ref: "main", repo: {full_name: "o/r"}}},
+    repository: {full_name: "o/r"}
+  }' > "$FX/event.json" || fail "can't write the event"
+}
+
+# fx_has_branch <name>: origin has branch <name>.
+fx_has_branch() { git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
