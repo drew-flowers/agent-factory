@@ -54,7 +54,9 @@ fx_repo() {
   g add -A
   g commit -q -m "Start"
   g push -q -u origin "$default"
-  echo '{"pulls": {}, "issues": {}, "comments": {}}' > "$FAKE_GH_STATE"
+  echo '{"pulls": {}, "issues": {}, "comments": {}, "permissions": {"builder": "write"}}' > "$FAKE_GH_STATE"
+  # A factory-lock comment runs the lock workflow, as GitHub Actions does. See gh.py.
+  export FAKE_GH_ACTIONS="$LOCK_WORKFLOW" FAKE_GH_ACTIONS_LOG="$FX/actions.log"
 }
 
 # fx_branch <name> [from]: create a branch on origin.
@@ -89,8 +91,11 @@ fx_pr() {
 }
 
 # fx_issue_branch <issue> [base]: start branch issue-<issue>-change from base in the clone. Sets BRANCH.
+# Issue <issue> exists on the fake GitHub, so lock-tests.sh can comment on it.
 fx_issue_branch() {
   BRANCH="issue-$1-change"
+  fx_state --arg n "$1" '.issues[$n] //= {number: ($n | tonumber), title: "Issue \($n)", body: "", state: "open",
+                                         labels: [], milestone: null}' 
   g fetch -q origin
   g switch -q -c "$BRANCH" "origin/${2:-main}"
 }
@@ -228,14 +233,15 @@ fx_setup() {
 # See mdcode.py.
 md_code() { python3 "$MDCODE" "$1" || fail "mdcode.py $1"; }
 
-# --- Lock branches (#23) ---
+# --- lock-tests.sh (#23, #61) ---
 
 LOCK_SH="$ROOT/skills/work-issue/tools/lock-tests.sh"
 
-# fx_lock [args...]: run lock-tests.sh in the clone. Sets STATUS; the output is in $OUT.
+# fx_lock [args...]: run lock-tests.sh in the clone. Sets STATUS; the output is in $OUT. It waits
+# FACTORY_LOCK_WAIT seconds for the lock tag, 20 unless the test sets it.
 fx_lock() {
   STATUS=0
-  (cd "$WORK" && bash "$LOCK_SH" "$@") > "$OUT" 2>&1 || STATUS=$?
+  (cd "$WORK" && FACTORY_LOCK_WAIT="${FACTORY_LOCK_WAIT:-20}" bash "$LOCK_SH" "$@") > "$OUT" 2>&1 || STATUS=$?
 }
 
 # fx_reject_tags: make origin act as a Claude Code cloud session's proxy does. It rejects every push that
