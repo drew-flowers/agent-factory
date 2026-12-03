@@ -13,7 +13,6 @@ branch="$(git branch --show-current)"
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
 # Per checkout, so worktrees don't share it. The hook allows edits to the tests while it exists.
 marker="$(git rev-parse --git-path "factory-amend-$n")"
-trailer="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 # The issue's locks, one name a line: lock branches on origin, and lock tags from before branches.
 # Ask origin, because a fresh clone may not have fetched another session's lock.
@@ -49,7 +48,7 @@ git diff --cached --quiet -- "$ACCEPTANCE_DIR" && { echo "no changes to the test
 if [ -e "$marker" ]; then
   reason="$(cat "$marker")"; new="$lock.$((amends + 1))"
   # The reason is in the commit message, where the verifier reads it.
-  git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -m "$trailer" -- "$ACCEPTANCE_DIR"
+  git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$new"
   rm -f "$marker"
   echo "relocked: $new"
@@ -57,6 +56,6 @@ if [ -e "$marker" ]; then
 fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
-git commit -q -m "Add acceptance tests for #$n" -m "$trailer" -- "$ACCEPTANCE_DIR"
+git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"
 echo "locked: $lock"
