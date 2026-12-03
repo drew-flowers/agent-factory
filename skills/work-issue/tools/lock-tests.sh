@@ -10,6 +10,7 @@
 set -eu
 WAIT="${FACTORY_LOCK_WAIT:-180}"
 [[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
+WAIT=$((10#$WAIT)) # 10#, so a leading zero doesn't make it octal
 MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
 # eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
@@ -30,7 +31,8 @@ locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
 amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
 # push_lock <tag> [reason]: push the issue branch, comment "factory-lock: <HEAD>" on the issue, with the reason on
-# the lines after it, and wait for the workflow to create <tag>. Exits.
+# the lines after it, and wait for the workflow to create <tag>. Exits. If an earlier run already posted that
+# comment, wait for its tag instead of asking again, so a second comment can't make a second tag.
 # git config, not "push -u" or "branch --set-upstream-to", which fails in a shallow or single-branch clone.
 push_lock() {
   local tag="$1" sha id reply
@@ -38,10 +40,19 @@ push_lock() {
   git push -q origin "$branch"
   git config "branch.$branch.remote" origin
   git config "branch.$branch.merge" "refs/heads/$branch"
-  id="$(printf 'factory-lock: %s\n%s' "$sha" "${2:+
+  id="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
+    --jq ".[] | select(.body | split(\"\\n\")[0] | rtrimstr(\"\\r\") == \"factory-lock: $sha\") | .id" | head -n 1)" \
+    || { echo "pushed $branch, but couldn't read issue #$n's comments to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+  if [ -n "$id" ]; then
+    echo "already asked for the lock of $sha on issue #$n: waiting for $tag"
+  else
+    id="$(printf 'factory-lock: %s\n%s' "$sha" "${2:+
 $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
-    || { echo "pushed $branch, but couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
-  echo "asked for $tag at $sha, in a comment on issue #$n"
+      || { echo "pushed $branch, but couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+    echo "asked for $tag at $sha, in a comment on issue #$n"
+  fi
+  # The comment is posted, so the amendment is done: the hook blocks edits to the tests again.
+  rm -f "$marker"
   local end=$((SECONDS + WAIT))
   while :; do
     if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then echo "locked: $tag"; exit 0; fi
@@ -81,13 +92,25 @@ fi
 
 [ -d "$ACCEPTANCE_DIR" ] || { echo "no tests: $ACCEPTANCE_DIR doesn't exist" >&2; exit 1; }
 git add -- "$ACCEPTANCE_DIR"
-git diff --cached --quiet -- "$ACCEPTANCE_DIR" && { echo "no changes to the tests in $ACCEPTANCE_DIR" >&2; exit 1; }
+if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
+  # A rerun after a run that committed the tests but couldn't comment, or didn't see the tag: if HEAD is this
+  # script's lock commit and no lock tag of the issue points at it, carry on with it.
+  subject="$(git log -1 --format=%s)"
+  head_tagged=""
+  awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
+    | grep -qE "^acceptance/$n(\.[0-9]+)?$" && head_tagged=1
+  if [ -z "$head_tagged" ] && [ "$subject" = "Amend acceptance tests for #$n" ] && [ -n "$locked" ]; then
+    push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
+  elif [ -z "$head_tagged" ] && [ "$subject" = "Add acceptance tests for #$n" ] && [ -z "$locked" ]; then
+    push_lock "$lock"
+  fi
+  echo "no changes to the tests in $ACCEPTANCE_DIR" >&2; exit 1
+fi
 
 if [ -e "$marker" ]; then
   # The reason is in the commit message, where the verifier reads it.
   reason="$(clean_reason < "$marker")" || exit 1
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
-  rm -f "$marker"
   push_lock "$lock.$((amends + 1))" "$reason"
 fi
 
