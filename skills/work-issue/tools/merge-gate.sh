@@ -31,11 +31,11 @@ source <(printf '%s
 ' "$config")
 
 branch="$(q .head.ref)"
-# GitHub's API can lag just after a push.
+# GitHub's API can lag just after a push. FACTORY_GATE_RETRY_WAIT sets the seconds between tries, for tests.
 for _ in 1 2 3 4 5; do
   head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
-  sleep 3; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
 fail=(); human=()
 no() { fail+=("$1"); }
