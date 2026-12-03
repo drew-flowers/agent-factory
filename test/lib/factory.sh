@@ -380,3 +380,29 @@ expect_one_owner_reason() {
 
 # fx_lines <n>: print <n> numbered lines.
 fx_lines() { seq 1 "$1" | sed 's/^/line /'; }
+
+# --- The gate's own scripts (#31) ---
+
+# fx_trunk_holds_gate: commit this checkout's merge-gate.sh and trunk.sh to main, at skills/work-issue/tools/,
+# as in a repo that builds the factory itself.
+fx_trunk_holds_gate() {
+  fx_on main
+  mkdir -p "$WORK/skills/work-issue/tools"
+  cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
+  fx_commit main "Add the gate's scripts"
+}
+
+# fx_gate_copy <name>: copy this checkout's skills/work-issue/tools/ to $FX/<name>/ and print the copy's
+# merge-gate.sh, to run with GATE=... fx_gate.
+fx_gate_copy() {
+  mkdir -p "$FX/$1/skills/work-issue"
+  cp -R "$ROOT/skills/work-issue/tools" "$FX/$1/skills/work-issue/" || fail "copy the gate"
+  echo "$FX/$1/skills/work-issue/tools/merge-gate.sh"
+}
+
+# expect_no_writes: the fake GitHub got no call other than GET.
+expect_no_writes() {
+  local writes
+  writes="$(jq -r 'select(.method != "GET") | "\(.method) \(.path)"' "$FAKE_GH_LOG")"
+  [ -z "$writes" ] || fail "the gate wrote to GitHub: $writes"
+}
