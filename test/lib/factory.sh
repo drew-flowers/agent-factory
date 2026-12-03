@@ -73,18 +73,15 @@ fx_state() {
 # fx_pr <issue> <pr> [base]
 # A ready PR: branch issue-<issue>-change from base, locked acceptance tests, then an implementation.
 # Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head commit.
-# FX_LOCK=branch locks the tests with a lock branch acceptance/<issue>; the default is a lock tag.
+# The tests are locked with a lock tag acceptance/<issue>. FX_LOCK, which old tests set to branch or tag, makes no
+# difference since locks became tags (#60).
 # Sets BRANCH and HEAD_SHA.
 fx_pr() {
   local n="$1" pr="$2" base="${3:-main}" lock
   fx_issue_branch "$n" "$base"
   fx_write_test "$n" 'exit 0'
   fx_commit_here "Add acceptance tests for #$n"
-  if [ "${FX_LOCK:-tag}" = branch ]; then
-    lock="HEAD:refs/heads/acceptance/$n"
-  else
-    g tag "acceptance/$n"; lock="refs/tags/acceptance/$n"
-  fi
+  g tag "acceptance/$n"; lock="refs/tags/acceptance/$n"
   g push -q origin "$lock"
   echo "change for #$n" > "$WORK/change-$n.txt"
   fx_commit_here "Implement #$n"
@@ -255,14 +252,10 @@ HOOK
   chmod +x "$ORIGIN/hooks/pre-receive"
 }
 
-# fx_lock_ref tag|branch <name>: lock HEAD of the clone as tag <name> (annotated, message <name>) or as
-# branch <name>, on origin.
+# fx_lock_ref tag|branch <name>: lock HEAD of the clone as tag <name> (annotated, message <name>). Old tests
+# ask for a branch; since locks became tags (#60), that makes a tag too. The tag goes to origin.
 fx_lock_ref() {
-  if [ "$1" = tag ]; then
-    g tag -a "$2" -m "$2"; g push -q origin "refs/tags/$2"
-  else
-    g push -q origin "HEAD:refs/heads/$2"
-  fi
+  g tag -a "$2" -m "$2"; g push -q origin "refs/tags/$2"
 }
 
 # fx_pr_change <issue> <pr> <file> <text>: on the PR's branch, set <file> to <text>, push, and move the
@@ -344,11 +337,11 @@ expect_one_refusal() {
 }
 
 # fx_amend <issue> <k> <test body>: on the issue branch, change the issue's acceptance test to <test body>,
-# commit it, and lock it as amendment branch acceptance/<issue>.<k> on origin.
+# commit it, and lock it as amendment tag acceptance/<issue>.<k> on origin.
 fx_amend() {
   fx_write_test "$1" "$3"
   fx_commit_here "Amend acceptance tests for #$1"
-  fx_lock_ref branch "acceptance/$1.$2"
+  fx_lock_ref tag "acceptance/$1.$2"
 }
 
 # LOCK_LINES: the gate's lines for the rules that protect locked tests, as grep -E patterns.
