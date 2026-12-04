@@ -47,7 +47,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 
    **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
 
-   **On a fail**, fix the findings, push and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
+   **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
