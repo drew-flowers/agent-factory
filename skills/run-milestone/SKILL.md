@@ -49,6 +49,10 @@ Builders work in parallel, each in its own checkout. You verify and gate one PR 
 
 Never write to a builder's branch except to rebase it as above, and never fix code yourself: the builder and the verifier stay separate.
 
+## Problems you notice
+
+File a problem you notice as an issue labelled `factory:needs-refinement`, without asking the owner. `/shape` designs it later, so it never goes in the milestone PR. Create it with `gh api "repos/{owner}/{repo}/issues" -f title="<the problem>" -f body="<what you saw, and where>" -f 'labels[]=factory:needs-refinement'`.
+
 ## When nothing is left to pick
 
 - **Every issue is closed:** finish the milestone (below), then notify the owner and end the loop.
@@ -71,9 +75,6 @@ Never write to a builder's branch except to rebase it as above, and never fix co
    ## Flags
    What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment:
    risk:high work, `human` verdicts, protected paths, oversized PRs.
-
-   ## For /shape
-   Requests collected from the issue PRs' `## For /shape` sections, quoted.
 
    check: pass
    ```

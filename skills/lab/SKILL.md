@@ -42,7 +42,7 @@ The setup script adds a `## Lab` section to the product's `CLAUDE.md` that tells
 
 Keep the topic's journal current after every step, not at the end, so a session can stop anywhere and resume. Commit and push lab changes as you go.
 
-1. **Read** `LAB.md`, the topic's journal if one exists (then resume where it stopped), the journals of topics that share its systems, and `SPEC.md`'s intent if the product has one. Start a new journal from `${CLAUDE_SKILL_DIR}/templates/topic.md`.
+1. **Read** `LAB.md`, the topic's journal if one exists (then resume where it stopped), the journals of topics that share its systems, and the Intent of the specs that bear on the topic if the product has docs. Start a new journal from `${CLAUDE_SKILL_DIR}/templates/topic.md`.
 2. **Frame it.** Agree the topic and the question in one or two sentences. Anchor it to intent: what kind of product this is and how much depth it wants. If `LAB.md` has no intent yet, get it now in the owner's words, because every later choice is judged against it.
 3. **Diverge.** Enumerate the properties of each thing involved, then how each pair interacts. The owner leads. Add breadth: how the real-world thing behaves, how other designs have handled it, edge cases, and how a user could abuse it. Write it in the journal, marking each item you added with `(agent)`, so the owner can see what's theirs.
 4. **Watch for expansion.** When an interaction pulls in a new system (retries pull in rate limiting, then backoff, then autoscaling), name it and ask the owner to **adopt** it, **defer** it, or **stub** it as a fixed rule for now. Record the answer in `LAB.md`'s catalog. Never let a topic grow silently.
