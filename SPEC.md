@@ -46,6 +46,10 @@ On locking tests, after lock branches turned out to need their own protection:
 
 > The only thing I'm worried about is making the correct workflow unnecessarily difficult for the purposes of making the incorrect one impossible.
 
+On protecting the shared test helpers in `test/lib/` from a PR:
+
+> That hole does not seem worth pursuing. Similar feeling as to when we tried to limit git command usage.
+
 ## Decisions
 
 ### The trunk
@@ -113,6 +117,22 @@ The owner decided:
 - The workflow run that deletes a merged branch also deletes any `acceptance/*` branch whose issue is closed. That covers the one-time clean-up.
 - The repo is public, so Actions cost nothing. On a private repo, each lock uses about one minute of the plan's Actions allowance.
 
+### Proving a pass
+
+The owner decided:
+
+- The gate refuses a PR unless every locked test ran and passed. The check reports each test's result to the gate, so a check that skips a test, or runs none, can't pass a PR.
+- The gate refuses a PR whose CI failed on its head commit, and waits while CI is still running. The gate's own check runs on one system only, and CI also runs on macOS.
+- Decided against: telling the verifier's verdict from one that someone else posted. The builder and the verifier post as the same GitHub user. Real separation would need the verifier to run somewhere else, such as GitHub Actions. The gate trusts any verdict, and the check's results prove the tests.
+- Decided against: protecting the shared test helpers in `test/lib/`. A PR can change a helper that locked tests call.
+
+(agent):
+
+- The gate passes the check a file path in `FACTORY_RESULTS`, outside the checkout, so a file committed in the PR can't stand in for the results. The check writes one line per test file, `pass <path>` or `fail <path>`, with the path relative to the checkout root. A file passes only if every test in it ran and passed. A `fail` line beats a `pass` line for the same file.
+- If the check writes no results, the gate refuses. A project adopts the rule by changing its `check.sh`. `setup.sh`'s template shows how.
+- `ACCEPTANCE_TESTS` in `.factory/config` is a regex for which locked files are tests, so fixtures and data files need no result. By default, every locked file is a test.
+- The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it wait. A repo with no CI passes this rule.
+
 ### The design draft
 
 - `/shape` keeps its working design in the body of a GitHub issue with the label `factory:draft`. The owner can read it in the GitHub app, diagrams included. The owner chose this over a branch.
@@ -163,9 +183,11 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
    Not: CI on Windows. (agent)
 2. **Locks are tags**: done when a builder in a cloud session locks its tests with a tag, with no step from the owner. Merged issue branches and the old lock branches are gone from origin.
    Scope: the lock workflow and its script, and `lock-tests.sh` locking through a comment. Readers of tags only. Deletion of merged issue branches and old lock branches. `setup.sh` installs the workflow.
-3. **No unproven pass**: done when the gate refuses a PR unless every locked test ran and passed. The gate counts a verdict only from the verifier.
-   Scope: a results file that the check writes and the gate reads. A way for the gate to tell the verifier's verdict from a verdict that anyone else posted.
+3. **No unproven pass**: done when the gate refuses a PR unless every locked test ran and passed, and CI passed on the PR's head.
+   Scope: a results file that the check writes and the gate reads. The gate reads CI's results.
+   Not: telling the verifier's verdict from anyone else's. Protecting the shared test helpers.
    Also in scope:
+   - `/verify-pr` says the verdict is a line of its own, not the comment's last line, so a footer can follow it.
    - The gate names the trunk itself, with no `trunk.sh`, so a changed `trunk.sh` can't get past the gate's check. (#50)
    - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces. (#34)
 4. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
