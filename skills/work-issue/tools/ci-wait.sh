@@ -3,11 +3,15 @@
 #   exit 0  every run ended success, neutral or skipped, or there are no runs
 #   exit 1  a run ended any other way, such as failure or cancelled: a line names each one and its conclusion
 #   exit 2  runs were still going after FACTORY_CI_WAIT seconds (default 1800): a line names each one
+#   exit 3  FACTORY_CI_WAIT or FACTORY_CI_POLL isn't a whole number of seconds
 # FACTORY_CI_POLL sets the seconds between looks (default 20). Run it in the repo's clone.
 set -u
 PR="${1:?usage: ci-wait.sh <pr>}"
 WAIT="${FACTORY_CI_WAIT:-1800}"; POLL="${FACTORY_CI_POLL:-20}"
-WAIT=$((10#$WAIT)); POLL=$((10#$POLL))
+for v in "FACTORY_CI_WAIT=$WAIT" "FACTORY_CI_POLL=$POLL"; do
+  [[ "${v#*=}" =~ ^[0-9]+$ ]] || { echo "${v%%=*} must be a whole number of seconds, not: ${v#*=}" >&2; exit 3; }
+done
+WAIT=$((10#$WAIT)); POLL=$((10#$POLL)) # 10#, so a leading zero doesn't make it octal
 [ "$POLL" -gt 0 ] || POLL=1
 R="repos/{owner}/{repo}"
 start=$SECONDS
