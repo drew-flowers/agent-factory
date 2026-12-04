@@ -140,18 +140,39 @@ else
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
-  # A verdict counts for the head it names, or for an earlier head with the same patch: a rebase that
-  # only moved the base changes the commit but not what the verifier judged. Context lines count, so a
-  # rebase onto neighbouring changes needs a fresh verdict. The check below still runs on the new head.
-  patch() { git diff "$(git merge-base "origin/$base" "$1")" "$1" | git patch-id --stable | awk '{print $1}'; }
+  # A verdict counts for the head it names, or for an earlier head with the same patch, byte for byte, white space
+  # included (ADR 0017): a rebase that only moved the base changes the commit but not what the verifier judged.
+  # Context lines count, so a rebase onto neighbouring changes needs a fresh verdict. The check below still runs
+  # on the new head.
+  # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
+  # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
+  # late. So the id is two ids from git patch-id: one of the patch with byte 1 in place of each NUL, and one with
+  # byte 2. Two lines that differ in any byte differ in one of the two. LC_ALL=C: BSD tr stops at bytes that
+  # aren't valid in the locale's encoding.
+  patch() {
+    local from b id ids=""
+    from="$(git merge-base "origin/$base" "$1")" || return 1
+    for b in '\001' '\002'; do
+      id="$(git diff "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      [ -n "$id" ] || return 1
+      ids="$ids ${id%% *}"
+    done
+    printf '%s\n' "$ids"
+  }
   verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
   verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
     now="$(patch "$head")"
-    while read -r _ v sha; do
-      git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
-      [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
-    done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
+    # No id, no carry-over: two patches that git can't name aren't the same patch.
+    if [ -z "$now" ]; then
+      echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
+    else
+      while read -r _ v sha; do
+        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+        [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
+      done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
+    fi
   fi
   case "$verdict" in
     pass) ;;
