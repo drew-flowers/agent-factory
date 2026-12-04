@@ -35,9 +35,17 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone. If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone.
 
-   **On a pass**, run `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away and report its result. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
+   Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
+   - **Exit 0:** CI passed, or there is none. Go on.
+   - **Exit 1:** a run failed. Fix the CI failure and push, then wait again, before you ask for a verdict. A verdict on a head that CI failed wastes a round.
+   - **A run that GitHub cancelled before it started,** such as for lack of a runner, isn't a failure of the work. Re-run it once with `gh api -X POST "repos/{owner}/{repo}/actions/runs/<run id>/rerun-failed-jobs"` and wait again. The run id is the number after `/actions/runs/` in the run's `details_url`. If it's cancelled again, escalate (step 7).
+   - **Exit 2:** CI is still running after `FACTORY_CI_WAIT` seconds. Run `ci-wait.sh` again.
+
+   If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+
+   **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
 
    **On a fail**, fix the findings, push and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
