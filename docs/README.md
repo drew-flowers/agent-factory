@@ -1,0 +1,43 @@
+# Docs
+
+The index of this repo's specs and decisions. Read this, then only the files the work needs. The milestones are in [the roadmap](roadmap.md).
+
+## Specs
+
+- [The factory](specs/factory.md): A Claude Code plugin that builds software from GitHub issues.
+- [The gate](specs/merge-gate.md): `merge-gate.sh` decides with fixed rules whether a PR can merge.
+- [Scheduled jobs](specs/scheduled-jobs.md): Jobs that run on a set cadence, or every N issues, in a repo that uses the factory.
+- [The test lock](specs/test-lock.md): A builder writes an issue's acceptance tests from its criteria before any code, then locks them.
+- [Tests of the factory](specs/tests-of-the-factory.md): How this repo tests its own scripts.
+- [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
+
+## ADRs
+
+- [0001. Call GitHub only through its REST API](adrs/0001-github-only-through-rest.md).
+- [0002. Name the trunk on the default branch](adrs/0002-trunk-named-on-default-branch.md).
+- [0003. Run the gate from the trunk's copy](adrs/0003-gate-runs-from-the-trunk.md).
+- [0004. Leave the shared test helpers unlocked](adrs/0004-shared-test-helpers-are-not-locked.md).
+- [0005. Lock tests with tags that a workflow creates](adrs/0005-locks-are-tags-made-by-a-workflow.md).
+- [0006. Use the test-lock hook for early feedback only](adrs/0006-test-lock-hook-gives-early-feedback.md).
+- [0007. Have the check report each test's result](adrs/0007-check-reports-each-test.md).
+- [0008. Trust any verdict on the PR's head](adrs/0008-gate-trusts-any-verdict.md).
+- [0009. Refuse on CI in the gate, and wait for it in the builder](adrs/0009-builder-waits-for-ci.md).
+- [0010. Run the check before locking tests](adrs/0010-check-before-locking.md).
+- [0011. Keep the design draft in a GitHub issue](adrs/0011-design-draft-in-an-issue.md). Superseded.
+- [0012. Keep specs and decisions in the milestone PR, and ideas in a queue](adrs/0012-docs-in-milestone-prs-and-a-queue.md).
+- [0013. Let scheduled jobs only observe and propose](adrs/0013-scheduled-jobs-observe-and-propose.md).
+- [0014. Let a repo tell the factory its standards](adrs/0014-repo-standards-and-context.md).
+
+## Terms
+
+- **Owner:** the person who approves the design and reviews each milestone PR.
+- **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
+- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
+- **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
+- **Check:** `.factory/check.sh`, the project's one verification command.
+- **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
+- **Trunk:** the branch the factory merges work into. Its spec is in the list above.
+- **Milestone branch:** `milestone-<M>`, where a milestone's issue PRs merge before the owner reviews it.
+- **Queue:** the open issues labelled `factory:needs-refinement`, which wait for `/shape`.
+- **Spec:** a file in `docs/specs` that says what one area of the product does.
+- **ADR:** a file in `docs/adrs` that records one decision.

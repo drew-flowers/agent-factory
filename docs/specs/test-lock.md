@@ -1,0 +1,29 @@
+# The test lock
+
+A builder writes an issue's acceptance tests from its criteria before any code, then locks them. After that, nothing may change them except two amendments that the verifier judges.
+
+## Intent
+
+- The tests prove the criteria the owner approved, so the code can't move them to fit.
+- The lock uses the tool built for the job, a git tag, rather than a workaround that needs its own protection.
+- A builder in a cloud session locks its tests with no step from the owner.
+
+## Behaviour
+
+- A lock is a tag: `acceptance/<N>` for the first lock, and `acceptance/<N>.<k>` for each amendment. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).
+- `lock-tests.sh` runs the check first, and refuses while anything fails but the new tests. See [ADR 0010](../adrs/0010-check-before-locking.md).
+- Then it commits the tests, pushes the issue branch, and posts `factory-lock: <commit>` on the issue. For an amendment, the comment also holds the reason. It always locks through a comment, even on the owner's own computer.
+- The factory-lock workflow runs on issue comments, so GitHub runs the default branch's copy. It checks that the comment's author has write access, that the commit exists on origin, and that the tag doesn't exist yet. Then it creates the tag. It never moves a tag.
+- If the workflow refuses, it replies with the reason, and `lock-tests.sh` exits 1 and prints it. If no tag and no reply appear within 3 minutes, `lock-tests.sh` warns and carries on. The gate refuses the PR until the tag exists.
+- A tag that the owner creates by hand counts as a lock. That's the way round a broken workflow.
+- The gate catches the rest: a lock that adds no tests, a third amendment, and a locked test changed after locking.
+- The test-lock hook stops a builder from editing a locked test, with a tool or with a shell command such as `rm`. It gives early feedback only. See [ADR 0006](../adrs/0006-test-lock-hook-gives-early-feedback.md).
+- When a PR from an `issue-<N>-...` branch merges, the clean-up workflow deletes that branch. The same run deletes any `acceptance/*` branch whose issue is closed, which covers the lock branches that milestone 1 left on origin.
+- The workflow's checks live in a script that the workflow runs, so tests can run it with the fake `gh`.
+- `setup.sh` installs both workflows in a project.
+- On a public repo, Actions cost nothing. On a private repo, each lock uses about one minute of the plan's Actions allowance.
+
+## Out of scope
+
+- A ruleset that protects the tags. A normal push never moves a tag, but someone with push rights can move one by hand.
+- Protecting the shared test helpers that locked tests call. See [ADR 0004](../adrs/0004-shared-test-helpers-are-not-locked.md).

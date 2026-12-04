@@ -67,8 +67,8 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 # eval, not source <(...), which reads nothing on macOS's bash 3.2.
-# Only the trunk's config sets ACCEPTANCE_TESTS, not the caller's shell.
-unset ACCEPTANCE_TESTS
+# Only the trunk's config sets these, not the caller's shell.
+unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR
 eval "$config"
 
 branch="$(q .head.ref)"
@@ -166,9 +166,19 @@ else
   no "can't read the CI runs of $head"
 fi
 
-changed="$(git -c core.quotePath=false diff --name-only "origin/$base...$head")"
-hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
+# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
+# a backslash, a tab or another control character in it, even with core.quotePath off.
+# The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
+DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+hit=""; docs=""
+while IFS= read -r -d '' f; do
+  ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
+  case "$f" in
+    "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
+  esac
+done < <(git diff --no-renames --name-only -z "origin/$base...$head")
 [ -z "$hit" ] || ask "touches protected paths: $hit"
+[ -z "$docs" ] || ask "touches the docs: $docs"
 lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
 [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 
