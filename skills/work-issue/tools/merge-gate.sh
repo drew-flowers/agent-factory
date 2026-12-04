@@ -150,6 +150,22 @@ else
   grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
 
+# CI on the head commit: its runs may cover systems the check below doesn't, such as macOS. A run that failed, or
+# ended any way but success, neutral or skipped, refuses the PR. A run still going makes it wait. No CI passes.
+if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
+     --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.name)"')"; then
+  # A unit separator, not a tab: read collapses tabs, and a run still going has an empty conclusion.
+  while IFS=$'\037' read -r st con name; do
+    [ -n "$st" ] || continue
+    if [ "$st" != completed ]; then no "CI still running: $name"
+    else
+      case "$con" in success | neutral | skipped) ;; *) no "CI failed: $name ($con)" ;; esac
+    fi
+  done <<<"$runs"
+else
+  no "can't read the CI runs of $head"
+fi
+
 changed="$(git -c core.quotePath=false diff --name-only "origin/$base...$head")"
 hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
 [ -z "$hit" ] || ask "touches protected paths: $hit"
