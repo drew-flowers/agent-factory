@@ -2,7 +2,8 @@
 # #50: Given any .factory/config on the default branch, the gate and trunk.sh name the same trunk.
 # The configs: no BASE_BRANCH; BASE_BRANCH=develop; the same with CRLF line endings; quoted; exported; commented
 # out; empty; set twice, the last one to develop; set to a branch that doesn't exist; set to a name that isn't a
-# branch name; and no .factory/config on master at all.
+# branch name, both one that no branch matches and dev*, which develop matches as a pattern; and no
+# .factory/config on master at all.
 # Both master and develop hold the gate's scripts, and a copy of the gate whose merge-gate.sh differs runs, so the
 # gate refuses with a line that names the trunk it chose. "The same trunk": that line names trunk.sh's answer and
 # not the other branch. When trunk.sh can't name a trunk, the gate says it can't find the trunk.
@@ -54,5 +55,6 @@ check "empty" 'BASE_BRANCH=\n'
 check "set twice" 'BASE_BRANCH=nope\nBASE_BRANCH=develop\n'
 check "a missing branch" 'BASE_BRANCH=nope\n'
 check "not a branch name" 'BASE_BRANCH="a..b"\n'
+check "a pattern" 'BASE_BRANCH="dev*"\n'
 check "no config" none
 exit 0
