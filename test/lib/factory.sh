@@ -527,3 +527,22 @@ fx_check_runs() { fx_state --arg sha "$1" --argjson runs "$2" '.check_runs[$sha]
 
 # fx_has_branch <name>: origin has branch <name>.
 fx_has_branch() { git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
+
+# --- The gate's refs for origin's lock tags (#120) ---
+
+# fx_gate_lock_refs <pr> [args...]: run the gate as fx_gate does, with a git that also logs each call's arguments.
+# Sets LOCK_REFS to the folder of refs that this run fetched origin's lock tags into: the gate's ref for origin's
+# tag acceptance/<N> was $LOCK_REFS/acceptance/<N>.
+fx_gate_lock_refs() {
+  local path="$PATH"
+  FX_REAL_GIT="$(command -v git)"; FX_GIT_LOG="$FX/git.log"
+  export FX_REAL_GIT FX_GIT_LOG
+  mkdir -p "$FX/logged-git"
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >> "$FX_GIT_LOG"' 'exec "$FX_REAL_GIT" "$@"' > "$FX/logged-git/git"
+  chmod +x "$FX/logged-git/git"
+  : > "$FX_GIT_LOG"
+  PATH="$FX/logged-git:$PATH"; fx_gate "$@"; PATH="$path"
+  LOCK_REFS="$(sed -n 's#.*refs/tags/acceptance/\*:\(refs/[^ ]*\)/acceptance/\*.*#\1#p' "$FX_GIT_LOG")"
+  [ -n "$LOCK_REFS" ] && [ "$(grep -c . <<<"$LOCK_REFS")" = 1 ] \
+    || fail "expected the gate to fetch origin's lock tags into refs of its own once, got: $LOCK_REFS"
+}

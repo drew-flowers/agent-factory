@@ -39,7 +39,7 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
+git fetch -q origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   || { echo "can't fetch PR $PR" >&2; exit 1; }
 # In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
 # that judges it.
@@ -100,16 +100,31 @@ else
   # Paths come unquoted (core.quotePath=false), as the check names them, even with characters outside ASCII.
   # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
   # The lock workflow creates them. A branch of the same name isn't a lock.
-  # lockref <name>: the lock tag of that name, by its full name, or nothing.
+  # Only a lock tag on origin counts (ADR 0015). Each run fetches origin's lock tags into refs of the gate's own,
+  # under $locks, and reads only those, so a tag that the clone made, moved or kept isn't a lock, and the gate
+  # moves and deletes none of the clone's tags. $locks is new for each run, and nobody can know its name before
+  # the run, so the only refs under it are the ones that this fetch writes. One name for every run isn't safe:
+  # git fetch doesn't write to a symbolic ref and --prune doesn't delete one, so a symbolic ref that someone left
+  # there would stay, as a lock that origin doesn't have or in place of one that it has. The gate deletes its
+  # refs when it exits. The empty --refmap stops a tag refspec in the clone's settings from also writing what
+  # this fetches over the clone's tags.
+  run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
+  locks="refs/factory/locks/$run"
+  # --no-deref: delete these refs themselves, never a ref that one of them names.
+  trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
+  git fetch -q --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
+    || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
+  # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
-    if git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then echo "refs/tags/$1"; fi
+    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null; then echo "$locks/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   if [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    amends="$(git for-each-ref --format='%(refname)' "refs/tags/$tag.*" \
-      | sed 's#^refs/tags/##' | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
+    amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
+      | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
