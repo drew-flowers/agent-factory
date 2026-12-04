@@ -8,11 +8,11 @@ argument-hint: "[issue-number]"
 
 Take one issue to a PR that has to prove itself. Issue: $ARGUMENTS. If that's empty, take the oldest open `factory:ready` issue whose dependencies are closed. If there isn't one, say so and stop.
 
-Stay inside the issue. Anything else you notice goes in the PR's notes, not the diff.
+Stay inside the issue. Anything else you notice goes in a queue issue, not the diff (see [Problems you notice](#problems-you-notice)).
 
 ## Workflow
 
-1. **Start.** Read the issue, `SPEC.md` and `CLAUDE.md`. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin
@@ -45,7 +45,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 
    If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
 
-   **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
+   **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
    **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
@@ -54,7 +54,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 
 7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
-   Escalate only what the owner has to decide. If the issue, `SPEC.md`, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
+   Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
 ## Wrong tests
 
@@ -62,7 +62,7 @@ A test is wrong when it doesn't do what its criterion says: it doesn't build, le
 
 1. `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh --amend "<what's wrong>"` unlocks the tests.
 2. Fix them, keeping everything the criterion requires, then run `lock-tests.sh` again to relock. The verifier checks every amendment against the criteria.
-3. Ask whether a check could have caught the mistake before locking, such as a compiler setting, an analyzer rule or a step in `.factory/check.sh`. If one could, propose it in the PR body under `## For /shape`.
+3. Ask whether a check could have caught the mistake before locking, such as a compiler setting, an analyzer rule or a step in `.factory/check.sh`. If one could, file it as a queue issue (see [Problems you notice](#problems-you-notice)).
 
 After two amendments, `lock-tests.sh` refuses a third. Go to step 7, because repeated fixes to tests are a warning sign.
 
@@ -71,8 +71,12 @@ After two amendments, `lock-tests.sh` refuses a third. Go to step 7, because rep
 An issue is atomic: its criteria don't change once work starts. When the owner asks for something mid-way:
 
 - **It fits the criteria:** do it. Don't ask permission for the task you were given.
-- **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and add the request to the PR body under `## For /shape`, in the owner's words. It reaches the owner at the milestone review, and `/shape` turns it into a new issue.
+- **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and file the request as a queue issue (see [Problems you notice](#problems-you-notice)). `/shape` turns it into a new issue.
 - **The criteria themselves are wrong or contradict each other:** escalate (step 7). That's a question about what the owner wants, not a request for permission.
+
+## Problems you notice
+
+File a problem you notice outside the issue's criteria as an issue labelled `factory:needs-refinement`, without asking the owner. That label marks the queue that `/shape` designs from. Create it with `gh api "repos/{owner}/{repo}/issues" -f title="<the problem>" -f body="<what you saw, and where>" -f 'labels[]=factory:needs-refinement'`. Don't fix it in this issue, and don't add it to the PR body.
 
 ## Commits
 
