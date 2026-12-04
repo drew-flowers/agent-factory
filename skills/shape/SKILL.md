@@ -162,6 +162,8 @@ An agent will turn each criterion into a test without seeing how the code gets w
 
 Include failure and boundary cases. If a criterion can't be tested automatically, say how a person would judge it, and label the issue `risk:high`.
 
+A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So such a criterion names the inputs it covers, and the rest go under Out of scope. Give a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever.
+
 ## Risk labels
 
 In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into the trunk without the owner.
