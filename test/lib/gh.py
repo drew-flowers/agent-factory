@@ -7,6 +7,11 @@ Environment:
   FAKE_GH_STATE   the state file (JSON): {"pulls": {}, "issues": {}, "comments": {}, "labels": {}}
   FAKE_GH_LOG     each call is appended here as one JSON line: {"method", "path", "fields"}
   FAKE_GH_ORIGIN  the bare repo that plays GitHub's copy; deleting a branch deletes it there
+  FAKE_GH_LOGIN   the login that posts comments, "builder" if unset
+  FAKE_GH_ACTIONS a workflow file to run as GitHub Actions does for issue_comment: when a comment on an issue
+                  (not a PR) starts "factory-lock:", run the workflow's step that reads GITHUB_EVENT_PATH, in a
+                  fresh clone of FAKE_GH_ORIGIN, before the POST returns. Unset or empty: no workflow runs.
+                  Its output goes to FAKE_GH_ACTIONS_LOG if set.
 
 State:
   pulls["7"]    {"number", "state": "open", "draft", "body", "merged",
@@ -19,6 +24,8 @@ State:
 -F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
   labels["x"]   {"name", "color", "description"}   the repo's labels
+  permissions["login"]  "admin" | "maintain" | "write" | "triage" | "read" | "none"   a user's permission on
+                the repo, as GET collaborators/<login>/permission reports it; a missing login is "none"
 """
 import json
 import os
@@ -46,8 +53,46 @@ def load():
 
 
 def save(s):
-    with open(STATE, "w") as f:
+    # Write a new file and rename it, so a script polling the state never reads half a file.
+    tmp = f"{STATE}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
         json.dump(s, f, indent=1)
+    os.replace(tmp, STATE)
+
+
+def run_actions(s, n, comment):
+    """Run FAKE_GH_ACTIONS's lock step for a new comment on issue n, as GitHub Actions does. Reload the state
+    afterwards into s, because the step calls gh too."""
+    wf = os.environ.get("FAKE_GH_ACTIONS", "")
+    if not wf or os.environ.get("FAKE_GH_IN_ACTIONS") or n in s["pulls"]:
+        return
+    if not comment["body"].startswith("factory-lock:"):
+        return
+    here = os.path.dirname(os.path.abspath(__file__))
+    doc = json.loads(subprocess.run([sys.executable, os.path.join(here, "yamlsub.py"), wf],
+                                    capture_output=True, text=True, check=True).stdout)
+    steps = [st.get("run") for job in (doc.get("jobs") or {}).values() if isinstance(job, dict)
+             for st in (job.get("steps") or []) if isinstance(st, dict)
+             and isinstance(st.get("run"), str) and "GITHUB_EVENT_PATH" in st["run"]]
+    if len(steps) != 1:
+        die(f"fake gh: {wf} needs exactly one step whose run reads GITHUB_EVENT_PATH")
+    save(s)
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        event = os.path.join(d, "event.json")
+        with open(event, "w") as f:
+            json.dump({"action": "created",
+                       "issue": {"number": int(n), "state": "open", "title": f"Issue {n}"},
+                       "comment": comment, "repository": {"full_name": "o/r"}}, f)
+        runner = os.path.join(d, "runner")
+        subprocess.run(["git", "clone", "-q", ORIGIN, runner], capture_output=True, check=True)
+        env = dict(os.environ, GITHUB_EVENT_PATH=event, GITHUB_REPOSITORY="o/r", GH_TOKEN="fake",
+                   FAKE_GH_IN_ACTIONS="1", FAKE_GH_LOGIN="github-actions[bot]")
+        log = os.environ.get("FAKE_GH_ACTIONS_LOG") or os.devnull
+        with open(log, "a") as out:
+            subprocess.run(["bash", "-c", steps[0]], cwd=runner, env=env, stdout=out, stderr=out)
+    s.clear()
+    s.update(load())
 
 
 def typed(v):
@@ -216,8 +261,10 @@ def handle(s, method, path, fields, page_no):
         if method == "GET":
             return lst, True
         if method == "POST":
-            c = {"id": 1000 + sum(len(v) for v in s["comments"].values()), "body": fields.get("body", "")}
+            c = {"id": 1000 + sum(len(v) for v in s["comments"].values()), "body": fields.get("body", ""),
+                 "user": {"login": os.environ.get("FAKE_GH_LOGIN") or "builder"}}
             lst.append(c)
+            run_actions(s, n, c)
             return c, False
     if rest == "labels":
         if method == "GET":
@@ -234,6 +281,9 @@ def handle(s, method, path, fields, page_no):
             if k in fields:
                 label[k] = fields[k]
         return label, False
+    if (mm := re.fullmatch(r"collaborators/([^/]+)/permission", rest)) and method == "GET":
+        login = urllib.parse.unquote(mm.group(1))
+        return {"permission": s.get("permissions", {}).get(login, "none"), "user": {"login": login}}, False
     if (mm := re.fullmatch(r"git/refs/heads/(.+)", rest)) and method == "DELETE":
         ref = "refs/heads/" + urllib.parse.unquote(mm.group(1))
         if ORIGIN:
@@ -283,7 +333,8 @@ def main():
             page_no += 1
     except HTTPError as e:
         die(f"gh: {e} (HTTP {e.code})")
-    save(s)
+    if method != "GET":
+        save(s)
     if silent:
         return
     for resp in out:

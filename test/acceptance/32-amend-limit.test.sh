@@ -13,7 +13,7 @@ for k in 1 2; do
   fx_lock
   expect_status 0
 done
-git -C "$ORIGIN" rev-parse -q --verify refs/heads/acceptance/5.2 >/dev/null || fail "origin has no acceptance/5.2"
+git -C "$ORIGIN" rev-parse -q --verify refs/tags/acceptance/5.2 >/dev/null || fail "origin has no acceptance/5.2"
 fx_lock --amend "amendment 3"
 expect_status 1
 grep -qi escalate "$OUT" || fail "lock-tests.sh doesn't tell the builder to escalate"

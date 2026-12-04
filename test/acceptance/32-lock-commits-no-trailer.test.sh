@@ -13,7 +13,7 @@ fx_write_test 5 'exit 0 # fixed'
 fx_lock
 expect_status 0
 for lock in acceptance/5 acceptance/5.1; do
-  sha="$(git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$lock")" || fail "origin has no $lock"
+  sha="$(git -C "$ORIGIN" rev-parse -q --verify "refs/tags/$lock")" || fail "origin has no $lock"
   git -C "$ORIGIN" log -1 --format=%B "$sha" | grep -qiE '^Co-Authored-By:' \
     && fail "the commit of $lock names a co-author: $(git -C "$ORIGIN" log -1 --format=%B "$sha")"
 done

@@ -1,0 +1,40 @@
+# Deletes branches that Claude Code cloud sessions can't: the head branch of each merged issue PR, and the old
+# branches acceptance/<N> and acceptance/<N>.<k> that locked closed issues' tests before tags. It never touches a tag.
+# It runs on pull_request_target, so GitHub runs the base branch's copy of this file, not the PR's.
+name: factory-cleanup
+on:
+  pull_request_target:
+    types: [closed]
+permissions:
+  contents: write
+  issues: read
+jobs:
+  cleanup:
+    # Only merged PRs. The script checks again.
+    if: ${{ github.event.pull_request.merged }}
+    runs-on: ubuntu-latest
+    steps:
+      # The base branch only. pull_request_target never checks out the PR's code here.
+      - uses: actions/checkout@v4
+      - name: Delete merged branches and old acceptance branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          ev="$GITHUB_EVENT_PATH"
+          jq -e '.action == "closed" and .pull_request.merged == true' "$ev" >/dev/null || exit 0
+          # The PR's head branch, if it's an issue branch in this repo, not a fork's.
+          head="$(jq -r '.pull_request.head.ref // ""' "$ev")"
+          if jq -e '.pull_request.head.repo.full_name == .repository.full_name' "$ev" >/dev/null \
+             && [[ "$head" =~ ^issue-[0-9]+- ]]; then
+            git push -q origin --delete "refs/heads/$head" && echo "deleted $head" || echo "couldn't delete $head"
+          fi
+          # Branches that locked tests before lock tags: delete those whose issue is closed.
+          git ls-remote --heads origin 'refs/heads/acceptance/*' | awk '{print $2}' | sed 's#^refs/heads/##' |
+            while read -r b; do
+              [[ "$b" =~ ^acceptance/([0-9]+)(\.[0-9]+)?$ ]] || continue
+              state="$(gh api "repos/$GITHUB_REPOSITORY/issues/${BASH_REMATCH[1]}" --jq .state 2>/dev/null)" || continue
+              [ "$state" = closed ] || continue
+              git push -q origin --delete "refs/heads/$b" && echo "deleted $b" || echo "couldn't delete $b"
+            done
+          exit 0

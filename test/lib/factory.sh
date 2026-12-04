@@ -54,7 +54,9 @@ fx_repo() {
   g add -A
   g commit -q -m "Start"
   g push -q -u origin "$default"
-  echo '{"pulls": {}, "issues": {}, "comments": {}}' > "$FAKE_GH_STATE"
+  echo '{"pulls": {}, "issues": {}, "comments": {}, "permissions": {"builder": "write"}}' > "$FAKE_GH_STATE"
+  # A factory-lock comment runs the lock workflow, as GitHub Actions does. See gh.py.
+  export FAKE_GH_ACTIONS="$LOCK_WORKFLOW" FAKE_GH_ACTIONS_LOG="$FX/actions.log"
 }
 
 # fx_branch <name> [from]: create a branch on origin.
@@ -73,18 +75,15 @@ fx_state() {
 # fx_pr <issue> <pr> [base]
 # A ready PR: branch issue-<issue>-change from base, locked acceptance tests, then an implementation.
 # Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head commit.
-# FX_LOCK=branch locks the tests with a lock branch acceptance/<issue>; the default is a lock tag.
+# The tests are locked with a lock tag acceptance/<issue>. FX_LOCK, which old tests set to branch or tag, makes no
+# difference since locks became tags (#60).
 # Sets BRANCH and HEAD_SHA.
 fx_pr() {
   local n="$1" pr="$2" base="${3:-main}" lock
   fx_issue_branch "$n" "$base"
   fx_write_test "$n" 'exit 0'
   fx_commit_here "Add acceptance tests for #$n"
-  if [ "${FX_LOCK:-tag}" = branch ]; then
-    lock="HEAD:refs/heads/acceptance/$n"
-  else
-    g tag "acceptance/$n"; lock="refs/tags/acceptance/$n"
-  fi
+  g tag "acceptance/$n"; lock="refs/tags/acceptance/$n"
   g push -q origin "$lock"
   echo "change for #$n" > "$WORK/change-$n.txt"
   fx_commit_here "Implement #$n"
@@ -92,8 +91,11 @@ fx_pr() {
 }
 
 # fx_issue_branch <issue> [base]: start branch issue-<issue>-change from base in the clone. Sets BRANCH.
+# Issue <issue> exists on the fake GitHub, so lock-tests.sh can comment on it.
 fx_issue_branch() {
   BRANCH="issue-$1-change"
+  fx_state --arg n "$1" '.issues[$n] //= {number: ($n | tonumber), title: "Issue \($n)", body: "", state: "open",
+                                         labels: [], milestone: null}' 
   g fetch -q origin
   g switch -q -c "$BRANCH" "origin/${2:-main}"
 }
@@ -231,14 +233,15 @@ fx_setup() {
 # See mdcode.py.
 md_code() { python3 "$MDCODE" "$1" || fail "mdcode.py $1"; }
 
-# --- Lock branches (#23) ---
+# --- lock-tests.sh (#23, #61) ---
 
 LOCK_SH="$ROOT/skills/work-issue/tools/lock-tests.sh"
 
-# fx_lock [args...]: run lock-tests.sh in the clone. Sets STATUS; the output is in $OUT.
+# fx_lock [args...]: run lock-tests.sh in the clone. Sets STATUS; the output is in $OUT. It waits
+# FACTORY_LOCK_WAIT seconds for the lock tag, 20 unless the test sets it.
 fx_lock() {
   STATUS=0
-  (cd "$WORK" && bash "$LOCK_SH" "$@") > "$OUT" 2>&1 || STATUS=$?
+  (cd "$WORK" && FACTORY_LOCK_WAIT="${FACTORY_LOCK_WAIT:-20}" bash "$LOCK_SH" "$@") > "$OUT" 2>&1 || STATUS=$?
 }
 
 # fx_reject_tags: make origin act as a Claude Code cloud session's proxy does. It rejects every push that
@@ -255,14 +258,10 @@ HOOK
   chmod +x "$ORIGIN/hooks/pre-receive"
 }
 
-# fx_lock_ref tag|branch <name>: lock HEAD of the clone as tag <name> (annotated, message <name>) or as
-# branch <name>, on origin.
+# fx_lock_ref tag|branch <name>: lock HEAD of the clone as tag <name> (annotated, message <name>). Old tests
+# ask for a branch; since locks became tags (#60), that makes a tag too. The tag goes to origin.
 fx_lock_ref() {
-  if [ "$1" = tag ]; then
-    g tag -a "$2" -m "$2"; g push -q origin "refs/tags/$2"
-  else
-    g push -q origin "HEAD:refs/heads/$2"
-  fi
+  g tag -a "$2" -m "$2"; g push -q origin "refs/tags/$2"
 }
 
 # fx_pr_change <issue> <pr> <file> <text>: on the PR's branch, set <file> to <text>, push, and move the
@@ -344,11 +343,11 @@ expect_one_refusal() {
 }
 
 # fx_amend <issue> <k> <test body>: on the issue branch, change the issue's acceptance test to <test body>,
-# commit it, and lock it as amendment branch acceptance/<issue>.<k> on origin.
+# commit it, and lock it as amendment tag acceptance/<issue>.<k> on origin.
 fx_amend() {
   fx_write_test "$1" "$3"
   fx_commit_here "Amend acceptance tests for #$1"
-  fx_lock_ref branch "acceptance/$1.$2"
+  fx_lock_ref tag "acceptance/$1.$2"
 }
 
 # LOCK_LINES: the gate's lines for the rules that protect locked tests, as grep -E patterns.
@@ -446,3 +445,74 @@ fx_locked_checkout() {
   fx_commit_here "Add acceptance tests for #$1"
   g tag -a "acceptance/$1" -m "acceptance/$1"
 }
+
+# --- The lock workflow (#57) ---
+
+LOCK_WORKFLOW="$ROOT/skills/shape/templates/factory-lock.yml"
+
+# fx_issue <n> [state]: issue <n> exists on the fake GitHub, open unless <state> says otherwise.
+fx_issue() {
+  fx_state --arg n "$1" --arg st "${2:-open}" \
+    '.issues[$n] = {number: ($n | tonumber), title: "Issue \($n)", body: "", state: $st, labels: [], milestone: null}'
+}
+
+# fx_permission <login> <permission>: <login> has <permission> on the repo (admin, write, read, none...).
+fx_permission() { fx_state --arg l "$1" --arg p "$2" '.permissions[$l] = $p'; }
+
+# fx_lock_event <action> <issue> <login> <body> [pr]: write an issue_comment event to $FX/event.json, as GitHub
+# sends it: <action> is created, edited or deleted. With "pr" as the fifth argument, the comment is on a PR.
+fx_lock_event() {
+  jq -n --arg a "$1" --argjson n "$2" --arg l "$3" --arg b "$4" --arg pr "${5:-}" '{
+    action: $a,
+    issue: ({number: $n, state: "open", title: "Issue \($n)"}
+            + (if $pr == "pr" then {pull_request: {url: "https://api.github.com/repos/o/r/pulls/\($n)"}} else {} end)),
+    comment: {id: 4242, body: $b, user: {login: $l}},
+    repository: {full_name: "o/r"}
+  }' > "$FX/event.json" || fail "can't write the event"
+}
+
+# fx_lock_workflow [workflow]: run the step of the lock workflow whose run reads GITHUB_EVENT_PATH, with the
+# event from fx_lock_event, as a workflow run would: in a fresh clone of origin's default branch, $RUNNER, not in
+# the builder's clone. Sets STATUS; the output is in $OUT.
+fx_lock_workflow() {
+  local wf="${1:-$LOCK_WORKFLOW}"
+  [ -f "$wf" ] || fail "no lock workflow at $wf"
+  python3 "$ROOT/test/lib/yamlsub.py" "$wf" > "$FX/lock-workflow.json" || fail "can't read $wf"
+  jq -r '[.jobs[]?.steps[]? | select(type == "object" and ((.run // "") | type == "string")
+          and ((.run // "") | test("GITHUB_EVENT_PATH")))] | if length == 1 then .[0].run else error("steps: \(length)") end' \
+    "$FX/lock-workflow.json" > "$FX/lock-step.sh" 2>/dev/null \
+    || fail "the lock workflow needs exactly one step whose run reads GITHUB_EVENT_PATH"
+  RUNNER="$FX/runner"
+  rm -rf "$RUNNER"
+  git clone -q "$ORIGIN" "$RUNNER" 2>/dev/null || fail "can't clone origin for the workflow run"
+  STATUS=0
+  (cd "$RUNNER" && GITHUB_EVENT_PATH="$FX/event.json" GITHUB_REPOSITORY=o/r GH_TOKEN=fake bash "$FX/lock-step.sh") \
+    > "$OUT" 2>&1 || STATUS=$?
+}
+
+# fx_tag <name>: print the commit that origin's tag <name> points at, or nothing if there's no such tag.
+fx_tag() { git -C "$ORIGIN" rev-parse -q --verify "refs/tags/$1^{commit}" 2>/dev/null; }
+
+# fx_comments <issue>: print the bodies of the issue's comments on the fake GitHub, one JSON string a line.
+fx_comments() { jq -c --arg n "$1" '(.comments[$n] // [])[] | .body' "$FAKE_GH_STATE"; }
+
+# --- The clean-up workflow (#58) ---
+
+# shellcheck disable=SC2034
+CLEANUP_WORKFLOW="$ROOT/skills/shape/templates/factory-cleanup.yml"
+
+# fx_pr_closed_event <merged> <head-ref> [head-repo]: write a pull_request closed event to $FX/event.json, as
+# GitHub sends it for pull_request_target. <merged> is true or false. The head repo defaults to this repo, o/r;
+# another name means the PR came from a fork. Run the workflow with fx_lock_workflow "$CLEANUP_WORKFLOW".
+fx_pr_closed_event() {
+  jq -n --argjson m "$1" --arg h "$2" --arg hr "${3:-o/r}" '{
+    action: "closed",
+    number: 9,
+    pull_request: {number: 9, merged: $m, state: "closed",
+                   head: {ref: $h, repo: {full_name: $hr}}, base: {ref: "main", repo: {full_name: "o/r"}}},
+    repository: {full_name: "o/r"}
+  }' > "$FX/event.json" || fail "can't write the event"
+}
+
+# fx_has_branch <name>: origin has branch <name>.
+fx_has_branch() { git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
