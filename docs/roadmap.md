@@ -31,19 +31,50 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - When an issue's PR merges, the clean-up workflow removes `factory:review` and `factory:in-progress` from the issue.
    - `/shape` bounds a criterion that would have to hold for every possible input, such as every way to write a shell command. It names the inputs that the criterion covers, and puts the rest out of scope. A verifier can't prove a criterion with no bound. #24 showed this.
    - `ci-wait.sh` prints the link of each run that didn't pass, so a builder can re-run it.
-5. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
-   Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
-   Also in scope:
-   - A setup script for a Claude Code cloud environment that installs what the check needs.
-   - `trunk.sh` names the trunk in a new repo before its first push.
-   - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
-6. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
-   Scope: the time and cost limit first. Then these jobs:
-   - **Resume:** start `/run-milestone` again after the owner answers an escalation.
-   - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
-   - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
-   - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
-   - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
-   - **Mutation testing:** put small bugs into the trunk's code, and record which ones no test catches.
-   - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
-   - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
+5. **No way round the lock**: done when none of the four ways round the gate that the lab found merges a PR. Each has a test that fails if someone removes its rule.
+   Scope:
+   - The gate reads lock tags from origin, not from the clone it runs in.
+   - A verdict names the newest lock that the verifier judged. The gate refuses when a newer lock exists.
+   - A verdict carries over to a new head only when the patch is the same byte for byte, white space included.
+   - Tests come before code. The lock workflow refuses a first lock unless its commit is one commit on top of the base branch and changes only tests. The gate refuses a PR whose first lock isn't.
+   Not: telling the verifier's verdict from anyone else's. Code that a builder wrote before the tests but didn't commit.
+6. **No issue gets stuck**: done when an issue always has a next step that the texts name. That holds after a call inside the gate fails, after a session stops, and after the owner decides an escalation.
+   Scope:
+   - The gate reports each call that fails after the merge, and exits 1.
+   - The gate, run on a PR that is already merged, finishes what is left: the label, the flags and the close.
+   - The clean-up workflow closes an issue when its PR merges into a trunk that isn't the default branch. It also removes `factory:needs-human`.
+   - The owner's decision starts an escalated issue again. An escalation is a comment that starts with `factory-escalation:`. The decision is a later comment on the issue that starts with `factory-decision:`, from someone with write access. A script finds it. `run-milestone` then removes `factory:needs-human` and gives the decision to a fresh builder.
+   - A `human` verdict goes to the gate, as a pass does.
+   - `lock-tests.sh` can ask for a lock again after code is committed.
+   Not: proof that the owner wrote a decision. An agent posts as the same GitHub user.
+7. **Rules, not reminders**: done when a rule is a check that fails and names the fix. A PR can't silence a check without the owner. A cause that comes up twice reaches `/shape`.
+   Scope:
+   - `SUPPRESSIONS`, a regex in `.factory/config`. The gate sends a PR to the owner, or flags it in a milestone, when its diff adds a matching line.
+   - A ban list in the check. Each entry names what to use instead, and the check prints that.
+   - This repo's bans, as tests: `mapfile`, `tac`, `source <(...)`, and `sed` with `\r`.
+   - This repo's comments, in three kinds. A comment that states a rule becomes a check. A comment that explains a decision points to its ADR. A comment that states a script's interface stays.
+   - The gate flags a new Markdown file outside the docs folders.
+   - Causes and counts. The verifier names a cause for each finding of a fail verdict, from a short fixed list. A script counts rounds, amendments, escalations and causes into the milestone PR. A cause seen in two issues becomes a queue issue.
+   Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt".
+8. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
+   Scope:
+   - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
+   - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
+   - The verifier runs on a different model from the builder. (#99)
+9. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+   Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
+10. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
+    Also in scope:
+    - A setup script for a Claude Code cloud environment that installs what the check needs.
+    - `trunk.sh` names the trunk in a new repo before its first push.
+    - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
+11. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+    Scope: the time and cost limit first. Then these jobs:
+    - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
+    - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
+    - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
+    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
+    - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
+    - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
+    - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.

@@ -5,6 +5,7 @@ A builder writes an issue's acceptance tests from its criteria before any code, 
 ## Intent
 
 - The tests prove the criteria the owner approved, so the code can't move them to fit.
+- The tests come before the code, and the branch's history shows it.
 - The lock uses the tool built for the job, a git tag, rather than a workaround that needs its own protection.
 - A builder in a cloud session locks its tests with no step from the owner.
 
@@ -14,9 +15,12 @@ A builder writes an issue's acceptance tests from its criteria before any code, 
 - `lock-tests.sh` runs the check first, and refuses while anything fails but the new tests. See [ADR 0010](../adrs/0010-check-before-locking.md).
 - Then it commits the tests, pushes the issue branch, and posts `factory-lock: <commit>` on the issue. For an amendment, the comment also holds the reason. It always locks through a comment, even on the owner's own computer.
 - The factory-lock workflow runs on issue comments, so GitHub runs the default branch's copy. It checks that the comment's author has write access, that the commit exists on origin, and that the tag doesn't exist yet. Then it creates the tag. It never moves a tag.
+- For a first lock, the workflow also checks that the tests come first. The commit must be one commit on top of the branch that the issue's PR targets, and it must change only files in `ACCEPTANCE_DIR`. If not, the workflow refuses and makes no tag, so the builder can start the branch again from the base. See [ADR 0018](../adrs/0018-first-lock-sits-on-the-base.md).
+- `lock-tests.sh` refuses a first lock before it commits anything, when the branch already has a commit that the base lacks.
 - If the workflow refuses, it replies with the reason, and `lock-tests.sh` exits 1 and prints it. If no tag and no reply appear within 3 minutes, `lock-tests.sh` warns and carries on. The gate refuses the PR until the tag exists.
-- A tag that the owner creates by hand counts as a lock. That's the way round a broken workflow.
-- The gate catches the rest: a lock that adds no tests, a third amendment, and a locked test changed after locking.
+- A tag that the owner creates by hand and pushes to origin counts as a lock. That's the way round a broken workflow. A tag that isn't on origin is no lock. See [ADR 0015](../adrs/0015-gate-reads-locks-from-origin.md).
+- The gate catches the rest: a lock that adds no tests, a first lock that came after code, and a third amendment. It also catches a locked test changed after locking. See [The gate](merge-gate.md).
+- The verifier names the newest lock that it judged in its verdict. An amendment that comes after the verdict needs a new verdict. See [ADR 0016](../adrs/0016-verdict-names-its-lock.md).
 - The test-lock hook stops a builder from editing a locked test, with a tool or with a shell command such as `rm`. It gives early feedback only. See [ADR 0006](../adrs/0006-test-lock-hook-gives-early-feedback.md).
 - When a PR from an `issue-<N>-...` branch merges, the clean-up workflow deletes that branch. The same run deletes any `acceptance/*` branch whose issue is closed, which covers the lock branches that milestone 1 left on origin.
 - The workflow's checks live in a script that the workflow runs, so tests can run it with the fake `gh`.
