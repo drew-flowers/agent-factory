@@ -4,14 +4,14 @@
   mdcode.py <file>
 
 Each output line is the source line number, a tab, then the code. A fence is a line that starts, after at
-most three spaces, with three or more backticks or tildes; it ends at a line of the same character, at least
-as long. An inline code span is a run of backticks, its text, and a run of the same length, on one line.
+most eight spaces, with three or more backticks or tildes; it ends at a line of the same character, at least
+as long. Up to eight, not CommonMark's three, so a fence that a list item indents counts too. An inline code span is a run of backticks, its text, and a run of the same length, on one line.
 A span that runs across lines isn't found.
 """
 import re
 import sys
 
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+FENCE = re.compile(r"^ {0,8}(`{3,}|~{3,})")
 SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 
