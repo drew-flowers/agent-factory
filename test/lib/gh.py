@@ -24,6 +24,8 @@ State:
 -F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
   labels["x"]   {"name", "color", "description"}   the repo's labels
+  check_runs["<sha>"]  [{"name", "status", "conclusion"}]   check runs on a commit. GET commits/<sha>/check-runs
+                answers {"total_count", "check_runs": [...]}, paged as GitHub pages it.
   permissions["login"]  "admin" | "maintain" | "write" | "triage" | "read" | "none"   a user's permission on
                 the repo, as GET collaborators/<login>/permission reports it; a missing login is "none"
 """
@@ -281,6 +283,8 @@ def handle(s, method, path, fields, page_no):
             if k in fields:
                 label[k] = fields[k]
         return label, False
+    if (mm := re.fullmatch(r"commits/([^/]+)/check-runs", rest)) and method == "GET":
+        return s.get("check_runs", {}).get(mm.group(1), []), "check_runs"
     if (mm := re.fullmatch(r"collaborators/([^/]+)/permission", rest)) and method == "GET":
         login = urllib.parse.unquote(mm.group(1))
         return {"permission": s.get("permissions", {}).get(login, "none"), "user": {"login": login}}, False
@@ -321,6 +325,14 @@ def main():
     try:
         while True:
             resp, is_list = handle(s, method, path, fields, page_no)
+            if is_list == "check_runs":
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+                runs = page(resp, q, page_no)
+                out.append({"total_count": len(resp), "check_runs": runs})
+                if not (paginate and runs):
+                    break
+                page_no += 1
+                continue
             if is_list:
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
                 for k, v in fields.items():

@@ -521,5 +521,9 @@ fx_pr_closed_event() {
   }' > "$FX/event.json" || fail "can't write the event"
 }
 
+# fx_check_runs <sha> <json array>: the check runs on commit <sha> on the fake GitHub, each
+# {"name", "status", "conclusion"} (#72).
+fx_check_runs() { fx_state --arg sha "$1" --argjson runs "$2" '.check_runs[$sha] = $runs'; }
+
 # fx_has_branch <name>: origin has branch <name>.
 fx_has_branch() { git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$1" >/dev/null; }
