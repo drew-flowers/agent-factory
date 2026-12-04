@@ -158,12 +158,31 @@ if [ ${#fail[@]} -eq 0 ]; then
   tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
   git show "origin/$trunk:.factory/check.sh" > "$script"
   git worktree add -q --detach "$tmp" "$head"
-  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; bash "$script" "$tmp") > "$script.log" 2>&1; then
+  # The check writes each test file's result here: a new file outside the checkout, so a file in the PR can't
+  # stand in for it. One line per file, "pass <path>" or "fail <path>".
+  rdir="$(mktemp -d)"; results="$rdir/results"
+  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
+       > "$script.log" 2>&1; then
     echo "check: pass"
+    if [ ! -s "$results" ]; then
+      no "the check reported no test results: it must write them to FACTORY_RESULTS"
+    else
+      # Every locked test must have run and passed. ACCEPTANCE_TESTS picks the tests among the locked files.
+      tr -d '\r' < "$results" > "$rdir/clean"
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
+          printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
+        fi
+        if grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
+        elif ! grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
+        fi
+      done <<<"${locked:-}"
+    fi
   else
     no "check failed on a clean checkout"; tail -12 "$script.log"
   fi
-  git worktree remove --force "$tmp"; rm -f "$script" "$script.log"
+  git worktree remove --force "$tmp"; rm -rf "$script" "$script.log" "$rdir"
 fi
 
 if [ ${#fail[@]} -gt 0 ]; then

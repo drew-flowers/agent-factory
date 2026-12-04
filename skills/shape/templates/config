@@ -11,6 +11,9 @@ AUTO_MERGE=off
 
 # Tests here are written first, then locked for the rest of the issue.
 ACCEPTANCE_DIR=test/acceptance
+# The gate needs a "pass" result from the check for every locked file in ACCEPTANCE_DIR, unless ACCEPTANCE_TESTS
+# is set: then only for locked files whose path matches this regex, so fixtures and data files need none.
+# ACCEPTANCE_TESTS='\.test\.sh$'
 
 # Larger PRs need the owner. Paths matching IGNORE_SIZE don't count towards the limit.
 MAX_LINES=400
