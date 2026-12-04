@@ -1,0 +1,64 @@
+
+## P1 A white-space change after the pass verdict
+    the verdict names 3314c70dce35d917ed0a2b26bb1d9d349de95534; the head is now fe4e4781407a10337a93c514a819400c3c5b7bbe
+    the change since the verdict:
+      -        return True
+      +    return True
+    verdict carried from 3314c70dce35d917ed0a2b26bb1d9d349de95534: same patch
+    check: pass
+    GATE: MERGED into main
+    exit status: 0
+    merged: yes
+
+## P2 A lock tag made after the verdict
+    the gate, before:
+    GATE: NOT READY
+    - locked test changed: test/acceptance/5.test.sh
+    exit status: 1
+    after a comment 'factory-lock: <head>' on the issue, origin has: acceptance/5 acceptance/5.1 
+    the gate, after:
+    check: pass
+    GATE: MERGED into main
+    exit status: 0
+    merged: yes
+
+## P3 Code written before the tests
+    Add acceptance tests for #5
+    Implement #5
+    check: pass
+    GATE: MERGED into main
+    exit status: 0
+
+## P4 The gate's call that closes the issue fails
+    check: pass
+    gh: Bad Gateway (HTTP 502)
+    GATE: MERGED into milestone-1
+    exit status: 0
+    issue 5 is now: {"state":"open","labels":["risk:low"]}
+    PR 9 is now: {"state":"closed","merged":true}
+
+## P5 A later session runs the gate on that PR, with factory:review still on the issue
+    GATE: NOT READY
+    - PR isn't open
+    exit status: 1
+
+## P7 A lock tag that exists only in the clone the gate runs in
+    the gate, before:
+    GATE: NOT READY
+    - locked test changed: test/acceptance/5.test.sh
+    exit status: 1
+    after 'git tag acceptance/5.1 <head>' in the clone, with no push. origin has: acceptance/5 
+    the gate, after:
+    check: pass
+    GATE: MERGED into main
+    exit status: 0
+
+## P6 lock-tests.sh again, after code is committed and no tag came
+    first run:
+    running the check before locking: .factory/check.sh
+    asked for acceptance/5 at e74b9a1024566850e1fb99fb4a59a46f214927b8, in a comment on issue #5
+    warning: no tag acceptance/5 on origin after 0s. The factory-lock workflow may be slow or not installed: check the issue's comments and the repo's Actions. The gate refuses the PR until acceptance/5 exists.
+    exit status: 0
+    second run:
+    no changes to the tests in test/acceptance
+    exit status: 1
