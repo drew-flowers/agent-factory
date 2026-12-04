@@ -151,7 +151,7 @@ else
 fi
 
 # CI on the head commit: its runs may cover systems the check below doesn't, such as macOS. A run that failed, or
-# ended any way but success, neutral or skipped, refuses the PR. A run still going makes it wait. No CI passes.
+# ended any way but success, neutral or skipped, refuses the PR, and so does a run still going. No CI passes.
 if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
      --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.name)"')"; then
   # A unit separator, not a tab: read collapses tabs, and a run still going has an empty conclusion.
