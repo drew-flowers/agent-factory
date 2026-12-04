@@ -25,4 +25,4 @@ STATUS=0
 lines="$(grep -c . "$OUT")"
 [ "$lines" = 1 ] || fail "expected one line, got $lines: $(cat "$OUT")"
 grep -qE '(^|[^0-9])7([^0-9]|$)' "$OUT" || fail "the line doesn't contain the open draft's number 7: $(cat "$OUT")"
-grep -qF 'Draft: the lock moves to branches' "$OUT" || fail "the line doesn't contain the open draft's title: $(cat "$OUT")"
+grep -qF 'Design: the lock moves to branches' "$OUT" || fail "the line doesn't contain the open draft's title: $(cat "$OUT")"
