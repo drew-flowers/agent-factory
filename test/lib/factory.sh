@@ -32,6 +32,9 @@ export PATH="$ROOT/test/lib/bin:$PATH"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 
+# FX_PASS_ALL: lines for a fake check that report every file under test/ as passed, to FACTORY_RESULTS (#71).
+FX_PASS_ALL='[ -z "${FACTORY_RESULTS:-}" ] || (cd "$1" && find test -type f 2>/dev/null | sed "s/^/pass /") > "$FACTORY_RESULTS"'
+
 fail() {
   echo "FAIL: $*" >&2
   if [ -s "$OUT" ]; then echo "--- output of the last run:" >&2; cat "$OUT" >&2; fi
@@ -41,7 +44,8 @@ fail() {
 g() { git -C "$WORK" "$@" >/dev/null 2>&1 || fail "git $*"; }
 
 # fx_repo [default-branch] [AUTO_MERGE]
-# A repo whose default branch holds the factory's config from setup.sh's template and a check that passes.
+# A repo whose default branch holds the factory's config from setup.sh's template and a check that passes, and
+# reports every file under test/ as passed.
 fx_repo() {
   local default="${1:-main}" auto="${2:-off}"
   git init -q --bare -b "$default" "$ORIGIN" || fail "git init"
@@ -49,7 +53,7 @@ fx_repo() {
   g switch -q -c "$default"
   mkdir -p "$WORK/.factory"
   sed "s/^AUTO_MERGE=.*/AUTO_MERGE=$auto/" "$ROOT/skills/shape/templates/config" > "$WORK/.factory/config"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/.factory/check.sh"
+  printf '#!/usr/bin/env bash\n%s\nexit 0\n' "$FX_PASS_ALL" > "$WORK/.factory/check.sh"
   echo "a product" > "$WORK/README.md"
   g add -A
   g commit -q -m "Start"
@@ -171,8 +175,11 @@ fx_config_line() {
 # fx_check <branch> pass|fail: make the check on <branch> pass or always fail.
 fx_check() {
   fx_on "$1"
-  local code=0; [ "$2" = pass ] || code=1
-  printf '#!/usr/bin/env bash\nexit %s\n' "$code" > "$WORK/.factory/check.sh"
+  if [ "$2" = pass ]; then
+    printf '#!/usr/bin/env bash\n%s\nexit 0\n' "$FX_PASS_ALL" > "$WORK/.factory/check.sh"
+  else
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$WORK/.factory/check.sh"
+  fi
   fx_commit "$1" "Make the check $2 on $1"
 }
 
@@ -513,6 +520,10 @@ fx_pr_closed_event() {
     repository: {full_name: "o/r"}
   }' > "$FX/event.json" || fail "can't write the event"
 }
+
+# fx_check_runs <sha> <json array>: the check runs on commit <sha> on the fake GitHub, each
+# {"name", "status", "conclusion"} (#72).
+fx_check_runs() { fx_state --arg sha "$1" --argjson runs "$2" '.check_runs[$sha] = $runs'; }
 
 # fx_has_branch <name>: origin has branch <name>.
 fx_has_branch() { git -C "$ORIGIN" rev-parse -q --verify "refs/heads/$1" >/dev/null; }

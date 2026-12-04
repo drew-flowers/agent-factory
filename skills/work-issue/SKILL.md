@@ -24,7 +24,7 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
 2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover them: bytes that aren't valid UTF-8, NUL and control characters, surrounding whitespace, signs, leading zeros, decimals, overflow, an unreadable file. The verifier will try them, and each one it finds costs a round. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
 
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
-3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. This commits them, pushes the branch, and posts a lock comment, `factory-lock: <commit>`, on the issue. The factory-lock workflow then creates the lock tag `acceptance/<N>` at that commit. The script waits for the tag. If the workflow refuses, the script prints the refusal and exits 1: escalate (step 7). If no tag appears in time, it only warns, and the gate refuses the PR until the tag exists. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
+3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It runs the check first. While anything fails but the new tests, such as a shellcheck warning in a test, it refuses: fix that, then run it again. Then it commits them, pushes the branch, and posts a lock comment, `factory-lock: <commit>`, on the issue. The factory-lock workflow then creates the lock tag `acceptance/<N>` at that commit. The script waits for the tag. If the workflow refuses, the script prints the refusal and exits 1: escalate (step 7). If no tag appears in time, it only warns, and the gate refuses the PR until the tag exists. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
 4. **Implement** the smallest change that passes. Add any lower-level tests the code needs outside `ACCEPTANCE_DIR`, and commit as you go.
 5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
@@ -35,11 +35,19 @@ Stay inside the issue. Anything else you notice goes in the PR's notes, not the 
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone. If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone.
 
-   **On a pass**, run `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away and report its result. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
+   Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
+   - **Exit 0:** CI passed, or there is none. Go on.
+   - **Exit 1:** a run failed. Fix the CI failure and push, then wait again, before you ask for a verdict. A verdict on a head that CI failed wastes a round.
+   - **A run that GitHub cancelled before it started,** such as for lack of a runner, isn't a failure of the work. Re-run it once with `gh api -X POST "repos/{owner}/{repo}/actions/runs/<run id>/rerun-failed-jobs"` and wait again. The run id is the number after `/actions/runs/` in the run's `details_url`. If it's cancelled again, escalate (step 7).
+   - **Exit 2:** CI is still running after `FACTORY_CI_WAIT` seconds. Run `ci-wait.sh` again.
 
-   **On a fail**, fix the findings, push and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
+   If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+
+   **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes, or under `## For /shape` if they need new work.
+
+   **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.

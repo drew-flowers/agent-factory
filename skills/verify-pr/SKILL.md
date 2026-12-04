@@ -28,7 +28,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
 5. **Judge any amended tests.** The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags count: a branch of the same name isn't a lock. List the amendments with `git for-each-ref --format='%(refname:short)' 'refs/tags/acceptance/<N>.*'`. For each amendment `<k>`, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B acceptance/<N>.<k>`), and read the change (`git diff acceptance/<N> acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
 6. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
-7. **Record the verdict** as a PR comment, with this exact last line, using the commit from step 2:
+7. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
    factory-verdict: <pass|fail|human> <full-commit-sha>
