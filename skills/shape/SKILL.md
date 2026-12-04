@@ -27,7 +27,7 @@ The request can be anything from one small change to a whole project or a brain 
 
    Work on the queue issues (`factory:needs-refinement`) that the request names. A queue issue's body is the idea, or a session's working design. Play a design back instead of asking for it again. If the request names none and isn't new on its own, list the queue (`gh api --paginate "repos/{owner}/{repo}/issues?state=open&labels=factory:needs-refinement&per_page=100" --jq '.[] | select(.pull_request | not) | "#\(.number) \(.title)"'`) and ask which issues it means.
 
-   If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the queue issue. Until step 7, change GitHub only in these two ways: that label, and the queue issue.
+   If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the queue issue. Until step 7, change GitHub only in these ways: that label, the queue issue, and step 5's milestone and branch.
 2. **Sort the request** into separate ideas, and propose where each one goes:
    - Into a planned milestone: widen its scope in the roadmap.
    - Into a detailed milestone whose issues haven't started: edit or add issues.
@@ -74,7 +74,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **The index** (`docs/README.md`): a line for each new spec or ADR.
    - **The roadmap:** see [Roadmap](#roadmap).
 
-   Commit the docs to `milestone-<M>`, the branch of the milestone the design goes into. If that branch doesn't exist yet, create it from the trunk first: `git push origin origin/<trunk>:refs/heads/milestone-<M>`. Never push to the trunk. The owner reviews the docs with the code in the milestone PR, and only that PR brings them to the trunk.
+   Commit the docs to `milestone-<M>`, the branch of the milestone the design goes into. `<M>` is the GitHub milestone's number. A milestone that this design places or details may have no GitHub milestone yet. Then create it now, with the roadmap entry's exact title (the command is in step 7). If its branch doesn't exist yet, create it from the trunk: `git push origin origin/<trunk>:refs/heads/milestone-<M>`. If the design's issues won't be in a milestone, push the docs to a branch `docs-<queue issue number>` instead. Cut it from the trunk, and open a PR into the trunk for the owner. Never push to the trunk. The owner reviews the docs with the code in the milestone PR, and only that PR brings them to the trunk.
 
    If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Close the queue issue with `gh api -X PATCH "repos/{owner}/{repo}/issues/<queue issue number>" -f state=closed -f state_reason=completed >/dev/null`.
 6. **Split into issues and agree the changeset (gate 2).**
@@ -84,7 +84,7 @@ The request can be anything from one small change to a whole project or a brain 
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 7. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
-   - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title. If step 5 didn't create its branch, don't: `run-milestone` cuts it from the trunk when building starts, so it's never stale.
+   - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 5 already did. Don't create its branch here. Step 5 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
 
      ```bash
      gh api "repos/{owner}/{repo}/milestones" -f title="<title>" -f description="<done when>" --jq .number
