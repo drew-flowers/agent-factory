@@ -17,7 +17,7 @@ NEW_HEAD="$(git -C "$WORK" rev-parse HEAD)"
 git -C "$ORIGIN" update-ref refs/pull/9/head "$NEW_HEAD" || fail "update-ref"
 g switch -q --detach origin/main
 fx_state --arg sha "$NEW_HEAD" '.pulls["9"].head.sha = $sha'
-fx_verdicts 9 "factory-verdict: pass $OLD_HEAD"
+fx_verdicts 9 "factory-verdict: pass $OLD_HEAD acceptance/5"
 fx_gate 9 --dry-run
 expect_line "verdict carried from $OLD_HEAD: same patch"
 expect_status 0
