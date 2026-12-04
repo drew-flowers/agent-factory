@@ -83,9 +83,16 @@ clean_reason() {
 # check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
 # with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
 # staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail: their work isn't done.
+# is_new <path> <new test>...: <path> is one of the new tests.
+is_new() {
+  local p="$1" f; shift
+  for f in "$@"; do [ "$f" != "$p" ] || return 0; done
+  return 1
+}
 check_first() {
-  local new rdir results line bad=""
-  new="$(git -c core.quotePath=false diff --cached --name-only -- "$ACCEPTANCE_DIR")"
+  local new=() f rdir results line bad=""
+  # -z, because git quotes a name with a quote, backslash, tab or newline in it, even with core.quotePath off.
+  while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
   rdir="$(mktemp -d)"; results="$rdir/results"
   echo "running the check before locking: .factory/check.sh"
   FACTORY_RESULTS="$results" bash .factory/check.sh . > "$rdir/output" 2>&1 || true
@@ -94,8 +101,9 @@ check_first() {
     echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2
     exit 1
   fi
-  while IFS= read -r line; do
-    case "$line" in "fail "*) grep -qxF -- "${line#fail }" <<<"$new" || bad="$bad$line"$'\n' ;; esac
+  # || [ -n "$line" ]: read fails on a last line with no newline, but that line counts too.
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in "fail "*) is_new "${line#fail }" ${new[@]+"${new[@]}"} || bad="$bad$line"$'\n' ;; esac
   done < <(LC_ALL=C tr -d '\r' < "$results")
   if [ -n "$bad" ]; then
     git reset -q -- "$ACCEPTANCE_DIR"
