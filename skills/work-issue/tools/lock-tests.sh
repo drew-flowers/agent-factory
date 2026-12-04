@@ -4,6 +4,7 @@
 # locks the tests for the rest of the issue. A comment, not a tag push, because Claude Code cloud sessions can't
 # push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default) for the tag: a refusal from the workflow stops
 # with exit 1, and no answer only warns, because the gate checks the tag later anyway.
+# Before it commits, it runs the check and refuses while anything fails but the new tests.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
@@ -79,6 +80,40 @@ clean_reason() {
   printf '%s\n' "$r"
 }
 
+# check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
+# with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
+# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail: their work isn't done.
+# is_new <path> <new test>...: <path> is one of the new tests.
+is_new() {
+  local p="$1" f; shift
+  for f in "$@"; do [ "$f" != "$p" ] || return 0; done
+  return 1
+}
+check_first() {
+  local new=() f rdir results line bad=""
+  # -z, because git quotes a name with a quote, backslash, tab or newline in it, even with core.quotePath off.
+  while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
+  rdir="$(mktemp -d)"; results="$rdir/results"
+  echo "running the check before locking: .factory/check.sh"
+  FACTORY_RESULTS="$results" bash .factory/check.sh . > "$rdir/output" 2>&1 || true
+  if [ ! -f "$results" ] || ! LC_ALL=C grep -aq '[^[:space:]]' "$results"; then
+    git reset -q -- "$ACCEPTANCE_DIR"
+    echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2
+    exit 1
+  fi
+  # || [ -n "$line" ]: read fails on a last line with no newline, but that line counts too.
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in "fail "*) is_new "${line#fail }" ${new[@]+"${new[@]}"} || bad="$bad$line"$'\n' ;; esac
+  done < <(LC_ALL=C tr -d '\r' < "$results")
+  if [ -n "$bad" ]; then
+    git reset -q -- "$ACCEPTANCE_DIR"
+    echo "the check fails on more than the new tests, so locking them now would lock a test that may be wrong." >&2
+    printf '%s' "$bad" >&2
+    echo "Fix these, then run lock-tests.sh again. The check's output: $rdir/output" >&2
+    exit 1
+  fi
+}
+
 if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
@@ -110,10 +145,12 @@ fi
 if [ -e "$marker" ]; then
   # The reason is in the commit message, where the verifier reads it.
   reason="$(clean_reason < "$marker")" || exit 1
+  check_first
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$lock.$((amends + 1))" "$reason"
 fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
+check_first
 git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"
