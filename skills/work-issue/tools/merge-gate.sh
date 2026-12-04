@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Decide a PR with fixed rules, not a model. Config and the check script come from the trunk on origin
-# (see trunk.sh), and the check runs on a clean checkout, so a PR can't weaken its own gate.
+# Decide a PR with fixed rules, not a model. Config and the check script come from the trunk on origin, and the check runs on a clean checkout, so a PR can't weaken its own gate.
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner
 # is recorded as a flag for the milestone review instead, because the milestone PR into the trunk waits for them.
 #   merge-gate.sh <pr> [--dry-run]
@@ -16,16 +15,24 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 own="skills/work-issue/tools"
 # GitHub closes an issue by itself only when its PR merges into the default branch.
 default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
-# In a repo whose default branch holds the gate, such as the factory's own, that branch's trunk.sh names the
-# trunk, not this gate's copy: a changed trunk.sh could name a branch that holds no gate to compare with.
-trunk_sh="$tools/trunk.sh"
-if [ -n "$default" ] && git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null \
-  && git cat-file -e "origin/$default:$own/trunk.sh" 2>/dev/null; then
-  trunk_sh="$(mktemp)"; git show "origin/$default:$own/trunk.sh" > "$trunk_sh"
+# The trunk, named by the same rules as trunk.sh, but here: the gate runs no trunk.sh, so a changed copy can't
+# choose the branch that the gate compares itself with. BASE_BRANCH in .factory/config on the default branch names
+# it, or else it's the default branch. test/acceptance/50-gate-and-trunk-sh-agree checks both give the same answer.
+notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
+[ -n "$default" ] || notrunk "origin's HEAD isn't readable"
+git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
+trunk="$default"
+if dconfig="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
+  # As the scripts that source the config read it, CRLF line endings included. eval, not source <(...), which reads
+  # nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern, because BSD sed reads \r as r.
+  set="$(set +u; eval "$(printf '%s\n' "$dconfig" | sed $'s/\r$//')" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
+  [ -z "$set" ] || trunk="$set"
 fi
-# trunk.sh says why on standard error when it can't name the trunk.
-trunk="$(bash "$trunk_sh")" || { echo "GATE: NOT READY"; echo "- can't find the trunk"; exit 1; }
-[ "$trunk_sh" = "$tools/trunk.sh" ] || rm -f "$trunk_sh"
+if [ "$trunk" != "$default" ]; then
+  git check-ref-format --branch "$trunk" >/dev/null 2>&1 || notrunk "BASE_BRANCH on $default isn't a branch name: $trunk"
+  git ls-remote --exit-code --heads origin "refs/heads/$trunk" >/dev/null 2>&1 \
+    || notrunk "BASE_BRANCH on $default names $trunk, but origin has no branch $trunk"
+fi
 # GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
 R="repos/{owner}/{repo}"
 q() { gh api "$R/pulls/$PR" --jq "$1"; }
