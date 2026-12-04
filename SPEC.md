@@ -50,6 +50,10 @@ On protecting the shared test helpers in `test/lib/` from a PR:
 
 > That hole does not seem worth pursuing. Similar feeling as to when we tried to limit git command usage.
 
+On CI that is still running when the builder reaches the gate:
+
+> When CI is running, watching until merge is good.
+
 ## Decisions
 
 ### The trunk
@@ -131,7 +135,10 @@ The owner decided:
 - The gate passes the check a file path in `FACTORY_RESULTS`, outside the checkout, so a file committed in the PR can't stand in for the results. The check writes one line per test file, `pass <path>` or `fail <path>`, with the path relative to the checkout root. A file passes only if every test in it ran and passed. A `fail` line beats a `pass` line for the same file.
 - If the check writes no results, the gate refuses. A project adopts the rule by changing its `check.sh`. `setup.sh`'s template shows how.
 - `ACCEPTANCE_TESTS` in `.factory/config` is a regex for which locked files are tests, so fixtures and data files need no result. By default, every locked file is a test.
-- The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it wait. A repo with no CI passes this rule.
+- `lock-tests.sh` runs the check before it locks, and refuses while anything fails but the tests it's about to lock. A step of the check that isn't a test, such as shellcheck, writes `fail <step>` when it fails, so `lock-tests.sh` sees it. The gate ignores those lines.
+- The builder waits for CI before asking the verifier, and fixes a CI failure first. A new script, `ci-wait.sh`, waits while CI runs on the PR's head, then says which runs didn't pass. When GitHub cancels a run that never started, the builder runs it again once.
+- The gate itself never waits. When it says "CI still running", the builder waits with `ci-wait.sh` and runs the gate again.
+- The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it refuse with "CI still running". A repo with no CI passes this rule.
 
 ### The design draft
 
@@ -188,6 +195,7 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
    Not: telling the verifier's verdict from anyone else's. Protecting the shared test helpers.
    Also in scope:
    - `/verify-pr` says the verdict is a line of its own, not the comment's last line, so a footer can follow it.
+   - From the milestone review: `lock-tests.sh` runs the check first and locks only tests whose failures are their own. The builder waits for CI before the verifier and before the gate.
    - The gate names the trunk itself, with no `trunk.sh`, so a changed `trunk.sh` can't get past the gate's check. (#50)
    - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces. (#34)
 4. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
