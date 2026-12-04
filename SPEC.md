@@ -140,12 +140,21 @@ The owner decided:
 - The gate itself never waits. When it says "CI still running", the builder waits with `ci-wait.sh` and runs the gate again.
 - The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it refuse with "CI still running". A repo with no CI passes this rule.
 
-### The design draft
+### Specs, decisions and the queue
 
-- `/shape` keeps its working design in the body of a GitHub issue with the label `factory:draft`. The owner can read it in the GitHub app, diagrams included. The owner chose this over a branch.
-- (agent) `/shape` continues from an open `factory:draft` issue if one exists. When it records the design in `SPEC.md`, it closes the issue.
-- (agent) The draft issue has no milestone and no `factory:ready` label, so no builder takes it.
-- (agent) In a public repo, the draft is public, as `SPEC.md` is.
+- The factory never pushes to the trunk. `/shape` commits its changes to the docs to the milestone branch, and cuts that branch from the trunk if it doesn't exist yet. The owner reviews the docs with the code in the milestone PR.
+- `docs/specs/<area>.md` says what one area of the product does, as it will be once the milestone merges. It has three sections: Intent, Behaviour and Out of scope. A change edits the spec in place.
+- A spec's Intent says what must be true and what would feel wrong, in words the owner approved at gate 1. It quotes nobody, because a quote isn't a distillation of the intent.
+- `docs/adrs/NNNN-<slug>.md` records one decision: its context, the decision, the options rejected and the consequences. After it merges, only its status changes, such as "Superseded by 0012".
+- `docs/README.md` is an index, with one line for each spec and ADR, and the terms. `/shape`, the builder and the verifier read the index, then only the files the work needs, so nobody has to read a large repo's docs whole.
+- The folders are settings in `.factory/config`, with `docs/specs` and `docs/adrs` by default, so a repo with its own ADR folder keeps it.
+- `docs/roadmap.md` holds the milestones already placed, in order. The owner chose a file over GitHub milestones.
+- **The queue:** an idea, a roadmap change, or a problem noticed during a build or a scheduled job, is an issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app. The queue replaces the `factory:draft` label and the `## For /shape` notes in milestone PRs.
+- `/shape` works on the queue issues that the request names, and asks if it names none. A design in progress is the body of its queue issue, so a later session can continue it. When `/shape` records the design, it closes the issue.
+- No session asks the owner whether to add to the roadmap or the queue, or offers to take items from it. Placing ideas is for when the owner sets goals. An agent files a problem it notices as a queue issue without asking.
+- Each issue names the specs and ADRs it builds on, in a `## Docs` section. The builder and the verifier read those. The verifier reads them from the milestone branch, so a PR can't change the spec that judges it.
+- Builders don't change the docs. The gate flags a PR that touches them.
+- The "(agent)" marks stay in the queue issue while the design is open. The docs hold only what the owner approved.
 
 ### The first issues
 
@@ -173,7 +182,7 @@ More issues come next, also before milestone 1 and with no milestone. Each issue
 (agent) A scheduled job observes, measures and proposes. It never changes what the owner approved. Its output goes through a door that already exists:
 
 - a bug filed with `/bug`,
-- a request under `## For /shape` in a PR body, which `/run-milestone` copies into the milestone PR,
+- an issue in the queue (`factory:needs-refinement`),
 - a notification.
 
 ## Roadmap
@@ -198,9 +207,13 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
    - From the milestone review: `lock-tests.sh` runs the check first and locks only tests whose failures are their own. The builder waits for CI before the verifier and before the gate.
    - The gate names the trunk itself, with no `trunk.sh`, so a changed `trunk.sh` can't get past the gate's check. (#50)
    - `test/lib/mdcode.py` finds code fences that a list item indents by more than 3 spaces. (#34)
-4. **The factory learns**: done when the owner sees in one place what needs them. The owner sends work back from a milestone review as a bug or a `/shape` request. The cause of each one reaches `/shape` and the check.
-   Scope: `/status`. `/retro`, which sorts each returned item by its cause. It also counts rounds, escalations and failed verdicts from the GitHub comments.
-   Also in scope (agent): `/shape` bounds a criterion that would have to hold for every possible input, such as every way to write a shell command. It names the inputs that the criterion covers, and puts the rest out of scope. A verifier can't prove a criterion with no bound. #24 showed this.
+4. **Specs live with the code**: done when `/shape` records a design as specs and ADRs in the milestone PR and pushes nothing to the trunk. Ideas wait in GitHub issues until the owner sets goals.
+   Scope: `docs/specs`, `docs/adrs`, `docs/roadmap.md` and an index. `SPEC.md` moves there and goes away, and its Later list becomes queue issues. The queue replaces `factory:draft` and the `## For /shape` notes. The skills read only the docs that an issue names.
+   Not: `/status` and `/retro`. The owner dropped them, because the factory already records problems as they come up.
+   Also in scope:
+   - When an issue's PR merges, the clean-up workflow removes `factory:review` and `factory:in-progress` from the issue.
+   - `/shape` bounds a criterion that would have to hold for every possible input, such as every way to write a shell command. It names the inputs that the criterion covers, and puts the rest out of scope. A verifier can't prove a criterion with no bound. #24 showed this.
+   - `ci-wait.sh` prints the link of each run that didn't pass, so a builder can re-run it.
 5. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
    Also in scope (agent):
@@ -210,7 +223,6 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
 6. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](#scheduled-jobs).
    Scope: the time and cost limit first. Then these jobs (agent):
    - **Resume:** start `/run-milestone` again after the owner answers an escalation.
-   - **Digest:** send `/status` to the owner every day.
    - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
    - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
@@ -225,8 +237,6 @@ The owner placed scheduled jobs in milestone 6 and test locking in milestone 2. 
 
 These items have no milestone and no order.
 
-- The owner: "In the future, I want to revisit how SPEC.md is updated."
 - Run the verifier on a different model from the builder.
 - (agent) The factory has no idea of test helpers that several issues share, in the projects it builds. The first issue that puts a helper in the locked test folder owns it, and the gate stops every later issue from changing it.
 - (agent) `setup.sh` starts a new `CLAUDE.md` with a blank line.
-- (agent) When the owner merges a PR, the issue keeps its `factory:review` label after it closes.
