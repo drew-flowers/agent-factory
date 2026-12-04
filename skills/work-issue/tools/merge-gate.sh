@@ -101,12 +101,19 @@ else
   # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
   # The lock workflow creates them. A branch of the same name isn't a lock.
   # Only a lock tag on origin counts (ADR 0015). Each run fetches origin's lock tags into refs of the gate's own,
-  # $locks, and reads only those, so a tag that the clone made, moved or kept isn't a lock, and the gate moves and
-  # deletes none of the clone's tags. The + and --prune make those refs the same as origin's tags, whatever an
-  # earlier run or anyone else left there. The empty --refmap stops a tag refspec in the clone's settings from
-  # also writing what this fetches over the clone's tags.
-  locks="refs/factory/locks"
-  git fetch -q --prune --refmap= origin "+refs/tags/acceptance/*:$locks/acceptance/*" \
+  # under $locks, and reads only those, so a tag that the clone made, moved or kept isn't a lock, and the gate
+  # moves and deletes none of the clone's tags. $locks is new for each run, and nobody can know its name before
+  # the run, so the only refs under it are the ones that this fetch writes. One name for every run isn't safe:
+  # git fetch doesn't write to a symbolic ref and --prune doesn't delete one, so a symbolic ref that someone left
+  # there would stay, as a lock that origin doesn't have or in place of one that it has. The gate deletes its
+  # refs when it exits. The empty --refmap stops a tag refspec in the clone's settings from also writing what
+  # this fetches over the clone's tags.
+  run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
+  locks="refs/factory/locks/$run"
+  # --no-deref: delete these refs themselves, never a ref that one of them names.
+  trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
+  git fetch -q --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
   # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
