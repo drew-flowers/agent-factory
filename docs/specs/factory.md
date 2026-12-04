@@ -1,0 +1,64 @@
+# The factory
+
+A Claude Code plugin that builds software from GitHub issues. The owner approves what "done" means for each issue before any work starts, and reviews each finished milestone once. The repo builds itself with its own factory.
+
+## Intent
+
+- The owner approves the design and the criteria, and reviews the result. Everything between those two points runs without the owner.
+- The owner can run every step from a phone, in a Claude Code cloud session, given an environment that supports it. A step that needs the owner's own computer is a fault.
+- A guard against a wrong workflow must not make the right workflow harder. When closing a hole would cost the right workflow more than the hole costs, the factory leaves the hole open.
+- The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
+- The factory keeps changing as models and good practice change, so nothing in it is final.
+- The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
+
+## Behaviour
+
+### Roles
+
+- **`/shape`** turns what the owner wants into an agreed design (gate 1), and records it in the docs. Then it splits it into issues with testable criteria and a risk label (gate 2).
+- **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner.
+- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code.
+- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict.
+- **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
+- **`/bug`** files a bug against behaviour the owner approved.
+
+### Branches
+
+- Issue PRs merge into `milestone-<M>`. The owner reviews one PR per milestone, from `milestone-<M>` into [the trunk](trunk.md).
+- Nothing reaches the trunk except through a PR. The factory never pushes to the trunk.
+
+### The docs
+
+- `docs/specs` holds one spec for each area of the product, as it will be once the open milestone merges. A change edits the spec in place.
+- `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
+- `docs/README.md` indexes the specs and ADRs and defines the terms. Readers read the index, then only the files the work needs.
+- `docs/roadmap.md` holds the milestones already placed, in order.
+- The folders are settings in `.factory/config`: `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`.
+- `/shape` commits its changes to the docs to the milestone branch. The owner reviews them with the code in the milestone PR.
+- Each issue names the docs it builds on, in a `## Docs` section. The builder and the verifier read those. The verifier reads them from the milestone branch, so a PR can't change the spec that judges it.
+- Builders don't change the docs, and the gate flags a PR that does.
+- While a design is open, its queue issue marks what the agent proposed, so the owner can veto it. The docs hold only what the owner approved.
+
+### The queue
+
+- An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
+- An agent files a problem it notices as a queue issue, without asking the owner.
+- `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
+
+### The flow
+
+1. An idea comes from a conversation, a lab topic, a build or a milestone review. It becomes a queue issue, or goes straight to `/shape`.
+2. `/shape` designs it with the owner, records it in the docs on the milestone branch, and creates `factory:ready` issues.
+3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
+4. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
+
+### Cloud sessions
+
+- GitHub's proxy in a cloud session refuses tag pushes, branch deletions and writes to refs through the API. It accepts a push to any branch. So GitHub Actions create the lock tags and delete merged branches. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).
+- The factory calls GitHub only through its REST API, because cloud sessions refuse GraphQL. See [ADR 0001](../adrs/0001-github-only-through-rest.md).
+- A session starts from a fresh clone. A cloud environment doesn't include shellcheck, and a setup script for the environment can install it.
+
+## Out of scope
+
+- CI on Windows.
+- A dashboard of what needs the owner, and a retrospective skill. The factory records problems as queue issues when they come up.
