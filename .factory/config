@@ -6,6 +6,8 @@ AUTO_MERGE=off
 
 # Tests here are written first, then locked for the rest of the issue.
 ACCEPTANCE_DIR=test/acceptance
+# Only the test scripts need a result from the check, not the files they read.
+ACCEPTANCE_TESTS='\.test\.sh$'
 
 # Larger PRs need the owner. Paths matching IGNORE_SIZE don't count towards the limit.
 MAX_LINES=400

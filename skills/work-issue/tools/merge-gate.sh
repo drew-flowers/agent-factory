@@ -67,6 +67,8 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 # eval, not source <(...), which reads nothing on macOS's bash 3.2.
+# Only the trunk's config sets ACCEPTANCE_TESTS, not the caller's shell.
+unset ACCEPTANCE_TESTS
 eval "$config"
 
 branch="$(q .head.ref)"
@@ -95,6 +97,7 @@ else
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
+  # Paths come unquoted (core.quotePath=false), as the check names them, even with characters outside ASCII.
   # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
   # The lock workflow creates them. A branch of the same name isn't a lock.
   # lockref <name>: the lock tag of that name, by its full name, or nothing.
@@ -110,8 +113,8 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    [ -n "$(git diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
-    locked="$(for t in $refs; do git diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
+    [ -n "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
       [ -z "$f" ] && continue
@@ -119,7 +122,7 @@ else
     done <<<"$locked"
     while IFS= read -r f; do
       [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
-    done <<<"$(git diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
+    done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
   # A verdict counts for the head it names, or for an earlier head with the same patch: a rebase that
@@ -147,7 +150,7 @@ else
   grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
 
-changed="$(git diff --name-only "origin/$base...$head")"
+changed="$(git -c core.quotePath=false diff --name-only "origin/$base...$head")"
 hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
 [ -z "$hit" ] || ask "touches protected paths: $hit"
 lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
@@ -158,12 +161,32 @@ if [ ${#fail[@]} -eq 0 ]; then
   tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
   git show "origin/$trunk:.factory/check.sh" > "$script"
   git worktree add -q --detach "$tmp" "$head"
-  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; bash "$script" "$tmp") > "$script.log" 2>&1; then
+  # The check writes each test file's result here: a new file outside the checkout, so a file in the PR can't
+  # stand in for it. One line per file, "pass <path>" or "fail <path>".
+  rdir="$(mktemp -d)"; results="$rdir/results"
+  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
+       > "$script.log" 2>&1; then
     echo "check: pass"
+    if [ ! -s "$results" ]; then
+      no "the check reported no test results: it must write them to FACTORY_RESULTS"
+    else
+      # Every locked test must have run and passed. ACCEPTANCE_TESTS picks the tests among the locked files.
+      # LC_ALL=C: BSD tr and grep stop at bytes that aren't valid in the locale's encoding, and a check may write any.
+      LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
+          printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
+        fi
+        if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
+        elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
+        fi
+      done <<<"${locked:-}"
+    fi
   else
     no "check failed on a clean checkout"; tail -12 "$script.log"
   fi
-  git worktree remove --force "$tmp"; rm -f "$script" "$script.log"
+  git worktree remove --force "$tmp"; rm -rf "$script" "$script.log" "$rdir"
 fi
 
 if [ ${#fail[@]} -gt 0 ]; then
