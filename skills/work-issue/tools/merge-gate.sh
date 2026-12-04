@@ -146,10 +146,19 @@ else
   # on the new head.
   # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
   # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
+  # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
+  # late. So the id is two ids from git patch-id: one of the patch with byte 1 in place of each NUL, and one with
+  # byte 2. Two lines that differ in any byte differ in one of the two. LC_ALL=C: BSD tr stops at bytes that
+  # aren't valid in the locale's encoding.
   patch() {
-    local id
-    id="$(git diff "$(git merge-base "origin/$base" "$1")" "$1" | git patch-id --verbatim 2>/dev/null)" || return 1
-    printf '%s\n' "${id%% *}"
+    local from b id ids=""
+    from="$(git merge-base "origin/$base" "$1")" || return 1
+    for b in '\001' '\002'; do
+      id="$(git diff "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      [ -n "$id" ] || return 1
+      ids="$ids ${id%% *}"
+    done
+    printf '%s\n' "$ids"
   }
   verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
   verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
