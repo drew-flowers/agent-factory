@@ -171,14 +171,15 @@ if [ ${#fail[@]} -eq 0 ]; then
       no "the check reported no test results: it must write them to FACTORY_RESULTS"
     else
       # Every locked test must have run and passed. ACCEPTANCE_TESTS picks the tests among the locked files.
-      tr -d '\r' < "$results" > "$rdir/clean"
+      # LC_ALL=C: BSD tr and grep stop at bytes that aren't valid in the locale's encoding, and a check may write any.
+      LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
       while IFS= read -r f; do
         [ -n "$f" ] || continue
         if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
           printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
         fi
-        if grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
-        elif ! grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
+        if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
+        elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
         fi
       done <<<"${locked:-}"
     fi
