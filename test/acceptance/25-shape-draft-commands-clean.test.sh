@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# #25: Given the commands in /shape that create and update the draft issue, with each <placeholder> filled by
+# #25. Since #94, the label is factory:needs-refinement, which replaced factory:draft.
+# Given the commands in /shape that create and update the draft issue, with each <placeholder> filled by
 # one word, when they run in a clean clone, then each one exits 0. Then git status --porcelain prints nothing.
 # The commands are the fenced code blocks in step 3 of /shape. Each block runs as one bash script, in order,
 # with each <placeholder> filled by the word 1: the draft the first block makes is issue 1 of an empty repo.
-# They run twice: once in a repo without the factory:draft label, and once in a repo that has it.
+# They run twice: once in a repo without the factory:needs-refinement label, and once in a repo that has it.
 source "$(dirname "$0")/../lib/factory.sh"
 skill="$ROOT/skills/shape/SKILL.md"
 n="$(skill_step_blocks "$skill" 3 "$FX/blocks")"
@@ -12,7 +13,7 @@ for label in absent present; do
   rm -rf "$ORIGIN" "$WORK"
   fx_repo main on
   fx_state '.issues = {} | .pulls = {} | .labels = {}'
-  [ "$label" = present ] && fx_state '.labels["factory:draft"] = {"name": "factory:draft", "color": "5319E7", "description": "x"}'
+  [ "$label" = present ] && fx_state '.labels["factory:needs-refinement"] = {"name": "factory:needs-refinement", "color": "5319E7", "description": "x"}'
   : > "$FAKE_GH_LOG"
   [ -z "$(git -C "$WORK" status --porcelain)" ] || fail "the clone isn't clean before the commands run"
   for i in $(seq 1 "$n"); do
