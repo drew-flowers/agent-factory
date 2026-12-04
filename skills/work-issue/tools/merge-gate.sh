@@ -67,6 +67,8 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 # eval, not source <(...), which reads nothing on macOS's bash 3.2.
+# Only the trunk's config sets ACCEPTANCE_TESTS, not the caller's shell.
+unset ACCEPTANCE_TESTS
 eval "$config"
 
 branch="$(q .head.ref)"
@@ -95,6 +97,7 @@ else
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
+  # Paths come unquoted (core.quotePath=false), as the check names them, even with characters outside ASCII.
   # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
   # The lock workflow creates them. A branch of the same name isn't a lock.
   # lockref <name>: the lock tag of that name, by its full name, or nothing.
@@ -110,8 +113,8 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    [ -n "$(git diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
-    locked="$(for t in $refs; do git diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
+    [ -n "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
       [ -z "$f" ] && continue
@@ -119,7 +122,7 @@ else
     done <<<"$locked"
     while IFS= read -r f; do
       [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
-    done <<<"$(git diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
+    done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
   # A verdict counts for the head it names, or for an earlier head with the same patch: a rebase that
@@ -147,7 +150,7 @@ else
   grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
 
-changed="$(git diff --name-only "origin/$base...$head")"
+changed="$(git -c core.quotePath=false diff --name-only "origin/$base...$head")"
 hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
 [ -z "$hit" ] || ask "touches protected paths: $hit"
 lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
