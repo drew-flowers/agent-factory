@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# #25: Given a repo with no factory:draft label, when the commands that create the draft run, then the repo
+# #25. Since #94, the label is factory:needs-refinement, which replaced factory:draft.
+# Given a repo with no factory:needs-refinement label, when the commands that create the draft run, then the repo
 # has that label, and the new issue has it.
 # The commands are the fenced code blocks in step 3 of /shape, run in order as one bash script each, with each
 # <placeholder> filled by the word 1.
@@ -15,8 +16,8 @@ for i in $(seq 1 "$n"); do
   (cd "$WORK" && bash -e "$FX/run-$i.sh") > "$OUT" 2>&1 || STATUS=$?
   [ "$STATUS" = 0 ] || fail "block $i exits $STATUS: $(cat "$OUT")"
 done
-state_is '.labels["factory:draft"].name == "factory:draft"'
+state_is '.labels["factory:needs-refinement"].name == "factory:needs-refinement"'
 new="$(jq -r '.issues | keys[]' "$FAKE_GH_STATE" | head -1)"
 [ -n "$new" ] || fail "the commands made no issue"
-state_is ".issues[\"$new\"].labels | map(.name) | index(\"factory:draft\") != null"
+state_is ".issues[\"$new\"].labels | map(.name) | index(\"factory:needs-refinement\") != null"
 state_is ".issues[\"$new\"].labels | map(.name) | index(\"factory:ready\") == null"
