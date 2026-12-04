@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034 # expect_status, from the sourced library, reads STATUS.
 # #70: Given FACTORY_RESULTS naming a new file, when .factory/check.sh runs on a checkout, then that file has a line
 # for each *.test.sh file under test/. The line is "pass <path>" if the test exited 0, and "fail <path>" if not.
 # <path> is relative to the checkout root, such as test/acceptance/5.test.sh.

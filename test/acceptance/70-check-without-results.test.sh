@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034 # expect_status, from the sourced library, reads STATUS.
 # #70: Given FACTORY_RESULTS unset, when .factory/check.sh runs, then it creates no results file in the checkout,
 # and its exit status is the same as before this change.
 # "No results file": no file appears in the checkout. "The same exit status": 0 when every test passes, 1 when one
