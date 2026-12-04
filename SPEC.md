@@ -138,7 +138,7 @@ The owner decided:
 - `lock-tests.sh` runs the check before it locks, and refuses while anything fails but the tests it's about to lock. A step of the check that isn't a test, such as shellcheck, writes `fail <step>` when it fails, so `lock-tests.sh` sees it. The gate ignores those lines.
 - The builder waits for CI before asking the verifier, and fixes a CI failure first. A new script, `ci-wait.sh`, waits while CI runs on the PR's head, then says which runs didn't pass. When GitHub cancels a run that never started, the builder runs it again once.
 - The gate itself never waits. When it says "CI still running", the builder waits with `ci-wait.sh` and runs the gate again.
-- The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it wait. A repo with no CI passes this rule.
+- The gate reads the check runs on the head commit. A run that failed, ended as cancelled or timed out makes the gate refuse. A run that's still queued or in progress makes it refuse with "CI still running". A repo with no CI passes this rule.
 
 ### The design draft
 
