@@ -8,11 +8,11 @@ argument-hint: "[issue-number]"
 
 Take one issue to a PR that has to prove itself. Issue: $ARGUMENTS. If that's empty, take the oldest open `factory:ready` issue whose dependencies are closed. If there isn't one, say so and stop.
 
-Stay inside the issue. Anything else you notice goes in the PR's notes, not the diff.
+Stay inside the issue. Anything else you notice goes in a queue issue, not the diff (see [Problems you notice](#problems-you-notice)).
 
 ## Workflow
 
-1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin
