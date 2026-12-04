@@ -166,18 +166,18 @@ else
   no "can't read the CI runs of $head"
 fi
 
-# --no-renames, so a file renamed away counts under its old name too.
-changed="$(git -c core.quotePath=false diff --no-renames --name-only "origin/$base...$head")"
-hit="$(grep -E "$PROTECTED" <<<"$changed" | tr '\n' ' ')"
-[ -z "$hit" ] || ask "touches protected paths: $hit"
+# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
+# a backslash, a tab or another control character in it, even with core.quotePath off.
 # The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
 DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
-docs=""
-while IFS= read -r f; do
+hit=""; docs=""
+while IFS= read -r -d '' f; do
+  ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
   case "$f" in
     "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
   esac
-done <<<"$changed"
+done < <(git diff --no-renames --name-only -z "origin/$base...$head")
+[ -z "$hit" ] || ask "touches protected paths: $hit"
 [ -z "$docs" ] || ask "touches the docs: $docs"
 lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
 [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
