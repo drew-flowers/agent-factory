@@ -19,6 +19,12 @@ ACCEPTANCE_DIR=test/acceptance
 MAX_LINES=400
 IGNORE_SIZE='(\.lock|\.uid)$'
 
+# Where the docs live: DOCS_DIR holds the index, README.md, and roadmap.md. The specs and ADRs have folders of
+# their own. These are the defaults.
+# DOCS_DIR=docs
+# SPECS_DIR=docs/specs
+# ADRS_DIR=docs/adrs
+
 # PRs touching paths matching this always need the owner.
 PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$|SPEC\.md$)'
 

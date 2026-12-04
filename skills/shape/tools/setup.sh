@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add the factory to a git repo with a GitHub remote: config, check stub, test lock hook, the lock and clean-up
-# workflows, labels.
+# workflows, the docs folders, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
@@ -16,6 +16,15 @@ put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
 # Cloud sessions can't push tags or delete branches, so these workflows do it for them.
 put factory-lock.yml .github/workflows/factory-lock.yml
 put factory-cleanup.yml .github/workflows/factory-cleanup.yml
+# The docs, at the paths the config sets. eval, not source <(...), which reads nothing on macOS's bash 3.2.
+# $'...' puts a real CR in the pattern, because BSD sed reads \r as r.
+eval "$(sed $'s/\r$//' .factory/config)"
+DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
+put docs-README.md "$DOCS_DIR/README.md"
+put roadmap.md "$DOCS_DIR/roadmap.md"
+[ -e "$SPECS_DIR/.gitkeep" ] && echo "kept $SPECS_DIR/.gitkeep" || { : > "$SPECS_DIR/.gitkeep"; echo "added $SPECS_DIR/.gitkeep"; }
+[ -e "$ADRS_DIR/.gitkeep" ] && echo "kept $ADRS_DIR/.gitkeep" || { : > "$ADRS_DIR/.gitkeep"; echo "added $ADRS_DIR/.gitkeep"; }
 if [ -e .claude/settings.json ]; then
   grep -q lock-acceptance .claude/settings.json \
     || echo "WARNING: add the hook from $T/settings.json to .claude/settings.json by hand" >&2
@@ -39,4 +48,4 @@ label factory:draft 5319E7 "/shape's working design: not for builders"
 label type:bug D73A4A "Breaks behaviour the owner approved"
 label risk:low C2E0C6 "Tests can prove it and mistakes are cheap"
 label risk:high B60205 "Always needs the owner"
-echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github and CLAUDE.md."
+echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github, the docs and CLAUDE.md."
