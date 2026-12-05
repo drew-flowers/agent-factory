@@ -18,6 +18,8 @@ put factory-lock.yml .github/workflows/factory-lock.yml
 put factory-cleanup.yml .github/workflows/factory-cleanup.yml
 # The docs, at the paths the config sets. eval, not source <(...), which reads nothing on macOS's bash 3.2.
 # $'...' puts a real CR in the pattern, because BSD sed reads \r as r.
+# Only the config sets them: a value from the shell could point outside the repo.
+unset DOCS_DIR SPECS_DIR ADRS_DIR
 eval "$(sed $'s/\r$//' .factory/config)"
 DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
 mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
@@ -32,7 +34,14 @@ else
   put settings.json .claude/settings.json
 fi
 grep -qs '^\.factory/' .gitattributes || cat "$T/gitattributes" >> .gitattributes
-[ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md || cat "$T/CLAUDE-factory.md" >> CLAUDE.md
+if ! { [ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md; }; then
+  # After any text already there: end its last line, then one blank line.
+  if [ -s CLAUDE.md ]; then
+    [ -z "$(tail -c 1 CLAUDE.md)" ] || echo >> CLAUDE.md
+    echo >> CLAUDE.md
+  fi
+  cat "$T/CLAUDE-factory.md" >> CLAUDE.md
+fi
 
 # GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
 # Create the label, or update it if it exists.
