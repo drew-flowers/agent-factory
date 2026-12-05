@@ -3,7 +3,8 @@
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner
 # is recorded as a flag for the milestone review instead, because the milestone PR into the trunk waits for them.
 #   merge-gate.sh <pr> [--dry-run]
-# Exit status: 0 merged (or would merge), 1 not ready, 2 ready but needs the owner.
+# Exit status: 0 merged (or would merge, or merged already), 1 not ready or a call after the merge failed,
+# 2 ready but needs the owner.
 set -u
 # Stop Git Bash rewriting ref:path arguments into Windows paths.
 # The check doesn't get these: it runs with the caller's own values, or none, as it would without the gate.
@@ -83,13 +84,83 @@ done
 fail=(); human=()
 no() { fail+=("$1"); }
 ask() { human+=("$1"); }
+n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
+
+# owner_rules: the rules that send a PR to the owner, or into a milestone branch flag it. Reads $labels.
+# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
+# a backslash, a tab or another control character in it, even with core.quotePath off.
+# The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
+owner_rules() {
+  local hit="" docs="" f lines
+  if [ -n "$n" ]; then
+    [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
+    grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
+    grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
+  fi
+  DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+  while IFS= read -r -d '' f; do
+    ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
+    case "$f" in
+      "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
+    esac
+  done < <(git diff --no-renames --name-only -z "origin/$base...$head")
+  [ -z "$hit" ] || ask "touches protected paths: $hit"
+  [ -z "$docs" ] || ask "touches the docs: $docs"
+  lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
+  [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
+}
+
+# finish: the calls after the merge: remove factory:review from the issue, add factory:flagged and post the
+# factory-flags: comment when there are flags, and close the issue when the base isn't the default branch, where
+# GitHub doesn't close it. Each call that is already done is skipped, so a second run posts no second comment.
+# Returns 1, naming each call that failed and the next step, if any failed. Reads $labels and $flags.
+finish() {
+  local failed=() posted
+  if grep -qx 'factory:review' <<<"$labels"; then
+    gh api -X DELETE "$R/issues/$n/labels/factory:review" >/dev/null || failed+=("remove factory:review from issue #$n")
+  fi
+  if [ ${#flags[@]} -gt 0 ]; then
+    if ! grep -qx 'factory:flagged' <<<"$labels"; then
+      gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null \
+        || failed+=("add factory:flagged to issue #$n")
+    fi
+    if ! posted="$(list "$R/issues/$PR/comments" '.[].body')"; then
+      failed+=("read the comments of PR $PR, to post the factory-flags: comment")
+    elif ! tr -d '\r' <<<"$posted" | grep -q '^factory-flags:'; then
+      gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null \
+        || failed+=("post the factory-flags: comment on PR $PR")
+    fi
+  fi
+  if [ "$base" != "$default" ]; then
+    gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null || failed+=("close issue #$n")
+  fi
+  [ ${#failed[@]} -gt 0 ] || return 0
+  echo "GATE: MERGE NOT FINISHED"
+  echo "PR $PR is merged into $base, but these calls after the merge failed:"
+  printf -- '- %s\n' "${failed[@]}"
+  echo "Run the gate on PR $PR again: it makes the calls that are left."
+  return 1
+}
+
+# A merged PR: make the calls after the merge that are left, and apply no other rule. A run that merged it may
+# have stopped, or failed, before it made them all.
+if [ "$(q .merged)" = true ]; then
+  if [ -n "$n" ]; then
+    labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
+    owner_rules
+    flags=()
+    if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
+    [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
+    if [ "$DRY" != --dry-run ]; then finish || exit 1; fi
+  fi
+  echo "GATE: ALREADY MERGED"; exit 0
+fi
 
 [ "$(q .state)" = open ] || no "PR isn't open"
 [ "$(q .draft)" = false ] || no "PR is a draft"
 [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
 git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
 
-n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
 if [ -z "$n" ]; then
   no "branch isn't named issue-<N>-..."
 else
@@ -248,10 +319,6 @@ else
   else
     no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
   fi
-
-  [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
-  grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
-  grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
 
 # CI on the head commit: its runs may cover systems the check below doesn't, such as macOS. A run that failed, or
@@ -270,21 +337,7 @@ else
   no "can't read the CI runs of $head"
 fi
 
-# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
-# a backslash, a tab or another control character in it, even with core.quotePath off.
-# The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
-DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
-hit=""; docs=""
-while IFS= read -r -d '' f; do
-  ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
-  case "$f" in
-    "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
-  esac
-done < <(git diff --no-renames --name-only -z "origin/$base...$head")
-[ -z "$hit" ] || ask "touches protected paths: $hit"
-[ -z "$docs" ] || ask "touches the docs: $docs"
-lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
-[ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
+owner_rules
 
 # Slowest, so last: skip it if the PR already can't pass.
 if [ ${#fail[@]} -eq 0 ]; then
@@ -337,11 +390,5 @@ if [ "$DRY" = --dry-run ]; then echo "GATE: WOULD MERGE into $base"; exit 0; fi
 # The sha makes GitHub refuse the merge if the head moved after the checks above.
 gh api -X PUT "$R/pulls/$PR/merge" -f merge_method=squash -f sha="$head" >/dev/null || { echo "merge failed" >&2; exit 1; }
 gh api -X DELETE "$R/git/refs/heads/$branch" >/dev/null || echo "merged, but couldn't delete branch $branch" >&2
-# Not an error if the label is already gone.
-gh api -X DELETE "$R/issues/$n/labels/factory:review" >/dev/null 2>&1
-if [ ${#flags[@]} -gt 0 ]; then
-  gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null
-  gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null
-fi
-[ "$base" = "$default" ] || gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null
+finish || exit 1
 echo "GATE: MERGED into $base"
