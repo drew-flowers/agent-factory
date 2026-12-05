@@ -27,6 +27,9 @@ State:
   labels["x"]   {"name", "color", "description"}   the repo's labels
   check_runs["<sha>"]  [{"name", "status", "conclusion"}]   check runs on a commit. GET commits/<sha>/check-runs
                 answers {"total_count", "check_runs": [...]}, paged as GitHub pages it.
+  workflows     [{"id", "name", "path", "state"}]   the repo's GitHub Actions workflows; state is "active" or
+                disabled_manually, disabled_inactivity or disabled_fork. GET actions/workflows answers
+                {"total_count", "workflows": [...]}, paged. Missing: none, as in a repo with no CI.
   permissions["login"]  "admin" | "maintain" | "write" | "triage" | "read" | "none"   a user's permission on
                 the repo, as GET collaborators/<login>/permission reports it; a missing login is "none"
 """
@@ -286,6 +289,8 @@ def handle(s, method, path, fields, page_no):
         return label, False
     if (mm := re.fullmatch(r"commits/([^/]+)/check-runs", rest)) and method == "GET":
         return s.get("check_runs", {}).get(mm.group(1), []), "check_runs"
+    if rest == "actions/workflows" and method == "GET":
+        return s.get("workflows", []), "workflows"
     if (mm := re.fullmatch(r"collaborators/([^/]+)/permission", rest)) and method == "GET":
         login = urllib.parse.unquote(mm.group(1))
         return {"permission": s.get("permissions", {}).get(login, "none"), "user": {"login": login}}, False
@@ -328,10 +333,10 @@ def main():
     try:
         while True:
             resp, is_list = handle(s, method, path, fields, page_no)
-            if is_list == "check_runs":
+            if is_list in ("check_runs", "workflows"):
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
                 runs = page(resp, q, page_no)
-                out.append({"total_count": len(resp), "check_runs": runs})
+                out.append({"total_count": len(resp), is_list: runs})
                 if not (paginate and runs):
                     break
                 page_no += 1
