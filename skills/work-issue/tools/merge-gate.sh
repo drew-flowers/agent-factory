@@ -130,7 +130,19 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    [ -n "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    # The tests come before the code (ADR 0018): the first lock's commit is one commit on top of the base, and it
+    # changes only files in ACCEPTANCE_DIR. A rebase keeps this true: the tag stays on the old commit, and that
+    # commit's parent is still a commit of the base. The lock workflow has the same rule, and this one also
+    # covers a tag that someone made by hand. A shallow clone may lack the history that shows where the parent
+    # is, so the gate fetches that history before it refuses.
+    on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
+    if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
+      no "$tag adds no acceptance tests"
+    elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
+                          && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
+        || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
+      no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
+    fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
