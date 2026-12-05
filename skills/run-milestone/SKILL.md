@@ -28,21 +28,22 @@ Each run handles one batch of issues, so it can resume after a crash and is suit
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
 
 2. **Pick the batch.**
+   - First run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/decision.sh <N>` for each open `factory:needs-human` issue. It prints the owner's decision, a comment that starts with `factory-decision:`, and exits 0 if the owner answered the issue's newest escalation. For an issue with a decision, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). Then give the escalation and the decision to a fresh builder: the issue goes in the batch, and its brief holds both comments. Exit 1 means no decision yet. Exit 2 means it couldn't read GitHub: run it again.
    - Open issues labelled `factory:in-progress` or `factory:review` mean an earlier run stopped part way. They're the batch: resume them all.
    - Otherwise take open `factory:ready` issues whose `Depends on` issues are all closed, `type:bug` first, then lowest-numbered.
-   - Skip `factory:needs-human` issues and anything that depends on them.
+   - Skip `factory:needs-human` issues that have no decision, and anything that depends on them.
    - With `PARALLEL` above 1, add issues to the batch in that order, up to `PARALLEL`, while each one's **Touches** overlaps no other's in the batch. An issue with no **Touches** goes in a batch of its own.
 
-3. **Build it.** With one issue, invoke the `work-issue` skill with its number, in this session, so `verify-pr` can still fork its own fresh context. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on. With more than one, see [Building a batch](#building-a-batch).
+3. **Build it.** With one issue, invoke the `work-issue` skill with its number, in this session, so `verify-pr` can still fork its own fresh context. An issue with a decision goes in a batch of its own instead, so that its builder starts fresh. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on. With more than one, see [Building a batch](#building-a-batch).
 4. **Report** one line per issue: the issue, the gate result, and any flags. Then start the next run.
 
 ## Building a batch
 
 Builders work in parallel, each in its own checkout. You verify and gate one PR at a time, because the verifier needs its own fresh context and each merge moves the branch the next PR has to sit on.
 
-1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
+1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. For an issue with a decision, the brief also holds the escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
 2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Then invoke `verify-pr` with it, in this session. If CI failed, give the PR back to a fresh builder instead, as for a fail.
-   - **Pass:** run `ci-wait.sh <PR>`, then `merge-gate.sh <PR>`. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. If it says the branch is behind, rebase it in its worktree (`git rebase origin/milestone-<M>`, then `git push --force-with-lease`) and run the gate again. A rebase that leaves the patch unchanged keeps the verdict; the gate says so. If the patch changed, verify it again. If the rebase conflicts, abort it and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
+   - **Pass or `human`:** a `human` verdict goes to the gate, as a pass does. Run `ci-wait.sh <PR>`, then `merge-gate.sh <PR>`. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. If it says the branch is behind, rebase it in its worktree (`git rebase origin/milestone-<M>`, then `git push --force-with-lease`) and run the gate again. A rebase that leaves the patch unchanged keeps the verdict; the gate says so. If the patch changed, verify it again. If the rebase conflicts, abort it and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
    - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. `work-issue`'s rules on converging and escalating still decide when to stop: four failed rounds, a finding that comes back, or a fix that would reinterpret a criterion.
    - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
 3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
@@ -56,7 +57,7 @@ File a problem you notice as an issue labelled `factory:needs-refinement`, witho
 ## When nothing is left to pick
 
 - **Every issue is closed:** finish the milestone (below), then notify the owner and end the loop.
-- **Open issues remain, all blocked:** notify the owner which issues need them and why, and end the loop. They restart it after deciding.
+- **Open issues remain, all blocked:** notify the owner which issues need them and why, and end the loop. They decide each one with a comment on the issue that starts with `factory-decision:`, then restart it.
 
 ## Finish the milestone
 
