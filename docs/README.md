@@ -29,12 +29,15 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0014. Let a repo tell the factory its standards](adrs/0014-repo-standards-and-context.md).
 - [0015. Read lock tags from origin only](adrs/0015-gate-reads-locks-from-origin.md).
 - [0016. Name the judged lock in the verdict](adrs/0016-verdict-names-its-lock.md).
-- [0017. Carry a verdict over only to the same bytes](adrs/0017-verdict-carries-to-the-same-bytes.md).
-- [0018. Refuse a first lock that isn't on the base](adrs/0018-first-lock-sits-on-the-base.md).
+- [0017. Carry a verdict over only to the same bytes](adrs/0017-verdict-carries-to-the-same-bytes.md). Superseded.
+- [0018. Refuse a first lock that isn't on the base](adrs/0018-first-lock-sits-on-the-base.md). Superseded.
+- [0019. Guard against mistakes and shortcuts, not a builder that attacks the gate](adrs/0019-guard-against-mistakes-not-attacks.md).
+- [0020. Carry a verdict over only when each changed file is the same](adrs/0020-verdict-carries-to-the-same-files.md).
+- [0021. Make the first lock the first commit of the branch](adrs/0021-first-lock-is-the-first-commit.md).
 
 ## Lab findings
 
-- [TLA+ and Lean on the factory](lab/formal-methods/README.md): eight faults that the two tools found in the gate and the skills. Milestones 5 and 6 fix them.
+- [TLA+ and Lean on the factory](lab/formal-methods/README.md): eight faults that the two tools found in the gate and the skills. Milestones 5 and 7 fix them.
 
 ## Terms
 

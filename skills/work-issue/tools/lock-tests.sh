@@ -6,6 +6,7 @@
 # with exit 1, and no answer only warns, because the gate checks the tag later anyway.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
+# On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
@@ -134,6 +135,25 @@ first_on_base() {
   exit 1
 }
 
+# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR, and the lock workflow refuses
+# any other. On a rerun, <commit> may be one made by hand, so check it before it's pushed. Exit 1, with nothing
+# pushed or posted, naming each file outside ACCEPTANCE_DIR that it changes. --no-renames, so a file moved into
+# ACCEPTANCE_DIR counts by its old name. -z, so a name with a quote or other odd character comes out as it is.
+only_tests() {
+  local f files=() s=0 sha
+  sha="$(git rev-parse "$1")"
+  git diff --quiet --no-renames "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR" || s=$?
+  [ "$s" != 0 ] || return 0
+  [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
+  while IFS= read -r -d '' f; do files+=("$f"); done \
+    < <(git diff --no-renames --name-only -z "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR")
+  echo "$sha, the commit \"Add acceptance tests for #$n\", changes files outside $ACCEPTANCE_DIR:" >&2
+  printf '  %s\n' "${files[@]}" >&2
+  echo "A first lock may change only the tests. Start the branch again from its base: keep the tests, lock them," \
+    "and only then commit code." >&2
+  exit 1
+}
+
 if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
@@ -158,6 +178,7 @@ if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
     push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
   elif [ -z "$head_tagged" ] && [ "$subject" = "Add acceptance tests for #$n" ] && [ -z "$locked" ]; then
     first_on_base HEAD^
+    only_tests HEAD
     push_lock "$lock"
   fi
   echo "no changes to the tests in $ACCEPTANCE_DIR" >&2

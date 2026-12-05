@@ -20,6 +20,8 @@
 ### Proof of a pass
 
 - The gate gives the check a file path in `FACTORY_RESULTS`, outside the checkout. The check writes one line per test file: `pass <path>` or `fail <path>`. A `fail` line beats a `pass` line. See [ADR 0007](../adrs/0007-check-reports-each-test.md).
+- A path in the results file is relative to the checkout root, such as `test/acceptance/5.test.sh`.
+- A test file gets a `pass` line only if every test in it ran and passed.
 - The gate refuses unless every locked test has a `pass` line. If the check writes no results, the gate refuses.
 - `ACCEPTANCE_TESTS` in `.factory/config` is a regex for which locked files are tests, so fixtures need no result. By default, every locked file is a test.
 - A step of the check that isn't a test, such as shellcheck, writes `fail <step>` when it fails. The gate ignores those lines.
@@ -27,14 +29,15 @@
 ### The lock
 
 - The gate reads the lock tags from origin each time it runs. A tag that only the clone has isn't a lock, and a tag that the clone has at another commit doesn't count. See [ADR 0015](../adrs/0015-gate-reads-locks-from-origin.md).
+- The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit.
 - The gate refuses a PR with no lock, with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock.
-- The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. See [ADR 0018](../adrs/0018-first-lock-sits-on-the-base.md).
+- The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. The first commit of the PR's branch must be that commit, or a commit with the same patch, compared as for a verdict below. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
 
 ### The verdict
 
 - A verdict is a line of its own in a PR comment: `factory-verdict: <pass|fail|human> <commit> <lock>`. `<lock>` is the newest lock tag that the verifier judged, such as `acceptance/12.1`. A line with no lock isn't a verdict.
 - The gate uses the newest verdict for the PR's head. It refuses when that verdict names any lock but the newest one on origin. See [ADR 0016](../adrs/0016-verdict-names-its-lock.md).
-- A verdict for an earlier head counts only when the patch is the same byte for byte, white space included. A rebase that only moves the base keeps the verdict. This needs git 2.39 or later. With an older git, no verdict carries over. See [ADR 0017](../adrs/0017-verdict-carries-to-the-same-bytes.md).
+- A verdict for an earlier head counts only when the two patches, with each changed file whole, are the same byte for byte. White space counts. A rebase onto a base that changed none of the PR's files keeps the verdict. This needs git 2.39 or later. With an older git, no verdict carries over. See [ADR 0020](../adrs/0020-verdict-carries-to-the-same-files.md).
 - The gate trusts any verdict comment that passes these rules. See [ADR 0008](../adrs/0008-gate-trusts-any-verdict.md).
 
 ### CI
@@ -57,3 +60,4 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - Telling the verifier's verdict from one that someone else posted.
 - Waiting for CI. The builder does that.
 - Code that a builder wrote before the tests but didn't commit. The gate reads only the history.
+- A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).

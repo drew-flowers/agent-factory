@@ -11,7 +11,7 @@ body="$(awk '/^ *```/{if (b) {if (g) {print buf; exit} b=0; buf=""; g=0} else b=
 [ -n "$body" ] || fail "run-milestone has no fenced PR body with ## Done when"
 ! grep -qE '^ *## For /shape' <<<"$body" || fail "run-milestone's milestone PR body has a ## For /shape section"
 for s in work-issue run-milestone; do
-  sentences="$(tr '\n' ' ' <"$ROOT/skills/$s/SKILL.md" | sed 's/\. /.\n/g')"
+  sentences="$(tr '\n' ' ' <"$ROOT/skills/$s/SKILL.md" | awk '{ gsub(/\. /, ".\n"); print }')"
   grep -A1 -F 'factory:needs-refinement' <<<"$sentences" | grep -qiE "without asking|don'?t ask|no need to ask" \
     || fail "$s doesn't say to file a problem it notices as a factory:needs-refinement issue without asking"
 done

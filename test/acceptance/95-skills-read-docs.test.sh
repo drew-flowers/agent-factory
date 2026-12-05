@@ -8,7 +8,7 @@
 # "head" with "not", "never" or "don't". For bug: a sentence says "read", names docs, specs or ADRs, and names
 # the trunk and a milestone branch ("milestone branch" or "milestone-<M>").
 source "$(dirname "$0")/../lib/factory.sh"
-sentences() { tr '\n' ' ' <"$ROOT/skills/$1/SKILL.md" | sed 's/\. /.\n/g'; }
+sentences() { tr '\n' ' ' <"$ROOT/skills/$1/SKILL.md" | awk '{ gsub(/\. /, ".\n"); print }'; }
 docs_re='spec|ADR|docs'
 for s in verify-pr work-issue; do
   sentences "$s" | grep -F '## Docs' | grep -iE 'spec|ADR' | grep -qi 'read' \

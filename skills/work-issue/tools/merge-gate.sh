@@ -117,31 +117,64 @@ else
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
   # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
-    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null; then echo "$locks/$1"; fi
+    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null 2>&1; then echo "$locks/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
   # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
-  if [ -z "$base_lock" ]; then
+  # A lock tag on origin must lead to a commit, maybe through annotated tags. A tag at a blob or a tree has no
+  # tests to compare, and without this rule git would read the locked tests from the clone's index (#126).
+  notcommit=""
+  for t in $tag $amends; do
+    if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
+    then no "lock tag $t on origin isn't a commit"; notcommit=1
+    fi
+  done
+  if [ -n "$notcommit" ]; then :
+  elif [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    # The tests come before the code (ADR 0018): the first lock's commit is one commit on top of the base, and it
+    # The tests come before the code (ADR 0021): the first lock's commit is one commit on top of the base, and it
     # changes only files in ACCEPTANCE_DIR. A rebase keeps this true: the tag stays on the old commit, and that
     # commit's parent is still a commit of the base. The lock workflow has the same rule, and this one also
     # covers a tag that someone made by hand. A shallow clone may lack the history that shows where the parent
     # is, so the gate fetches that history before it refuses.
     on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
+    # change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
+    change() {
+      local from
+      from="$(git merge-base "origin/$base" "$1")" || return 1
+      git diff --raw --no-renames --no-abbrev -z "$from" "$1"
+    }
+    # same_change <commit> <commit>: the two commits make the same change, and it isn't empty.
+    same_change() {
+      local a b r=1
+      a="$(mktemp)"; b="$(mktemp)"
+      if change "$1" > "$a" && change "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
+      rm -f "$a" "$b"; return "$r"
+    }
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
       no "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
                           && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
       no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
+    else
+      # The first commit of the branch must be the first lock's commit, or one with the same patch, with each
+      # changed file whole, byte for byte (ADR 0021): a lock commit made on the base, beside a branch that has the
+      # code first, isn't the first commit. A rebase keeps the first commit's patch. The first commit is the
+      # oldest on the line of first parents from the head back to the base, so a merge of the base into the
+      # branch doesn't count. Two patches with each changed file whole are the same when each changed file has
+      # the same mode and blob before and after, so the gate compares those, which needs no patch-id --verbatim.
+      first="$(git rev-list --first-parent "$head" "^origin/$base" | tail -n 1)"
+      if [ -z "$first" ] || ! same_change "$first" "$base_lock^{commit}"; then
+        no "the first commit of the branch isn't the first lock: ${first:-the branch has none}, not $tag or a commit with its patch"
+      fi
     fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
@@ -154,21 +187,24 @@ else
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
-  # A verdict counts for the head it names, or for an earlier head with the same patch, byte for byte, white space
-  # included (ADR 0017): a rebase that only moved the base changes the commit but not what the verifier judged.
-  # Context lines count, so a rebase onto neighbouring changes needs a fresh verdict. The check below still runs
-  # on the new head.
+  # A verdict counts for the head it names, or for an earlier head with the same patch, with each changed file
+  # whole, byte for byte, white space included (ADR 0020): a rebase onto a base that changed none of the PR's
+  # files changes the commit but not what the verifier judged. A patch id leaves out the hunks' line numbers, so
+  # with 3 lines of context the same line added in another place, between the same 3 lines, has the same id
+  # (#131). With each changed file whole, it doesn't, and a rebase onto a change to one of the PR's files needs a
+  # fresh verdict. The check below still runs on the new head.
   # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # -U$whole: context enough for each changed file whole, in one hunk. Not INT_MAX: git adds two contexts as ints.
   # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
   # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
   # late. So the id is two ids from git patch-id: one of the patch with byte 1 in place of each NUL, and one with
   # byte 2. Two lines that differ in any byte differ in one of the two. LC_ALL=C: BSD tr stops at bytes that
   # aren't valid in the locale's encoding.
   patch() {
-    local from b id ids=""
+    local from b id ids="" whole=999999999
     from="$(git merge-base "origin/$base" "$1")" || return 1
     for b in '\001' '\002'; do
-      id="$(git diff "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
       [ -n "$id" ] || return 1
       ids="$ids ${id%% *}"
     done

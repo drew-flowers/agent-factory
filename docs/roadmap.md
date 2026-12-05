@@ -38,7 +38,19 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - A verdict carries over to a new head only when the patch is the same byte for byte, white space included.
    - Tests come before code. The lock workflow refuses a first lock unless its commit is one commit on top of the base branch and changes only tests. The gate refuses a PR whose first lock isn't.
    Not: telling the verifier's verdict from anyone else's. Code that a builder wrote before the tests but didn't commit.
-6. **No issue gets stuck**: done when an issue always has a next step that the texts name. That holds after a call inside the gate fails, after a session stops, and after the owner decides an escalation.
+6. **The lock holds**: done when none of the four ways round the lock that milestone 5's verifiers found merges a PR. Each has a test that fails if someone removes its rule.
+   Scope:
+   - The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit. (#126)
+   - A verdict carries over to a new head only when the two patches, with each changed file whole, are the same. A line moved to another place needs a new verdict. (#131)
+   - The first commit of the PR's branch is the first lock's commit, or a commit with the same patch. (#139)
+   - On a rerun, `lock-tests.sh` refuses a lock commit that changes a file outside `ACCEPTANCE_DIR`, before it pushes. (#140, part 1)
+   Also in scope:
+   - `setup.sh` starts a new `CLAUDE.md` with no blank line, and takes the docs paths only from `.factory/config`. (#101, #104)
+   - The three details that #107 lists, which the move from `SPEC.md` lost, reach the specs, and no text names `SPEC.md` or `## For /shape` any more. (#107, #109)
+   - The test of #95 splits sentences on macOS too. (#134)
+   - The lab's README says that its scripts run against the commit that the lab examined. (#136)
+   Not: a builder that sets out to beat the gate. That includes a change to the gate's clone, or to the check's results, while the gate runs (ADR 0019). Code that a builder wrote before the tests but didn't commit.
+7. **No issue gets stuck**: done when an issue always has a next step that the texts name. That holds after a call inside the gate fails, after a session stops, and after the owner decides an escalation.
    Scope:
    - The gate reports each call that fails after the merge, and exits 1.
    - The gate, run on a PR that is already merged, finishes what is left: the label, the flags and the close.
@@ -46,30 +58,39 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - The owner's decision starts an escalated issue again. An escalation is a comment that starts with `factory-escalation:`. The decision is a later comment on the issue that starts with `factory-decision:`, from someone with write access. A script finds it. `run-milestone` then removes `factory:needs-human` and gives the decision to a fresh builder.
    - A `human` verdict goes to the gate, as a pass does.
    - `lock-tests.sh` can ask for a lock again after code is committed.
+   Also in scope:
+   - The gate and `trunk.sh` fetch in a clone that fetches every tag and has a tag that differs from origin's. (#125)
+   - The gate's message about git 2.39 prints only when git is older than 2.39. (#130)
+   - `verify-pr` reads the lock tags from origin, and names a lock with no `tags/` prefix. (#133, #135)
+   - `work-issue` escalates a lock refusal only when the builder can't fix it, and says how to push a branch that was started again. (#137, #140 part 2)
+   - `ci-wait.sh` doesn't pass a new head before its CI runs appear. (#116)
+   - The test-lock hook blocks a command that changes a locked test or a lock tag, and no command that only names one. (#115)
    Not: proof that the owner wrote a decision. An agent posts as the same GitHub user.
-7. **Rules, not reminders**: done when a rule is a check that fails and names the fix. A PR can't silence a check without the owner. A cause that comes up twice reaches `/shape`.
+8. **Rules, not reminders**: done when a rule is a check that fails and names the fix. A PR can't silence a check without the owner. A cause that comes up twice reaches `/shape`.
    Scope:
    - `SUPPRESSIONS`, a regex in `.factory/config`. The gate sends a PR to the owner, or flags it in a milestone, when its diff adds a matching line.
    - A ban list in the check. Each entry names what to use instead, and the check prints that.
-   - This repo's bans, as tests: `mapfile`, `tac`, `source <(...)`, and `sed` with `\r`.
+   - This repo's bans, as tests: `mapfile`, `tac`, `source <(...)`, `sed` with `\r`, and `sed` with `\n` in the replacement (#134).
    - This repo's comments, in three kinds. A comment that states a rule becomes a check. A comment that explains a decision points to its ADR. A comment that states a script's interface stays.
    - The gate flags a new Markdown file outside the docs folders.
    - Causes and counts. The verifier names a cause for each finding of a fail verdict, from a short fixed list. A script counts rounds, amendments, escalations and causes into the milestone PR. A cause seen in two issues becomes a queue issue.
    Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt".
-8. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
+9. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
    Scope:
    - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
    - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
    - The verifier runs on a different model from the builder. (#99)
-9. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
-   Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-10. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+   - Tests of a skill's text prove its rule, not only a phrase. Undoing a hunk of the text shows a test that only matches a phrase. (#102)
+10. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+    Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
+11. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
     - `trunk.sh` names the trunk in a new repo before its first push.
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
-11. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+    - Test helpers that several issues share, in a project's locked test folder. (#100)
+12. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
