@@ -18,4 +18,4 @@ PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$)'
 
 # How many issues run-milestone builds at once, each in its own worktree. Above 1, /shape gives each
 # issue a "## Touches" section, and only issues whose Touches don't overlap are built together.
-PARALLEL=1
+PARALLEL=2
