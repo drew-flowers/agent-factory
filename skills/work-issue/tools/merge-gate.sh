@@ -163,21 +163,24 @@ else
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
-  # A verdict counts for the head it names, or for an earlier head with the same patch, byte for byte, white space
-  # included (ADR 0017): a rebase that only moved the base changes the commit but not what the verifier judged.
-  # Context lines count, so a rebase onto neighbouring changes needs a fresh verdict. The check below still runs
-  # on the new head.
+  # A verdict counts for the head it names, or for an earlier head with the same patch, with each changed file
+  # whole, byte for byte, white space included (ADR 0020): a rebase onto a base that changed none of the PR's
+  # files changes the commit but not what the verifier judged. A patch id leaves out the hunks' line numbers, so
+  # with 3 lines of context the same line added in another place, between the same 3 lines, has the same id
+  # (#131). With each changed file whole, it doesn't, and a rebase onto a change to one of the PR's files needs a
+  # fresh verdict. The check below still runs on the new head.
   # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # -U$whole: context enough for each changed file whole, in one hunk. Not INT_MAX: git adds two contexts as ints.
   # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
   # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
   # late. So the id is two ids from git patch-id: one of the patch with byte 1 in place of each NUL, and one with
   # byte 2. Two lines that differ in any byte differ in one of the two. LC_ALL=C: BSD tr stops at bytes that
   # aren't valid in the locale's encoding.
   patch() {
-    local from b id ids=""
+    local from b id ids="" whole=999999999
     from="$(git merge-base "origin/$base" "$1")" || return 1
     for b in '\001' '\002'; do
-      id="$(git diff "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
       [ -n "$id" ] || return 1
       ids="$ids ${id%% *}"
     done
