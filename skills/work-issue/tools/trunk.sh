@@ -14,7 +14,9 @@ die() { echo "trunk.sh: $*" >&2; exit 1; }
 default="$(git ls-remote --symref origin HEAD 2>/dev/null | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
 [ -n "$default" ] || die "can't find the default branch: origin's HEAD isn't readable (is there an origin remote?)"
 
-git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" || die "can't fetch $default from origin"
+# --no-tags: with remote.origin.tagOpt=--tags, a fetch also fetches every tag, and fails when the clone has a tag
+# at another commit than origin's (#125).
+git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" || die "can't fetch $default from origin"
 trunk="$default"
 if config="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
   # Read the setting as the scripts that source the config would, CRLF line endings included.
