@@ -120,11 +120,13 @@ else
     if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null; then echo "$locks/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
+  amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
+    | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
+  # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
+  newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
   if [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
-      | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
@@ -160,26 +162,40 @@ else
     done
     printf '%s\n' "$ids"
   }
-  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
-  verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
+  # A verdict line: factory-verdict: <pass|fail|human> <commit> <lock>. $judged is the lock that it names, or
+  # nothing for a line of the old form, with no lock. The newest line for the head counts.
+  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' \
+    | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
+  read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
     now="$(patch "$head")"
     # No id, no carry-over: two patches that git can't name aren't the same patch.
     if [ -z "$now" ]; then
       echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
     else
-      while read -r _ v sha; do
+      # The newest verdict for the same patch carries over, and only if it names the newest lock.
+      while read -r _ v sha lock; do
         git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
-        [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
+        [ "$(patch "$sha")" = "$now" ] || continue
+        [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
+        break
       done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
     fi
   fi
-  case "$verdict" in
-    pass) ;;
-    human) ask "verifier says this needs a person" ;;
-    "") no "no verdict for $head: run verify-pr" ;;
-    *) no "verifier said: $verdict" ;;
-  esac
+  # A verdict counts only if it names the newest lock on origin: the verifier judged no lock that came after it.
+  if [ -z "$verdict" ]; then no "no verdict for $head: run verify-pr"
+  elif [ -z "$judged" ]; then no "the verdict names no lock: run verify-pr"
+  elif [ "$judged" = "$newest" ]; then
+    case "$verdict" in
+      pass) ;;
+      human) ask "verifier says this needs a person" ;;
+      *) no "verifier said: $verdict" ;;
+    esac
+  elif grep -qxF -- "$judged" <<<"$tag"$'\n'"$amends"; then
+    no "the verdict judged $judged, and $newest is newer: run verify-pr"
+  else
+    no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
+  fi
 
   [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
   grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"

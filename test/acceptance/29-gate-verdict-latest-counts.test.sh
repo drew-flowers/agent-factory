@@ -6,10 +6,10 @@
 source "$(dirname "$0")/../lib/factory.sh"
 fx_repo main on
 fx_pr 5 9
-fx_verdicts 9 "factory-verdict: fail $HEAD_SHA" "factory-verdict: pass $HEAD_SHA"
+fx_verdicts 9 "factory-verdict: fail $HEAD_SHA acceptance/5" "factory-verdict: pass $HEAD_SHA acceptance/5"
 fx_gate 9 --dry-run
 expect_status 0
 expect_line "GATE: WOULD MERGE into main"
-fx_verdicts 9 "factory-verdict: pass $HEAD_SHA" "factory-verdict: fail $HEAD_SHA"
+fx_verdicts 9 "factory-verdict: pass $HEAD_SHA acceptance/5" "factory-verdict: fail $HEAD_SHA acceptance/5"
 fx_gate 9 --dry-run
 expect_one_refusal "- verifier said: fail"

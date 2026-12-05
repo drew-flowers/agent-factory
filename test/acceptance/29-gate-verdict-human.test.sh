@@ -5,7 +5,7 @@
 source "$(dirname "$0")/../lib/factory.sh"
 fx_repo main on
 fx_pr 5 9
-fx_verdicts 9 "factory-verdict: human $HEAD_SHA"
+fx_verdicts 9 "factory-verdict: human $HEAD_SHA acceptance/5"
 fx_gate 9 --dry-run
 expect_status 2
 expect_line "GATE: NEEDS OWNER"
