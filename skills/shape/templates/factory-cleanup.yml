@@ -1,6 +1,7 @@
 # Deletes branches that Claude Code cloud sessions can't: the head branch of each merged issue PR, and the old
 # branches acceptance/<N> and acceptance/<N>.<k> that locked closed issues' tests before tags. It never touches a tag.
-# It also clears factory:review and factory:in-progress from the issue a merged issue-<N>-... branch belongs to.
+# It also clears factory:review, factory:in-progress and factory:needs-human from the issue a merged issue-<N>-...
+# branch belongs to, and closes that issue when the PR merged into a branch that isn't the default branch.
 # It runs on pull_request_target, so GitHub runs the base branch's copy of this file, not the PR's.
 name: factory-cleanup
 on:
@@ -29,10 +30,17 @@ jobs:
           if jq -e '.pull_request.head.repo.full_name == .repository.full_name' "$ev" >/dev/null \
              && [[ "$head" =~ ^issue-([0-9]+)- ]]; then
             n="${BASH_REMATCH[1]}"
-            # The issue's work labels. A label the issue doesn't have is fine.
-            for l in factory:review factory:in-progress; do
+            # The issue's work labels, and factory:needs-human. A label the issue doesn't have is fine.
+            for l in factory:review factory:in-progress factory:needs-human; do
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$n/labels/$l" >/dev/null 2>&1 && echo "removed $l from #$n"
             done
+            # GitHub closes the issue itself only on a merge into the default branch.
+            base="$(jq -r '.pull_request.base.ref // ""' "$ev")"
+            default="$(jq -r '.repository.default_branch // ""' "$ev")"
+            if [ -n "$default" ] && [ "$base" != "$default" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed -f state_reason=completed >/dev/null \
+                && echo "closed #$n" || echo "couldn't close #$n"
+            fi
             git push -q origin --delete "refs/heads/$head" && echo "deleted $head" || echo "couldn't delete $head"
           fi
           # Branches that locked tests before lock tags: delete those whose issue is closed.
