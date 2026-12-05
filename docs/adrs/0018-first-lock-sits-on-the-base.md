@@ -29,4 +29,4 @@ The owner decided the outcome. The mechanics are the agent's.
 
 ## Status
 
-Accepted.
+Superseded by 0021.

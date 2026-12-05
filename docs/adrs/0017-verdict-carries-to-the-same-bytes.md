@@ -20,4 +20,4 @@ The gate compares patches with white space kept, with `git patch-id --verbatim`.
 
 ## Status
 
-Accepted.
+Superseded by 0020.
