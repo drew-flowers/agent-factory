@@ -34,6 +34,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0019. Guard against mistakes and shortcuts, not a builder that attacks the gate](adrs/0019-guard-against-mistakes-not-attacks.md).
 - [0020. Carry a verdict over only when each changed file is the same](adrs/0020-verdict-carries-to-the-same-files.md).
 - [0021. Make the first lock the first commit of the branch](adrs/0021-first-lock-is-the-first-commit.md).
+- [0022. Take the owner's decision from a `factory-decision:` comment](adrs/0022-owner-decides-with-a-comment.md).
 
 ## Lab findings
 

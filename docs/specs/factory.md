@@ -52,6 +52,13 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
 4. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
+### Escalations
+
+- A builder escalates when it is stuck or the issue is wrong. It posts a comment on the issue that starts with `factory-escalation:`, adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
+- The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
+- A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
+- When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.
+
 ### Cloud sessions
 
 - GitHub's proxy in a cloud session refuses tag pushes, branch deletions and writes to refs through the API. It accepts a push to any branch. So GitHub Actions create the lock tags and delete merged branches. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).
