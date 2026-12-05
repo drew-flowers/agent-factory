@@ -20,7 +20,9 @@ default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD
 # it, or else it's the default branch. test/acceptance/50-gate-and-trunk-sh-agree checks both give the same answer.
 notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
 [ -n "$default" ] || notrunk "origin's HEAD isn't readable"
-git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
+# Every fetch takes --no-tags: with remote.origin.tagOpt=--tags, a fetch also fetches every tag, and fails when
+# the clone has a tag at another commit than origin's (#125). The gate reads the lock tags from origin by itself.
+git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
 trunk="$default"
 if dconfig="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
   # As the scripts that source the config read it, CRLF line endings included. eval, not source <(...), which reads
@@ -39,7 +41,7 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
+git fetch -q --no-tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   || { echo "can't fetch PR $PR" >&2; exit 1; }
 # In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
 # that judges it.
@@ -76,7 +78,7 @@ branch="$(q .head.ref)"
 for _ in 1 2 3 4 5; do
   head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
-  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
 fail=(); human=()
 no() { fail+=("$1"); }
@@ -113,7 +115,7 @@ else
   locks="refs/factory/locks/$run"
   # --no-deref: delete these refs themselves, never a ref that one of them names.
   trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
-  git fetch -q --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
+  git fetch -q --no-tags --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
   # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
@@ -161,7 +163,7 @@ else
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
       no "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
-                          && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
+                          && git fetch -q --no-tags --unshallow origin "$base" 2>/dev/null && on_base; }; } \
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
       no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
     else
@@ -193,7 +195,8 @@ else
   # with 3 lines of context the same line added in another place, between the same 3 lines, has the same id
   # (#131). With each changed file whole, it doesn't, and a rebase onto a change to one of the PR's files needs a
   # fresh verdict. The check below still runs on the new head.
-  # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # patch <commit>: print the id of the commit's patch against the base. Prints nothing and returns 2 if this
+  # git's patch-id refuses --verbatim, and returns 1 for a patch with no id, such as an empty one (#125).
   # -U$whole: context enough for each changed file whole, in one hunk. Not INT_MAX: git adds two contexts as ints.
   # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
   # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
@@ -204,7 +207,7 @@ else
     local from b id ids="" whole=999999999
     from="$(git merge-base "origin/$base" "$1")" || return 1
     for b in '\001' '\002'; do
-      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 2
       [ -n "$id" ] || return 1
       ids="$ids ${id%% *}"
     done
@@ -216,14 +219,15 @@ else
     | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
-    now="$(patch "$head")"
-    # No id, no carry-over: two patches that git can't name aren't the same patch.
-    if [ -z "$now" ]; then
+    now="$(patch "$head")"; got=$?
+    # No id, no carry-over: two patches that git can't name aren't the same patch. Only a git that refuses
+    # --verbatim gets the message: an empty patch has no id with any git.
+    if [ "$got" = 2 ]; then
       echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
-    else
+    elif [ -n "$now" ]; then
       # The newest verdict for the same patch carries over, and only if it names the newest lock.
       while read -r _ v sha lock; do
-        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q --no-tags origin "$sha" 2>/dev/null || continue
         [ "$(patch "$sha")" = "$now" ] || continue
         [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
         break
