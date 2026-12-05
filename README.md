@@ -65,7 +65,7 @@ Then, in your project:
 
 1. Run `/shape <what you want>`. On first run it sets up the factory: `.factory/config`, a test-lock hook, labels and a `## Factory` section in `CLAUDE.md`.
 2. Fill in `.factory/check.sh` with your project's real verification command (build, lint, tests). The whole factory trusts this one command, so make it strict.
-3. Work through the design with `/shape`. It writes `SPEC.md`, a roadmap of milestones, and issues with testable acceptance criteria for the first one.
+3. Work through the design with `/shape`. It writes specs, ADRs and a roadmap of milestones in the `docs/` folder, and the issues for the next milestone, with testable acceptance criteria.
 4. Run `/loop /run-milestone <M>`, and come back to one pull request.
 
 `.factory/config` controls the trunk, auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.

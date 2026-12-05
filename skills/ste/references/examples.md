@@ -66,7 +66,7 @@ The rewrite is longer than the source. It names what "option B" was, puts the as
 
 **Before:**
 
-> Stuck on #14 — criterion 2 says the import should reject files that are too large but doesn't give a number and SPEC.md has nothing either; I've been going with 10MB as it seemed reasonable and tests are locked on that, verifier flagged it as an invented limit, so need a call on whether that's fine or what it should be.
+> Stuck on #14 — criterion 2 says the import should reject files that are too large but doesn't give a number and the spec has nothing either; I've been going with 10MB as it seemed reasonable and tests are locked on that, verifier flagged it as an invented limit, so need a call on whether that's fine or what it should be.
 
 **Flagged:**
 
@@ -80,7 +80,7 @@ The rewrite is longer than the source. It names what "option B" was, puts the as
 
 > **Decision needed on #14: what is the largest file that the import accepts?**
 >
-> Criterion 2 says that the import rejects files that are too large. It gives no size. `SPEC.md` gives no size.
+> Criterion 2 says that the import rejects files that are too large. It gives no size. The spec gives no size.
 >
 > I chose 10 MB because it seemed reasonable. The locked tests use that number.
 >
