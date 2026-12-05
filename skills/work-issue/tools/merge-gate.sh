@@ -139,18 +139,42 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    # The tests come before the code (ADR 0018): the first lock's commit is one commit on top of the base, and it
+    # The tests come before the code (ADR 0021): the first lock's commit is one commit on top of the base, and it
     # changes only files in ACCEPTANCE_DIR. A rebase keeps this true: the tag stays on the old commit, and that
     # commit's parent is still a commit of the base. The lock workflow has the same rule, and this one also
     # covers a tag that someone made by hand. A shallow clone may lack the history that shows where the parent
     # is, so the gate fetches that history before it refuses.
     on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
+    # change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
+    change() {
+      local from
+      from="$(git merge-base "origin/$base" "$1")" || return 1
+      git diff --raw --no-renames --no-abbrev -z "$from" "$1"
+    }
+    # same_change <commit> <commit>: the two commits make the same change, and it isn't empty.
+    same_change() {
+      local a b r=1
+      a="$(mktemp)"; b="$(mktemp)"
+      if change "$1" > "$a" && change "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
+      rm -f "$a" "$b"; return "$r"
+    }
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
       no "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
                           && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
       no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
+    else
+      # The first commit of the branch must be the first lock's commit, or one with the same patch, with each
+      # changed file whole, byte for byte (ADR 0021): a lock commit made on the base, beside a branch that has the
+      # code first, isn't the first commit. A rebase keeps the first commit's patch. The first commit is the
+      # oldest on the line of first parents from the head back to the base, so a merge of the base into the
+      # branch doesn't count. Two patches with each changed file whole are the same when each changed file has
+      # the same mode and blob before and after, so the gate compares those, which needs no patch-id --verbatim.
+      first="$(git rev-list --first-parent "$head" "^origin/$base" | tail -n 1)"
+      if [ -z "$first" ] || ! same_change "$first" "$base_lock^{commit}"; then
+        no "the first commit of the branch isn't the first lock: ${first:-the branch has none}, not $tag or a commit with its patch"
+      fi
     fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
