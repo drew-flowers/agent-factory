@@ -25,7 +25,7 @@ Pick the mode from the text and its reader.
 | Acceptance criteria, out-of-scope lines, bug reproductions | The owner, then a builder and a verifier who see nothing else | strict |
 | Escalation comments, notifications, anything that asks the owner to decide or act | The owner, with no session open | strict |
 | Experiment cards, and the invariants and parameters of a lab handoff | The owner, then `/shape` in a later session | strict |
-| Design playbacks, `SPEC.md` decisions and roadmap, changeset summaries, milestone PR bodies, lab journals | The owner | prose |
+| Design playbacks, specs, ADRs, the roadmap, changeset summaries, milestone PR bodies, lab journals | The owner | prose |
 | READMEs and other documents | Anyone | prose |
 
 **Strict** applies every rule below, including one name for one thing. Use it where a wrong reading gets built or decided on.
@@ -42,7 +42,7 @@ Use neither mode on creative or persuasive writing, where voice is the point.
 
 A rewrite changes only your own words. Leave these exactly as they are:
 
-- **The owner's quoted words.** The intent in `SPEC.md` and `LAB.md`, requests under `## For /shape`, and the symptom in a bug's goal are quoted so the owner can recognise them. If a quote is ambiguous, ask the owner. Don't tidy it.
+- **The owner's quoted words.** The owner's words in `LAB.md` and in a queue issue, and the symptom in a bug's goal, are quoted so the owner can recognise them. If a quote is ambiguous, ask the owner. Don't tidy it.
 - **Criteria of an issue that has started.** Its tests are locked to them, and the verifier judges against them. Collect an unclear criterion for the next `/shape`.
 - **Quoted evidence.** A criterion that a bug breaks, command output, log lines and error messages.
 - **Text that tools or other skills read.** `factory-verdict:` and `factory-flags:` lines, `Closes #N`, label names, the headings of the issue and PR formats, code, commands, paths and identifiers.

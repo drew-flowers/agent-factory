@@ -65,7 +65,7 @@ Don't claim that a text complies with ASD-STE100 on the strength of this skill. 
 The standard was written for a reader who can't ask the author a question: a technician with a manual and an aircraft. The factory has three readers like that.
 
 - **The owner at a gate.** They approve a design or a changeset, and the factory builds from the words they approved.
-- **A builder or a verifier.** Each starts from an issue and `SPEC.md`, with none of the session that wrote them.
+- **A builder or a verifier.** Each starts from an issue and the docs it names, with none of the session that wrote them.
 - **The owner at a milestone review,** who reads flags and escalations written days earlier by agents that are gone.
 
 The standard doesn't cover one thing these readers suffer from: text that depends on a conversation the reader didn't share. The skill's list of long-session habits is this repo's addition, not part of ASD-STE100.
