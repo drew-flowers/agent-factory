@@ -7,6 +7,8 @@
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
+# When it, or the workflow, says to start the branch again from the base, it prints the push that replaces the old
+# branch on origin, with --force-with-lease. It never makes that push itself.
 # With no tag yet, a rerun after code commits asks again for the lock of the branch's first commit, its lock commit.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
@@ -71,7 +73,12 @@ $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
     # A refusal counts only if it comes after the comment: ids grow.
     reply="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
       --jq ".[] | select(.id > $id and (.body | startswith(\"factory-lock refused:\"))) | .body" 2>/dev/null | head -n 20 || true)"
-    if [ -n "$reply" ]; then printf '%s\n' "$reply" >&2; exit 1; fi
+    if [ -n "$reply" ]; then
+      printf '%s\n' "$reply" >&2
+      # A refusal that says to start the branch again is the builder's to fix. Any other is an escalation.
+      if tr -d '\r' <<<"$reply" | LC_ALL=C grep -aqi 'start the branch again'; then restart_push; fi
+      exit 1
+    fi
     [ "$SECONDS" -lt "$end" ] || break
     sleep 3
   done
@@ -135,6 +142,13 @@ fetch_base() {
     || { echo "can't fetch $base, the base branch of issue #$n" >&2; exit 1; }
 }
 
+# restart_push: print, to stderr, the push that replaces the old branch on origin once the builder has started it
+# again from the base, because a plain push is refused on origin when the old branch is there.
+restart_push() {
+  echo "Then replace the old branch on origin before you run lock-tests.sh again:" >&2
+  echo "  git push --force-with-lease origin $branch" >&2
+}
+
 # first_on_base <commit>: the tests come before the code (ADR 0018), so a first lock's commit is one commit on top
 # of the base, and the lock workflow refuses any other. <commit> is where the lock's commit goes. Exit 1, with
 # nothing committed, pushed or posted, if it has a commit that the base lacks. The base is the branch that the
@@ -145,6 +159,7 @@ first_on_base() {
   git reset -q -- "$ACCEPTANCE_DIR"
   echo "$branch has a commit that $base lacks, so its tests wouldn't come before the code." >&2
   echo "Start the branch again from $base: keep the tests, lock them, and only then commit code." >&2
+  restart_push
   exit 1
 }
 
@@ -164,6 +179,7 @@ only_tests() {
   printf '  %s\n' "${files[@]}" >&2
   echo "A first lock may change only the tests. Start the branch again from its base: keep the tests, lock them," \
     "and only then commit code." >&2
+  restart_push
   exit 1
 }
 
