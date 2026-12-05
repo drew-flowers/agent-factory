@@ -12,7 +12,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 ## Workflow
 
-1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If your brief holds an escalation and the owner's decision on it, the decision answers the escalation: build what it says, within the issue. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin
@@ -45,14 +45,16 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
 
-   **On a pass**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
+   A `human` verdict goes to the gate, as a pass does: the gate sends the PR to the owner, or flags it in a milestone.
+
+   **On a pass or a `human` verdict**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
    **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
 
-7. **Escalate** when stuck, or when the issue is wrong: comment on the issue with what happened and what decision is needed, add `factory:needs-human`, and stop. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The comment says what happened and what decision is needed. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
    Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
