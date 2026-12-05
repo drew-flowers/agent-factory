@@ -78,9 +78,9 @@ fx_state() {
 
 # fx_pr <issue> <pr> [base]
 # A ready PR: branch issue-<issue>-change from base, locked acceptance tests, then an implementation.
-# Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head commit.
-# The tests are locked with a lock tag acceptance/<issue>. FX_LOCK, which old tests set to branch or tag, makes no
-# difference since locks became tags (#60).
+# Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head commit, which names the
+# lock. The tests are locked with a lock tag acceptance/<issue>. FX_LOCK, which old tests set to branch or tag,
+# makes no difference since locks became tags (#60).
 # Sets BRANCH and HEAD_SHA.
 fx_pr() {
   local n="$1" pr="$2" base="${3:-main}" lock
@@ -113,20 +113,31 @@ fx_write_test() {
 # fx_commit_here <message>: commit every change in the clone on the current branch, without pushing.
 fx_commit_here() { g add -A; g commit -q -m "$1"; }
 
+# fx_newest_lock <issue>: print the name of the issue's newest lock on origin, as a verdict names it (#122): the
+# amendment tag acceptance/<issue>.<k> with the highest <k>, or acceptance/<issue> when origin has no amendment.
+fx_newest_lock() {
+  local newest
+  newest="$(git -C "$ORIGIN" for-each-ref --format='%(refname)' "refs/tags/acceptance/$1.*" \
+    | sed 's#^refs/tags/##' | grep -E "^acceptance/$1\.[0-9]+$" | sort -t. -k2 -n | tail -n 1)"
+  echo "${newest:-acceptance/$1}"
+}
+
 # fx_pr_open <issue> <pr> [base]: push the current branch, and open PR <pr> for its head on the fake GitHub.
-# Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head. Sets HEAD_SHA.
+# Issue <issue> is risk:low with no milestone, and the PR has a pass verdict for its head, which names the
+# issue's newest lock on origin at this moment. Sets HEAD_SHA.
 fx_pr_open() {
   local n="$1" pr="$2" base="${3:-main}"
   g push -q -u origin "$BRANCH"
   HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
   git -C "$ORIGIN" update-ref "refs/pull/$pr/head" "$HEAD_SHA" || fail "update-ref"
   g switch -q --detach "origin/$base"
-  fx_state --arg n "$n" --arg pr "$pr" --arg base "$base" --arg br "$BRANCH" --arg sha "$HEAD_SHA" '
+  fx_state --arg n "$n" --arg pr "$pr" --arg base "$base" --arg br "$BRANCH" --arg sha "$HEAD_SHA" \
+    --arg lock "$(fx_newest_lock "$n")" '
     .pulls[$pr] = {number: ($pr|tonumber), state: "open", draft: false, merged: false,
                    body: "Closes #\($n)", head: {ref: $br, sha: $sha}, base: {ref: $base}}
     | .issues[$n] = {number: ($n|tonumber), state: "open", state_reason: null,
                      labels: [{name: "risk:low"}, {name: "factory:review"}], milestone: null}
-    | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha)"}]'
+    | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha) \($lock)"}]'
 }
 
 # fx_gate <pr> [args...]: run the gate in the clone. Sets STATUS; the output is in $OUT.
@@ -380,8 +391,8 @@ fx_pr_stale_head() {
   g push -q origin "$BRANCH"
   HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
   g switch -q --detach origin/main
-  fx_state --arg pr "$2" --arg sha "$HEAD_SHA" \
-    '.pulls[$pr].head.sha = $sha | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha)"}]'
+  fx_state --arg pr "$2" --arg sha "$HEAD_SHA" --arg lock "$(fx_newest_lock "$1")" \
+    '.pulls[$pr].head.sha = $sha | .comments[$pr] = [{id: 1, body: "factory-verdict: pass \($sha) \($lock)"}]'
 }
 
 # now_ms: the time in milliseconds.

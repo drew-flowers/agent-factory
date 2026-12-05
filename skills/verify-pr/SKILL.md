@@ -31,10 +31,12 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 7. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
-   factory-verdict: <pass|fail|human> <full-commit-sha>
+   factory-verdict: <pass|fail|human> <full-commit-sha> <lock>
    ```
 
-   Above that line, list each criterion with its evidence and any findings with a file and line.
+   `<lock>` is the newest lock on origin that you judged: the latest amendment from step 5, or `acceptance/<N>` if there is none.
+
+   Above the verdict line, list each criterion with its evidence and any findings with a file and line.
 
    - **pass**: every criterion is proven and nothing blocks it.
    - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
