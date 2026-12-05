@@ -7,18 +7,19 @@
 # A FACTORY_LOCK_WAIT with a leading zero, such as 08, is a number of seconds, not an error.
 source "$(dirname "$0")/../lib/factory.sh"
 lock_comments() { fx_comments 5 | jq -r 'split("\n")[0]' | grep -c '^factory-lock: ' || true; }
-no_issue() { fx_state 'del(.issues["5"])'; }
+# no_comment: GitHub refuses a new comment on issue 5, and still answers every other call.
+no_comment() { export FAKE_GH_FAIL='^POST .*/issues/5/comments$'; }
 
 # The first lock's comment fails.
 ( source "$(dirname "$0")/../lib/factory.sh"
   fx_repo main on
   fx_issue_branch 5
   fx_write_test 5 'exit 0'
-  no_issue
+  no_comment
   fx_lock
   expect_status 1
   expect_output "run lock-tests.sh again"
-  fx_issue 5
+  unset FAKE_GH_FAIL
   fx_lock
   expect_status 0
   expect_line "locked: acceptance/5"
@@ -35,12 +36,12 @@ no_issue() { fx_state 'del(.issues["5"])'; }
   fx_lock --amend "the test is wrong"
   expect_status 0
   fx_write_test 5 'exit 0 # fixed'
-  no_issue
+  no_comment
   fx_lock
   expect_status 1
   [ -e "$(git -C "$WORK" rev-parse --path-format=absolute --git-path factory-amend-5)" ] \
     || fail "a relock whose comment failed locked the tests again"
-  fx_issue 5
+  unset FAKE_GH_FAIL
   fx_lock
   expect_status 0
   expect_line "locked: acceptance/5.1"

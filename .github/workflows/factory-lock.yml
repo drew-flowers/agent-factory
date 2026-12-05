@@ -2,8 +2,10 @@
 # lock-tests.sh comments `factory-lock: <commit>` on the issue, and this workflow tags that commit
 # acceptance/<N>, or the next free acceptance/<N>.<k> for an amendment. GitHub runs issue_comment workflows from
 # the default branch's copy, so an issue branch can't change this file.
-# It checks only what nothing later catches: the author has write access, the commit is on origin, and the tag
-# is new. It never moves a tag. The gate checks the rest. A refusal is a reply that starts "factory-lock refused:".
+# It checks that the author has write access, that the commit is on origin, and that the tag is new. It never
+# moves a tag. For a first lock, it also checks that the tests come before the code, so that a builder learns it
+# before the code is written and not at the gate (ADR 0018). The gate checks the rest. A refusal is a reply that
+# starts "factory-lock refused:".
 name: factory-lock
 on:
   issue_comment:
@@ -50,6 +52,34 @@ jobs:
             k=1
             while grep -qxF "acceptance/$n.$k" <<<"$tags"; do k=$((k + 1)); done
             tag="acceptance/$n.$k"
+          fi
+          # A first lock comes before the code (ADR 0018): its commit is one commit on top of the base, and it
+          # changes only files in ACCEPTANCE_DIR. The base is the branch that the issue's PR targets: milestone-<M>,
+          # or the trunk, which BASE_BRANCH names in .factory/config on the default branch. An amendment comes
+          # after code, so the rule isn't for it.
+          if [ "$tag" = "acceptance/$n" ]; then
+            # conf <branch> <setting>: print the setting from the branch's .factory/config, as the gate reads it.
+            conf() {
+              (set +u; eval "$(git show "refs/remotes/origin/$1:.factory/config" 2>/dev/null | sed $'s/\r$//')" >/dev/null 2>&1
+               eval "printf '%s' \"\$$2\"")
+            }
+            # get <branch>: fetch the branch from origin. The checkout holds only the default branch's newest
+            # commit, and the rule reads the history, so the first fetch also gets all that the checkout lacks.
+            deepen=""; [ "$(git rev-parse --is-shallow-repository)" != true ] || deepen=--unshallow
+            get() { git fetch -q $deepen origin "+refs/heads/$1:refs/remotes/origin/$1" 2>/dev/null && deepen=""; }
+            default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
+            { [ -n "$default" ] && get "$default"; } || refuse "couldn't fetch the default branch. Comment again."
+            trunk="$(conf "$default" BASE_BRANCH)"; trunk="${trunk:-$default}"
+            m="$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '.milestone.number // empty' 2>/dev/null)" \
+              || refuse "couldn't read issue #$n. Comment again."
+            base="$trunk"; [ -z "$m" ] || base="milestone-$m"
+            { get "$trunk" && get "$base"; } || refuse "origin has no branch \`$base\`, and issue #$n's PR targets it."
+            dir="$(conf "$trunk" ACCEPTANCE_DIR)"
+            again="Start the branch again from \`$base\`, and lock the tests before you commit any code."
+            { parent="$(git rev-parse -q --verify "$commit^")" && git merge-base --is-ancestor "$parent" "refs/remotes/origin/$base"; } \
+              || refuse "the tests must come before the code, and $commit isn't one commit on top of \`$base\`. $again"
+            { [ -n "$dir" ] && git diff --quiet "$parent" "$commit" -- . ":(exclude,literal)$dir"; } \
+              || refuse "a first lock's commit may change only files in \`$dir\`, and $commit changes others. $again"
           fi
           # Without --force, git refuses to move a tag that exists.
           git push -q origin "$commit:refs/tags/$tag" || refuse "couldn't create $tag. Another lock may have taken it: comment again."

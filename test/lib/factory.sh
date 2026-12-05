@@ -59,6 +59,8 @@ fx_repo() {
   g commit -q -m "Start"
   g push -q -u origin "$default"
   echo '{"pulls": {}, "issues": {}, "comments": {}, "permissions": {"builder": "write"}}' > "$FAKE_GH_STATE"
+  # The log exists from the start, so a test that counts calls in it reads 0 before the first call, not an error.
+  : > "$FAKE_GH_LOG"
   # A factory-lock comment runs the lock workflow, as GitHub Actions does. See gh.py.
   export FAKE_GH_ACTIONS="$LOCK_WORKFLOW" FAKE_GH_ACTIONS_LOG="$FX/actions.log"
 }
