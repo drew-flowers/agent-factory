@@ -137,6 +137,8 @@ The comparison covers the facts it varies. It doesn't vary the lock's contents, 
 
 ## Reproduce
 
+These commands run against `master` at `0df0123`, the commit that the lab examined. Milestone 5 changed the verdict line, so `scenario.bash` and `differ.py` don't give the same results on later commits.
+
 From the checkout's root, with `tlc` and `lean` on the `PATH`:
 
 ```bash

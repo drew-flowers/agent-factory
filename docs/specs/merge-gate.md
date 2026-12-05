@@ -20,6 +20,8 @@
 ### Proof of a pass
 
 - The gate gives the check a file path in `FACTORY_RESULTS`, outside the checkout. The check writes one line per test file: `pass <path>` or `fail <path>`. A `fail` line beats a `pass` line. See [ADR 0007](../adrs/0007-check-reports-each-test.md).
+- A path in the results file is relative to the checkout root, such as `test/acceptance/5.test.sh`.
+- A test file gets a `pass` line only if every test in it ran and passed.
 - The gate refuses unless every locked test has a `pass` line. If the check writes no results, the gate refuses.
 - `ACCEPTANCE_TESTS` in `.factory/config` is a regex for which locked files are tests, so fixtures need no result. By default, every locked file is a test.
 - A step of the check that isn't a test, such as shellcheck, writes `fail <step>` when it fails. The gate ignores those lines.
