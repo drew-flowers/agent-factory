@@ -117,14 +117,23 @@ else
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
   # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
-    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null; then echo "$locks/$1"; fi
+    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null 2>&1; then echo "$locks/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
   # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
-  if [ -z "$base_lock" ]; then
+  # A lock tag on origin must lead to a commit, maybe through annotated tags. A tag at a blob or a tree has no
+  # tests to compare, and without this rule git would read the locked tests from the clone's index (#126).
+  notcommit=""
+  for t in $tag $amends; do
+    if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
+    then no "lock tag $t on origin isn't a commit"; notcommit=1
+    fi
+  done
+  if [ -n "$notcommit" ]; then :
+  elif [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
