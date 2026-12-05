@@ -5,6 +5,7 @@
 # push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default) for the tag: a refusal from the workflow stops
 # with exit 1, and no answer only warns, because the gate checks the tag later anyway.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
+# A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
@@ -13,6 +14,7 @@ WAIT="${FACTORY_LOCK_WAIT:-180}"
 [[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
 WAIT=$((10#$WAIT)) # 10#, so a leading zero doesn't make it octal
 MAX_AMENDMENTS=2
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)"
 # eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
 # because BSD sed reads \r as r.
@@ -114,6 +116,24 @@ check_first() {
   fi
 }
 
+# first_on_base <commit>: the tests come before the code (ADR 0018), so a first lock's commit is one commit on top
+# of the base, and the lock workflow refuses any other. <commit> is where the lock's commit goes. Exit 1, with
+# nothing committed, pushed or posted, if it has a commit that the base lacks. The base is the branch that the
+# issue's PR targets: milestone-<M>, or the trunk.
+first_on_base() {
+  local m base
+  m="$(gh api "repos/{owner}/{repo}/issues/$n" --jq '.milestone.number // empty')" \
+    || { echo "can't read issue #$n to find its base branch" >&2; exit 1; }
+  if [ -n "$m" ]; then base="milestone-$m"; else base="$(bash "$tools/trunk.sh")" || exit 1; fi
+  git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" \
+    || { echo "can't fetch $base, the base branch of issue #$n" >&2; exit 1; }
+  [ "$(git rev-list --count "$1" --not "refs/remotes/origin/$base")" != 0 ] || return 0
+  git reset -q -- "$ACCEPTANCE_DIR"
+  echo "$branch has a commit that $base lacks, so its tests wouldn't come before the code." >&2
+  echo "Start the branch again from $base: keep the tests, lock them, and only then commit code." >&2
+  exit 1
+}
+
 if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
@@ -137,9 +157,12 @@ if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
   if [ -z "$head_tagged" ] && [ "$subject" = "Amend acceptance tests for #$n" ] && [ -n "$locked" ]; then
     push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
   elif [ -z "$head_tagged" ] && [ "$subject" = "Add acceptance tests for #$n" ] && [ -z "$locked" ]; then
+    first_on_base HEAD^
     push_lock "$lock"
   fi
-  echo "no changes to the tests in $ACCEPTANCE_DIR" >&2; exit 1
+  echo "no changes to the tests in $ACCEPTANCE_DIR" >&2
+  [ -n "$locked" ] || first_on_base HEAD
+  exit 1
 fi
 
 if [ -e "$marker" ]; then
@@ -151,6 +174,7 @@ if [ -e "$marker" ]; then
 fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
+first_on_base HEAD
 check_first
 git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"

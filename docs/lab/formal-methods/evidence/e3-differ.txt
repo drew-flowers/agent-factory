@@ -1,0 +1,13 @@
+$ python3 docs/lab/formal-methods/differ.py
+3840 of 3840 scenarios; the model and the script disagree on 0
+the script's outcomes: merged 50, needsOwner 46, notReady 3744
+
+Controls: a sample of 300 scenarios (seed 3), with one rule changed in the model first.
+
+$ MUTATE='need f.riskLow .notRiskLow ==> need true .notRiskLow' python3 docs/lab/formal-methods/differ.py 300 3
+300 of 3840 scenarios; the model and the script disagree on 6
+the script's outcomes: merged 6, notReady 294
+
+$ MUTATE='| "going" => [.going] ==> | "going" => [.ended true]' python3 docs/lab/formal-methods/differ.py 300 3
+300 of 3840 scenarios; the model and the script disagree on 73
+the script's outcomes: merged 6, notReady 294

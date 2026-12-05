@@ -11,7 +11,7 @@ fx_commit_here "A different change"
 g push -q origin other
 other="$(git -C "$WORK" rev-parse HEAD)"
 g switch -q --detach origin/main
-fx_verdicts 9 "factory-verdict: pass $other"
+fx_verdicts 9 "factory-verdict: pass $other acceptance/5"
 fx_gate 9 --dry-run
 expect_one_refusal "- no verdict for $HEAD_SHA: run verify-pr"
 grep -F "verdict carried" "$OUT" >/dev/null && fail "the gate carried the verdict from a different patch"

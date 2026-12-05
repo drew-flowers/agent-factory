@@ -39,7 +39,7 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q --tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
+git fetch -q origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   || { echo "can't fetch PR $PR" >&2; exit 1; }
 # In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
 # that judges it.
@@ -100,20 +100,49 @@ else
   # Paths come unquoted (core.quotePath=false), as the check names them, even with characters outside ASCII.
   # Locks are tags: acceptance/<N>, then acceptance/<N>.1 and .2 for fixed tests, which the verifier judges.
   # The lock workflow creates them. A branch of the same name isn't a lock.
-  # lockref <name>: the lock tag of that name, by its full name, or nothing.
+  # Only a lock tag on origin counts (ADR 0015). Each run fetches origin's lock tags into refs of the gate's own,
+  # under $locks, and reads only those, so a tag that the clone made, moved or kept isn't a lock, and the gate
+  # moves and deletes none of the clone's tags. $locks is new for each run, and nobody can know its name before
+  # the run, so the only refs under it are the ones that this fetch writes. One name for every run isn't safe:
+  # git fetch doesn't write to a symbolic ref and --prune doesn't delete one, so a symbolic ref that someone left
+  # there would stay, as a lock that origin doesn't have or in place of one that it has. The gate deletes its
+  # refs when it exits. The empty --refmap stops a tag refspec in the clone's settings from also writing what
+  # this fetches over the clone's tags.
+  run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
+  locks="refs/factory/locks/$run"
+  # --no-deref: delete these refs themselves, never a ref that one of them names.
+  trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
+  git fetch -q --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
+    || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
+  # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
-    if git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then echo "refs/tags/$1"; fi
+    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null; then echo "$locks/$1"; fi
   }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
+  amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
+    | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
+  # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
+  newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
   if [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
-    amends="$(git for-each-ref --format='%(refname)' "refs/tags/$tag.*" \
-      | sed 's#^refs/tags/##' | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    [ -n "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ] || no "$tag adds no acceptance tests"
+    # The tests come before the code (ADR 0018): the first lock's commit is one commit on top of the base, and it
+    # changes only files in ACCEPTANCE_DIR. A rebase keeps this true: the tag stays on the old commit, and that
+    # commit's parent is still a commit of the base. The lock workflow has the same rule, and this one also
+    # covers a tag that someone made by hand. A shallow clone may lack the history that shows where the parent
+    # is, so the gate fetches that history before it refuses.
+    on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
+    if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
+      no "$tag adds no acceptance tests"
+    elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
+                          && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
+        || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
+      no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
+    fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     # Compare file contents, not history: rebasing rewrites the tagged commits.
     while IFS= read -r f; do
@@ -125,25 +154,60 @@ else
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 
-  # A verdict counts for the head it names, or for an earlier head with the same patch: a rebase that
-  # only moved the base changes the commit but not what the verifier judged. Context lines count, so a
-  # rebase onto neighbouring changes needs a fresh verdict. The check below still runs on the new head.
-  patch() { git diff "$(git merge-base "origin/$base" "$1")" "$1" | git patch-id --stable | awk '{print $1}'; }
-  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}$')"
-  verdict="$(grep -E " $head$" <<<"$verdicts" | tail -1 | awk '{print $2}')"
+  # A verdict counts for the head it names, or for an earlier head with the same patch, byte for byte, white space
+  # included (ADR 0017): a rebase that only moved the base changes the commit but not what the verifier judged.
+  # Context lines count, so a rebase onto neighbouring changes needs a fresh verdict. The check below still runs
+  # on the new head.
+  # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
+  # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
+  # late. So the id is two ids from git patch-id: one of the patch with byte 1 in place of each NUL, and one with
+  # byte 2. Two lines that differ in any byte differ in one of the two. LC_ALL=C: BSD tr stops at bytes that
+  # aren't valid in the locale's encoding.
+  patch() {
+    local from b id ids=""
+    from="$(git merge-base "origin/$base" "$1")" || return 1
+    for b in '\001' '\002'; do
+      id="$(git diff "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      [ -n "$id" ] || return 1
+      ids="$ids ${id%% *}"
+    done
+    printf '%s\n' "$ids"
+  }
+  # A verdict line: factory-verdict: <pass|fail|human> <commit> <lock>. $judged is the lock that it names, or
+  # nothing for a line of the old form, with no lock. The newest line for the head counts.
+  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' \
+    | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
+  read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
     now="$(patch "$head")"
-    while read -r _ v sha; do
-      git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
-      [ "$(patch "$sha")" = "$now" ] && { verdict="$v"; echo "verdict carried from $sha: same patch"; break; }
-    done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
+    # No id, no carry-over: two patches that git can't name aren't the same patch.
+    if [ -z "$now" ]; then
+      echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
+    else
+      # The newest verdict for the same patch carries over, and only if it names the newest lock.
+      while read -r _ v sha lock; do
+        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+        [ "$(patch "$sha")" = "$now" ] || continue
+        [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
+        break
+      done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts") # tac, which macOS lacks
+    fi
   fi
-  case "$verdict" in
-    pass) ;;
-    human) ask "verifier says this needs a person" ;;
-    "") no "no verdict for $head: run verify-pr" ;;
-    *) no "verifier said: $verdict" ;;
-  esac
+  # A verdict counts only if it names the newest lock on origin: the verifier judged no lock that came after it.
+  if [ -z "$verdict" ]; then no "no verdict for $head: run verify-pr"
+  elif [ -z "$judged" ]; then no "the verdict names no lock: run verify-pr"
+  elif [ "$judged" = "$newest" ]; then
+    case "$verdict" in
+      pass) ;;
+      human) ask "verifier says this needs a person" ;;
+      *) no "verifier said: $verdict" ;;
+    esac
+  elif grep -qxF -- "$judged" <<<"$tag"$'\n'"$amends"; then
+    no "the verdict judged $judged, and $newest is newer: run verify-pr"
+  else
+    no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
+  fi
 
   [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
   grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"

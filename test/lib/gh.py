@@ -8,6 +8,7 @@ Environment:
   FAKE_GH_LOG     each call is appended here as one JSON line: {"method", "path", "fields"}
   FAKE_GH_ORIGIN  the bare repo that plays GitHub's copy; deleting a branch deletes it there
   FAKE_GH_LOGIN   the login that posts comments, "builder" if unset
+  FAKE_GH_FAIL    a regex: a call whose "<METHOD> <path>" it matches fails, as when GitHub can't be reached
   FAKE_GH_ACTIONS a workflow file to run as GitHub Actions does for issue_comment: when a comment on an issue
                   (not a PR) starts "factory-lock:", run the workflow's step that reads GITHUB_EVENT_PATH, in a
                   fresh clone of FAKE_GH_ORIGIN, before the POST returns. Unset or empty: no workflow runs.
@@ -319,6 +320,8 @@ def main():
     if LOG:
         with open(LOG, "a") as f:
             f.write(json.dumps({"method": method, "path": path, "fields": fields}) + "\n")
+    if os.environ.get("FAKE_GH_FAIL") and re.search(os.environ["FAKE_GH_FAIL"], f"{method} {path}"):
+        die("gh: fake gh fails this call (HTTP 500)")
     s = load()
     out = []
     page_no = int((urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("page") or ["1"])[0])
