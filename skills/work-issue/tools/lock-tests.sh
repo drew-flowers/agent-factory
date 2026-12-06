@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Commit the issue's acceptance tests, push the issue branch, and comment "factory-lock: <commit>" on the issue.
 # The factory-lock workflow then tags that commit acceptance/<N>, or acceptance/<N>.<k> for an amendment, which
-# locks the tests for the rest of the issue. A comment, not a tag push, because Claude Code cloud sessions can't
-# push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the
-# workflow stops with exit 1, and no answer only warns, because the gate checks the tag later anyway.
+# locks the tests for the rest of the issue. A comment, not a tag push: ADR 0005.
+# Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the workflow
+# stops with exit 1, and no answer only warns.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
@@ -16,33 +16,25 @@
 set -eu
 WAIT="${FACTORY_LOCK_WAIT:-180}"
 [[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
-# More than 9 digits after any leading zeros would overflow, and could wrap to a wait that gives up at once, so they
-# mean 999999999. 10#, so a leading zero doesn't make it octal.
 WAIT="${WAIT#"${WAIT%%[!0]*}"}"; [ "${#WAIT}" -le 9 ] || WAIT=999999999; WAIT=$((10#${WAIT:-0}))
 MAX_AMENDMENTS=2
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)"
-# eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
-# because BSD sed reads \r as r.
 eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current)"
 [[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
-# Per checkout, so worktrees don't share it. The hook allows edits to the tests while it exists.
 marker="$(git rev-parse --git-path "factory-amend-$n")"
 
-# The issue's lock tags on origin, one name a line. Ask origin, because a fresh clone may not have fetched
-# another session's lock, and a tag made by hand counts too.
 remote="$(git ls-remote --tags origin)" || { echo "can't read origin's tags" >&2; exit 1; }
 locks="$(awk '{print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
   | grep -E "^acceptance/$n(\.[0-9]+)?$" | sort -u || true)"
 locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
 amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
-# push_lock <tag> [reason]: push the issue branch, comment "factory-lock: <HEAD>" on the issue, with the reason on
-# the lines after it, and wait for the workflow to create <tag>. Exits. If an earlier run already posted that
-# comment, wait for its tag instead of asking again, so a second comment can't make a second tag.
-# git config, not "push -u" or "branch --set-upstream-to", which fails in a shallow or single-branch clone.
+# push_lock <tag> [reason]: push the issue branch, set it to track itself on origin, comment "factory-lock: <HEAD>"
+# on the issue, with the reason on the lines after it, and wait for the workflow to create <tag>. Exits. If an
+# earlier run already posted that comment, wait for its tag instead of asking again.
 push_lock() {
   git push -q origin "$branch"
   git config "branch.$branch.remote" origin
@@ -52,7 +44,7 @@ push_lock() {
 
 # ask_lock <commit> <again> <tag> [reason]: comment "factory-lock: <commit>" on the issue, with the reason on the
 # lines after it, and wait for the workflow to create <tag>, as push_lock does. Exits. With <again> not empty, it
-# posts the comment even if an earlier run posted one, because that one got no answer.
+# posts the comment even if an earlier run posted one.
 ask_lock() {
   local sha="$1" again="$2" tag="$3" id="" reply
   shift 2
@@ -67,17 +59,14 @@ $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
       || { echo "couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
     echo "asked for $tag at $sha, in a comment on issue #$n"
   fi
-  # The comment is posted, so the amendment is done: the hook blocks edits to the tests again.
   rm -f "$marker"
   local end=$((SECONDS + WAIT))
   while :; do
     if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then echo "locked: $tag"; exit 0; fi
-    # A refusal counts only if it comes after the comment: ids grow.
     reply="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
       --jq ".[] | select(.id > $id and (.body | startswith(\"factory-lock refused:\"))) | .body" 2>/dev/null | head -n 20 || true)"
     if [ -n "$reply" ]; then
       printf '%s\n' "$reply" >&2
-      # A refusal that says to start the branch again is the builder's to fix. Any other is an escalation.
       if tr -d '\r' <<<"$reply" | LC_ALL=C grep -aqi 'start the branch again'; then restart_push; fi
       exit 1
     fi
@@ -89,9 +78,8 @@ $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
   exit 0
 }
 
-# clean_reason: print stdin without any Co-Authored-By: line, so the lock commits don't name a model or anyone
-# else. Fail if nothing but white space is left. -a, so a byte that isn't valid UTF-8 doesn't make grep treat
-# the reason as binary and print nothing.
+# clean_reason: print stdin without any Co-Authored-By: line. Fail if nothing but white space is left. A line that
+# isn't valid UTF-8 is still text.
 clean_reason() {
   local r
   r="$(grep -aviE '^[[:space:]]*Co-Authored-By:' || true)"
@@ -100,18 +88,18 @@ clean_reason() {
   printf '%s\n' "$r"
 }
 
-# check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
-# with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
-# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail: their work isn't done.
 # is_new <path> <new test>...: <path> is one of the new tests.
 is_new() {
   local p="$1" f; shift
   for f in "$@"; do [ "$f" != "$p" ] || return 0; done
   return 1
 }
+
+# check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
+# with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
+# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail: ADR 0010.
 check_first() {
   local new=() f rdir results line bad=""
-  # -z, because git quotes a name with a quote, backslash, tab or newline in it, even with core.quotePath off.
   while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
   rdir="$(mktemp -d)"; results="$rdir/results"
   echo "running the check before locking: .factory/check.sh"
@@ -121,7 +109,6 @@ check_first() {
     echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2
     exit 1
   fi
-  # || [ -n "$line" ]: read fails on a last line with no newline, but that line counts too.
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in "fail "*) is_new "${line#fail }" ${new[@]+"${new[@]}"} || bad="$bad$line"$'\n' ;; esac
   done < <(LC_ALL=C tr -d '\r' < "$results")
@@ -145,7 +132,7 @@ fetch_base() {
 }
 
 # restart_push: print, to stderr, the push that replaces the old branch on origin once the builder has started it
-# again from the base, because a plain push is refused on origin when the old branch is there.
+# again from the base.
 restart_push() {
   echo "Then replace the old branch on origin before you run lock-tests.sh again:" >&2
   echo "  git push --force-with-lease origin $branch" >&2
@@ -165,10 +152,9 @@ first_on_base() {
   exit 1
 }
 
-# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR, and the lock workflow refuses
-# any other. On a rerun, <commit> may be one made by hand, so check it before it's pushed. Exit 1, with nothing
-# pushed or posted, naming each file outside ACCEPTANCE_DIR that it changes. --no-renames, so a file moved into
-# ACCEPTANCE_DIR counts by its old name. -z, so a name with a quote or other odd character comes out as it is.
+# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR (ADR 0018). Exit 1, with nothing
+# pushed or posted, naming each file outside ACCEPTANCE_DIR that <commit> changes. A file moved into ACCEPTANCE_DIR
+# counts by its old name.
 only_tests() {
   local f files=() s=0 sha
   sha="$(git rev-parse "$1")"
@@ -188,8 +174,8 @@ only_tests() {
 # relock_after_code: an earlier run warned that no tag came, and code was committed since. If the branch's first
 # commit after the base is its lock commit, "Add acceptance tests for #<N>", ask for that lock again, with a new
 # comment even if an earlier run posted one, and exit. Push only if origin's copy of the branch lacks the lock
-# commit, which the workflow needs. Exit 1, with nothing pushed or posted, if the lock commit changes a file
-# outside ACCEPTANCE_DIR. Return if the branch has no lock commit.
+# commit. Exit 1, with nothing pushed or posted, if the lock commit changes a file outside ACCEPTANCE_DIR. Return
+# if the branch has no lock commit.
 relock_after_code() {
   local first
   fetch_base
@@ -218,8 +204,6 @@ fi
 [ -d "$ACCEPTANCE_DIR" ] || { echo "no tests: $ACCEPTANCE_DIR doesn't exist" >&2; exit 1; }
 git add -- "$ACCEPTANCE_DIR"
 if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
-  # A rerun after a run that committed the tests but couldn't comment, or didn't see the tag: if HEAD is this
-  # script's lock commit and no lock tag of the issue points at it, carry on with it.
   subject="$(git log -1 --format=%s)"
   head_tagged=""
   awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
@@ -238,7 +222,6 @@ if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
 fi
 
 if [ -e "$marker" ]; then
-  # The reason is in the commit message, where the verifier reads it.
   reason="$(clean_reason < "$marker")" || exit 1
   check_first
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
