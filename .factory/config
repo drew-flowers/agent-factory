@@ -9,7 +9,7 @@ ACCEPTANCE_DIR=test/acceptance
 # Only the test scripts need a result from the check, not the files they read.
 ACCEPTANCE_TESTS='\.test\.sh$'
 
-# Larger PRs need the owner. Paths matching IGNORE_SIZE don't count towards the limit.
+# Larger PRs need the owner. Files in ACCEPTANCE_DIR and paths matching IGNORE_SIZE don't count towards the limit.
 MAX_LINES=400
 IGNORE_SIZE='(\.lock|\.uid)$'
 

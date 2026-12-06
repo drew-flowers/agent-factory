@@ -98,8 +98,9 @@ suppressions() {
 # tool. An empty SUPPRESSIONS turns the rule off.
 # Markdown outside DOCS_DIR: .md files that the PR adds, so a file it moves counts under its new path. A changed
 # file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
+# Size: the lines changed outside ACCEPTANCE_DIR, in paths that IGNORE_SIZE doesn't match: ADR 0030.
 owner_rules() {
-  local hit="" docs="" sups="" mds="" f lines
+  local hit="" docs="" sups="" mds="" f lines sized
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
@@ -121,7 +122,9 @@ owner_rules() {
     case "$f" in "${DOCS_DIR%/}"/* | "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/*) ;; *.md) mds="$mds$f " ;; esac
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
   [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR): ${mds% }"
-  lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
+  sized=(.); [ -z "${ACCEPTANCE_DIR:-}" ] || sized+=(":(exclude,literal)$ACCEPTANCE_DIR")
+  lines="$(git diff --numstat "origin/$base...$head" -- "${sized[@]}" | grep -vE "$IGNORE_SIZE" \
+    | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
   [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
 
