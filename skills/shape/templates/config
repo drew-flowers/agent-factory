@@ -15,7 +15,7 @@ ACCEPTANCE_DIR=test/acceptance
 # is set: then only for locked files whose path matches this regex, so fixtures and data files need none.
 # ACCEPTANCE_TESTS='\.test\.sh$'
 
-# Larger PRs need the owner. Paths matching IGNORE_SIZE don't count towards the limit.
+# Larger PRs need the owner. Files in ACCEPTANCE_DIR and paths matching IGNORE_SIZE don't count towards the limit.
 MAX_LINES=400
 IGNORE_SIZE='(\.lock|\.uid)$'
 
