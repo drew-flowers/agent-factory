@@ -1,0 +1,19 @@
+ban: (^|[;&|({!]|(then|do|else|exec|xargs|command)[[:space:]])[[:space:]]*(mapfile|readarray)([[:space:]]|$)
+in: \.sh$
+use: a `while IFS= read -r` loop. macOS's bash 3.2 has no mapfile or readarray.
+
+ban: (^|[;&|({!]|(then|do|else|exec|xargs|command)[[:space:]])[[:space:]]*tac([[:space:]]|$)
+in: \.sh$
+use: `awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }'`, or `sort -r` when the lines sort. macOS has no tac.
+
+ban: (^|[;&|({!]|(then|do|else|exec|xargs|command)[[:space:]])[[:space:]]*(source|\.)[[:space:]]+<\(
+in: \.sh$
+use: `eval "$(cmd)"`. On macOS's bash 3.2, source <(...) reads nothing.
+
+ban: (^|[;&|({!]|(then|do|else|exec|xargs|command)[[:space:]])[[:space:]]*sed[[:space:]](([^'"|;&]|'[^']*'|"[^"]*")*[[:space:]])?['"][^'"]*\\r
+in: \.sh$
+use: `sed $'s/\r$//'`, which puts a real CR in the script, or `tr -d '\r'`. BSD sed reads \r as r.
+
+ban: (^|[;&|({!]|(then|do|else|exec|xargs|command)[[:space:]])[[:space:]]*sed[[:space:]](([^'"|;&]|'[^']*'|"[^"]*")*[[:space:]])?['"][^'"]*(s/([^/\\'"]|\\.)*/([^/\\'"]|\\[^n])*\\n|s[|]([^|\\'"]|\\.)*[|]([^|\\'"]|\\[^n])*\\n|s#([^#\\'"]|\\.)*#([^#\\'"]|\\[^n])*\\n|s,([^,\\'"]|\\.)*,([^,\\'"]|\\[^n])*\\n)
+in: \.sh$
+use: awk, as in `awk '{ gsub(/a/, "\n"); print }'`. BSD sed puts n, not a newline, for \n in a replacement.
