@@ -38,14 +38,50 @@ echo "== ste-lint selftest"
 python3 skills/ste/tools/ste-lint.py --selftest || { failed+=("ste-lint selftest"); step_failed ste-lint; }
 
 # Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
+# FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 tests=()
 while IFS= read -r t; do tests+=("$t"); done < <(find test -type f -name '*.test.sh' 2>/dev/null | sort)
 echo "== tests (${#tests[@]})"
+njobs="${FACTORY_CHECK_JOBS:-}"
+if [ -z "$njobs" ]; then
+  njobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null)"
+  case "$njobs" in "" | *[!0123456789]*) njobs=1 ;; esac
+fi
+case "$njobs" in
+  "" | *[!0123456789]*) njobs=0 ;;
+  *) njobs="${njobs#"${njobs%%[!0]*}"}"; [ "${#njobs}" -le 4 ] || njobs=9999; njobs="${njobs:-0}" ;;
+esac
+if [ "$njobs" = 0 ]; then
+  bad="FACTORY_CHECK_JOBS must be a whole number above 0, not: '${FACTORY_CHECK_JOBS:-}'"
+  echo "$bad"; failed+=("$bad"); step_failed tests; tests=()
+fi
+out="$(mktemp -d)" || exit 1
+trap 'rm -rf "$out"' EXIT
+trap 'jobs -p | xargs kill 2>/dev/null; exit 130' INT TERM
 # Each test runs without FACTORY_RESULTS, so a test that runs a check of its own can't write to this run's file.
-for t in ${tests[@]+"${tests[@]}"}; do
-  if (unset FACTORY_RESULTS; bash "$t"); then r=pass; echo "ok   $t"; else r=fail; echo "FAIL $t"; failed+=("test: $t"); fi
-  [ -z "$results" ] || printf '%s %s\n' "$r" "$t" >> "$results"
+# A test's output goes to a file, and shows once it and every test before it in path order have finished.
+n=${#tests[@]}; started=0; finished=0; shown=0; seen=()
+while [ "$shown" -lt "$n" ]; do
+  while [ "$started" -lt "$n" ] && [ $((started - finished)) -lt "$njobs" ]; do
+    o="$out/$started"
+    (unset FACTORY_RESULTS; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
+    started=$((started + 1))
+  done
+  i=$shown
+  while [ "$i" -lt "$started" ]; do
+    if [ -z "${seen[$i]:-}" ] && [ -f "$out/$i.rc" ]; then seen[$i]=1; finished=$((finished + 1)); fi
+    i=$((i + 1))
+  done
+  while [ "$shown" -lt "$started" ] && [ -n "${seen[$shown]:-}" ]; do
+    t="${tests[$shown]}"
+    cat "$out/$shown.out"
+    if [ "$(cat "$out/$shown.rc")" = 0 ]; then r=pass; echo "ok   $t"; else r=fail; echo "FAIL $t"; failed+=("test: $t"); fi
+    [ -z "$results" ] || printf '%s %s\n' "$r" "$t" >> "$results"
+    shown=$((shown + 1))
+  done
+  if [ "$shown" -lt "$n" ] && { [ "$started" -ge "$n" ] || [ $((started - finished)) -ge "$njobs" ]; }; then sleep 0.1; fi
 done
+wait
 
 if [ ${#failed[@]} -gt 0 ]; then
   echo "CHECK FAILED"; printf -- '- %s\n' "${failed[@]}"; exit 1
