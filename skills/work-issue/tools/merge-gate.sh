@@ -71,7 +71,7 @@ fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 # eval, not source <(...), which reads nothing on macOS's bash 3.2.
 # Only the trunk's config sets these, not the caller's shell.
-unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR
+unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS
 eval "$config"
 
 branch="$(q .head.ref)"
@@ -86,12 +86,32 @@ no() { fail+=("$1"); }
 ask() { human+=("$1"); }
 n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
 
+# suppressions <file>: each line that the PR adds to <file> and that matches SUPPRESSIONS, as
+# "<file>:<line number>: <text>; ". A CR at the end of a line doesn't count. -a: a line that isn't valid UTF-8 is
+# still text.
+suppressions() {
+  local added
+  added="$(mktemp)" || return
+  # One line for each added line: <line number>, a tab, then the text. The text alone goes to grep, so a regex
+  # anchored with ^ or $ works as on the line itself. grep -n numbers the added lines; awk turns those into the
+  # file's line numbers.
+  git --literal-pathspecs diff --no-renames --no-color -U0 "origin/$base...$head" -- "$1" \
+    | awk '/^@@ / { split($3, a, ","); n = substr(a[1], 2) + 0; h = 1; next }
+           h && /^\+/ { sub(/\r$/, ""); print n "\t" substr($0, 2); n++ }' > "$added"
+  cut -f2- "$added" | grep -anE -- "$SUPPRESSIONS" | cut -d: -f1 \
+    | awk -F'\t' -v f="$1" 'NR == FNR { hit[$1] = 1; next }
+                            hit[FNR] { printf "%s:%s: %s; ", f, $1, substr($0, length($1) + 2) }' - "$added"
+  rm -f "$added"
+}
+
 # owner_rules: the rules that send a PR to the owner, or into a milestone branch flag it. Reads $labels.
 # --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
 # a backslash, a tab or another control character in it, even with core.quotePath off.
 # The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
+# Suppressions: lines that the PR adds, not removes, that match SUPPRESSIONS, a regex for a line that silences a
+# tool. An empty SUPPRESSIONS turns the rule off.
 owner_rules() {
-  local hit="" docs="" f lines
+  local hit="" docs="" sups="" f lines
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
@@ -103,9 +123,11 @@ owner_rules() {
     case "$f" in
       "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
     esac
+    [ -z "${SUPPRESSIONS:-}" ] || sups="$sups$(suppressions "$f")"
   done < <(git diff --no-renames --name-only -z "origin/$base...$head")
   [ -z "$hit" ] || ask "touches protected paths: $hit"
   [ -z "$docs" ] || ask "touches the docs: $docs"
+  [ -z "$sups" ] || ask "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
   lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
   [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
