@@ -10,7 +10,7 @@ for crlf in no yes; do
     fx_config_line main 'BASE_BRANCH=master'
     if [ "$crlf" = yes ]; then
       fx_on main
-      sed 's/$/\r/' "$WORK/.factory/config" > "$WORK/.factory/config.tmp" && mv "$WORK/.factory/config.tmp" "$WORK/.factory/config"
+      sed $'s/$/\r/' "$WORK/.factory/config" > "$WORK/.factory/config.tmp" && mv "$WORK/.factory/config.tmp" "$WORK/.factory/config"
       grep -q $'\r$' "$WORK/.factory/config" || fail "setup: the config has no CRLF line ends"
       fx_commit main "Use Windows line ends in the config"
     fi

@@ -20,7 +20,7 @@ f="$ROOT/skills/shape/SKILL.md"
 grep -qF "factory:needs-refinement" "$f" || fail "SKILL.md doesn't name factory:needs-refinement"
 wf="$(awk '/^## Workflow/{w=1; next} /^## /{w=0} w' "$f")"
 # One sentence a line: split at ". " and at line ends.
-sentences="$(tr '\n' ' ' <<<"$wf" | sed 's/\. /.\n/g')"
+sentences="$(tr '\n' ' ' <<<"$wf" | awk '{ gsub(/\. /, ".\n"); print }')"
 grep -F 'milestone-<M>' <<<"$sentences" | grep -qiE "doesn'?t exist|does not exist" \
   || fail "no sentence of the workflow names milestone-<M> and says to create it if it doesn't exist"
 grep -iE 'never push' <<<"$sentences" | grep -qi 'trunk' || fail "no sentence says never to push to the trunk"
