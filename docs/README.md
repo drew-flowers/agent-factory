@@ -40,7 +40,6 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0024. Take only the settings that change how the factory runs from the environment](adrs/0024-run-settings-from-the-environment.md).
 - [0025. Keep only interface comments and ADR pointers in the factory's scripts](adrs/0025-three-kinds-of-comment.md).
 - [0026. Count the causes of failed verdicts, in place of a retrospective](adrs/0026-causes-and-counts.md).
-- [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
 
 ## Lab findings
 
