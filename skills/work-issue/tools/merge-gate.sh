@@ -83,10 +83,10 @@ suppressions() {
   local added
   added="$(mktemp)" || return
   git --literal-pathspecs diff --no-renames --no-color -U0 "origin/$base...$head" -- "$1" \
-    | awk '/^@@ / { split($3, a, ","); n = substr(a[1], 2) + 0; h = 1; next }
+    | LC_ALL=C awk '/^@@ / { split($3, a, ","); n = substr(a[1], 2) + 0; h = 1; next }
            h && /^\+/ { sub(/\r$/, ""); print n "\t" substr($0, 2); n++ }' > "$added"
-  cut -f2- "$added" | grep -anE -- "$SUPPRESSIONS" | cut -d: -f1 \
-    | awk -F'\t' -v f="$1" 'NR == FNR { hit[$1] = 1; next }
+  LC_ALL=C cut -f2- "$added" | LC_ALL=C grep -anE -- "$SUPPRESSIONS" | cut -d: -f1 \
+    | LC_ALL=C awk -F'\t' -v f="$1" 'NR == FNR { hit[$1] = 1; next }
                             hit[FNR] { printf "%s:%s: %s; ", f, $1, substr($0, length($1) + 2) }' - "$added"
   rm -f "$added"
 }
