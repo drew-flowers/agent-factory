@@ -7,6 +7,7 @@ A rule is a check that fails and names the fix. The project's check runs every r
 - A rule that the owner wants kept is a check, not a reminder in a comment or a prompt. When the check fails, it says what to do instead.
 - A builder can't silence a rule without the owner. Removing a rule, changing it or suppressing it in the code goes to the owner.
 - The factory bans a method that needs a lot of judgement to use well, and doesn't explain it.
+- A rule that may no longer be needed is measured, not dropped. A rule that compensates for a model's behaviour records its reason, and no rule goes without a result from the harness. See [ADR 0031](../adrs/0031-measure-a-rule-before-removing-it.md).
 - Nothing turns a single correction into a rule. A rule comes from the owner, or from a cause that came up in two issues.
 
 ## Behaviour
