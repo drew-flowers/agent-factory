@@ -10,12 +10,14 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
 - The factory keeps changing as models and good practice change, so nothing in it is final.
 - The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
+- The right decisions follow from the overall intent, and from sound technical principles and architecture. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
+- The factory's milestones are ambitious. A milestone's outcome is something that the owner can try.
 
 ## Behaviour
 
 ### Roles
 
-- **`/shape`** turns what the owner wants into an agreed design (gate 1), and records it in the docs. Then it splits it into issues with testable criteria and a risk label (gate 2).
+- **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner.
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code.
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict.
@@ -42,7 +44,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 ### The queue
 
 - An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
-- An agent files a problem it notices as a queue issue, without asking the owner.
+- An agent files a problem it notices as a queue issue, without asking the owner. The issue records its source: a real run, a probe or a reading. `/shape` ranks evidence from real runs first. See [ADR 0031](../adrs/0031-measure-a-rule-before-removing-it.md).
 - `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
 
 ### The flow
@@ -54,7 +56,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ### Escalations
 
-- A builder escalates when it is stuck or the issue is wrong. It posts a comment on the issue that starts with `factory-escalation:`, adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
+- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and sound technical principles don't settle it. It posts a comment on the issue that starts with `factory-escalation:`, adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
 - The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.

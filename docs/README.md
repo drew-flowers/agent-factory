@@ -11,6 +11,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [Tests of the factory](specs/tests-of-the-factory.md): How this repo tests its own scripts.
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
+- [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
 
 ## ADRs
 
@@ -40,6 +41,11 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0024. Take only the settings that change how the factory runs from the environment](adrs/0024-run-settings-from-the-environment.md).
 - [0025. Keep only interface comments and ADR pointers in the factory's scripts](adrs/0025-three-kinds-of-comment.md).
 - [0026. Count the causes of failed verdicts, in place of a retrospective](adrs/0026-causes-and-counts.md).
+- [0027. Let tests that pin a skill's wording expire](adrs/0027-wording-pins-expire.md).
+- [0028. Start every design from its purpose](adrs/0028-designs-start-from-purpose.md).
+- [0029. Offer the more ambitious version, when the purpose calls for it](adrs/0029-offer-the-more-ambitious-version.md).
+- [0030. Size issues by behaviour, and don't count the locked tests](adrs/0030-issues-sized-by-behaviour.md).
+- [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md).
 
 ## Lab findings
 
