@@ -21,7 +21,7 @@ put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
 # Cloud sessions can't push tags or delete branches, so these workflows do it for them.
 put factory-lock.yml .github/workflows/factory-lock.yml
 put factory-cleanup.yml .github/workflows/factory-cleanup.yml
-# The docs, at the paths the config sets. eval, not source <(...), which reads nothing on macOS's bash 3.2.
+# The docs, at the paths the config sets. eval, as macOS's bash 3.2 sources a process substitution as nothing.
 # $'...' puts a real CR in the pattern, because BSD sed reads \r as r.
 # Only the config sets them: a value from the shell could point outside the repo.
 unset DOCS_DIR SPECS_DIR ADRS_DIR

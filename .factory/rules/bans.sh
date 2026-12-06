@@ -62,7 +62,7 @@ end_block
 [ ${#bans[@]} -gt 0 ] || exit 0
 
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git checkout: $PWD" >&2; exit 2; }
-# The tracked files, as git names them from the checkout's root. A read loop, as bash 3.2 has no mapfile.
+# The tracked files, as git names them from the checkout's root. A read loop, for bash 3.2.
 files=()
 while IFS= read -r -d '' f; do files+=("$f"); done < <(git ls-files -z)
 [ ${#files[@]} -gt 0 ] || exit 0

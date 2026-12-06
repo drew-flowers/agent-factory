@@ -13,7 +13,7 @@ prefix="$(git rev-parse --show-prefix 2>/dev/null)"
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 top="$PWD"
 [ -f .factory/config ] || exit 0
-# eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
+# eval, as macOS's bash 3.2 sources a process substitution as nothing. $'...' puts a real CR in the pattern,
 # because BSD sed reads \r as r.
 eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current 2>/dev/null)"
