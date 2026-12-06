@@ -12,6 +12,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
+- [Evals](specs/evals.md): An eval runs a skill on a scenario, without a person, and grades what the agent did.
 
 ## ADRs
 

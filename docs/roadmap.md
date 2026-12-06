@@ -91,6 +91,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - Each spec gets a Core and a Derived section.
    - `/shape` offers a more ambitious version when the purpose calls for one.
    - Property, budget and differential criteria, beside the example criterion.
+   - Evals in place of tests that find a phrase in a skill. A runner runs a skill on a scenario, and grades what the agent did. An issue that changes only prose has no lock, and the gate sends it to the owner. The gate's change goes into the trunk before the milestone's prose issues. See [evals](specs/evals.md).
    - Issues sized by behaviour. The gate doesn't count the locked tests towards `MAX_LINES`. The builder implements what the criteria require, with the design that it would want to maintain. The list of hostile inputs moves out of the generic skills.
    - Each question and each escalation names the link of the chain that it is about. It also says why the intent and sound technical principles don't settle it.
    - `land.sh` runs the wait for CI, the verifier and the gate. Scripts make the GitHub calls of `shape` and `bug`.
@@ -106,7 +107,6 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
     - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
     - The verifier runs on a different model from the builder. (#99)
-    - Tests of a skill's text prove its rule, not only a phrase. Undoing a hunk of the text shows a test that only matches a phrase. (#102)
 11. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
 12. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
