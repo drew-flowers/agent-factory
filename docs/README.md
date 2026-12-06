@@ -40,6 +40,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0024. Take only the settings that change how the factory runs from the environment](adrs/0024-run-settings-from-the-environment.md).
 - [0025. Keep only interface comments and ADR pointers in the factory's scripts](adrs/0025-three-kinds-of-comment.md).
 - [0026. Count the causes of failed verdicts, in place of a retrospective](adrs/0026-causes-and-counts.md).
+- [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
 
 ## Lab findings
 
@@ -49,6 +50,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
+- **Eval:** a scenario, and what an agent that follows a skill must do in it. A runner runs the skill on the scenario, and a model grades each run.
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.

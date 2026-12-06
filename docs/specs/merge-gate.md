@@ -30,13 +30,24 @@
 
 - The gate reads the lock tags from origin each time it runs. A tag that only the clone has isn't a lock, and a tag that the clone has at another commit doesn't count. See [ADR 0015](../adrs/0015-gate-reads-locks-from-origin.md).
 - The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit.
-- The gate refuses a PR with no lock, with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock.
+- The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) says. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock.
 - The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. The first commit of the PR's branch must be that commit, or a commit with the same patch, compared as for a verdict below. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
+
+### An issue with no lock
+
+An issue that changes only prose has no locked tests. Its criteria are evals and human checks. See [ADR 0032](../adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
+
+- The gate accepts a PR with no lock only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
+- Every file that the PR changes, adds or removes must be a Markdown file or a file in `EVALS_DIR`. The gate reads `EVALS_DIR` from the trunk's `.factory/config`, as it reads the other settings. No file may be in `ACCEPTANCE_DIR`. Any other file makes the gate refuse, and the reason names the file and says that the issue needs locked tests. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default.
+- For such an issue, the newest lock is `none`, and the verdict names it: `factory-verdict: <pass|fail|human> <commit> none`. The rules of [The verdict](#the-verdict) apply with `none` in place of a tag.
+- `/shape` gives an issue the label `factory:no-lock` when the owner approves its criteria. `setup.sh` creates the label.
+- The gate sends the PR to the owner, or flags it in a milestone, with the reason "issue #N has no locked tests".
+- The other rules apply as for any PR: the check passes, CI passes, and the owner's rules below.
 
 ### The verdict
 
-- A verdict is a line of its own in a PR comment: `factory-verdict: <pass|fail|human> <commit> <lock>`. `<lock>` is the newest lock tag that the verifier judged, such as `acceptance/12.1`. A line with no lock isn't a verdict.
-- The gate uses the newest verdict for the PR's head. It refuses when that verdict names any lock but the newest one on origin. See [ADR 0016](../adrs/0016-verdict-names-its-lock.md).
+- A verdict is a line of its own in a PR comment: `factory-verdict: <pass|fail|human> <commit> <lock>`. `<lock>` is the newest lock tag that the verifier judged, such as `acceptance/12.1`, or `none` for [an issue with no lock](#an-issue-with-no-lock). A line with no lock isn't a verdict.
+- The gate uses the newest verdict for the PR's head. It refuses when that verdict names any lock but the newest one on origin. So it refuses a verdict that names `none` for an issue with a lock tag. See [ADR 0016](../adrs/0016-verdict-names-its-lock.md).
 - A verdict for an earlier head counts only when the two patches, with each changed file whole, are the same byte for byte. White space counts. A rebase onto a base that changed none of the PR's files keeps the verdict. This needs git 2.39 or later. With an older git, no verdict carries over. See [ADR 0020](../adrs/0020-verdict-carries-to-the-same-files.md).
 - The gate trusts any verdict comment that passes these rules. See [ADR 0008](../adrs/0008-gate-trusts-any-verdict.md).
 
@@ -55,7 +66,8 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
 - The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE`.
 - The PR adds a line that matches `SUPPRESSIONS`, a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. An empty `SUPPRESSIONS` turns this rule off. See [rules](rules.md).
-- The PR adds a Markdown file outside `DOCS_DIR`. A changed Markdown file doesn't count.
+- The PR adds a Markdown file outside `DOCS_DIR` and `EVALS_DIR`. A changed Markdown file doesn't count.
+- The PR's issue has no locked tests. See [An issue with no lock](#an-issue-with-no-lock).
 
 ### After the merge
 
