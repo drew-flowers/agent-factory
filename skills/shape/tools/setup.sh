@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Add the factory to a git repo with a GitHub remote: config, check stub, test lock hook, the lock and clean-up
-# workflows, the docs folders, labels.
+# Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, test lock
+# hook, the lock and clean-up workflows, the docs folders, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
@@ -12,6 +12,11 @@ mkdir -p .factory .claude/hooks .github/workflows
 put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
 put config .factory/config
 put check.sh .factory/check.sh
+# The rule that reports banned text, and an empty list of bans. The check runs each executable in .factory/rules/.
+mkdir -p .factory/rules
+[ -e .factory/rules/bans.sh ] && echo "kept .factory/rules/bans.sh" \
+  || { cp "$T/rules/bans.sh" .factory/rules/bans.sh; chmod +x .factory/rules/bans.sh; echo "added .factory/rules/bans.sh"; }
+put bans .factory/bans
 put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
 # Cloud sessions can't push tags or delete branches, so these workflows do it for them.
 put factory-lock.yml .github/workflows/factory-lock.yml
