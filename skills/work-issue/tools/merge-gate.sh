@@ -110,8 +110,10 @@ suppressions() {
 # The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
 # Suppressions: lines that the PR adds, not removes, that match SUPPRESSIONS, a regex for a line that silences a
 # tool. An empty SUPPRESSIONS turns the rule off.
+# Markdown outside DOCS_DIR: .md files that the PR adds, so a file it moves counts under its new path. A changed
+# file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
 owner_rules() {
-  local hit="" docs="" sups="" f lines
+  local hit="" docs="" sups="" mds="" f lines
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
@@ -128,6 +130,11 @@ owner_rules() {
   [ -z "$hit" ] || ask "touches protected paths: $hit"
   [ -z "$docs" ] || ask "touches the docs: $docs"
   [ -z "$sups" ] || ask "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
+  while IFS= read -r -d '' f; do
+    ! grep -qE "$PROTECTED" <<<"$f" || continue
+    case "$f" in "${DOCS_DIR%/}"/* | "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/*) ;; *.md) mds="$mds$f " ;; esac
+  done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
+  [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR): ${mds% }"
   lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
   [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
