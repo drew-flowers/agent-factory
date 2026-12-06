@@ -56,6 +56,16 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
    - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
 
+   A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
+
+   - `criterion`: the criterion was unclear or wrong.
+   - `test`: a locked test was wrong or weak.
+   - `check`: a tool could have caught it, such as a compiler setting, an analyzer rule or a step in the check.
+   - `code`: a plain fault in the code.
+   - `tooling`: CI or the environment.
+
+   A pass or a `human` verdict holds no `factory-cause:` line.
+
    Post with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`.
 
 8. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
