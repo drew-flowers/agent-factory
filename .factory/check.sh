@@ -37,6 +37,27 @@ fi
 echo "== ste-lint selftest"
 python3 skills/ste/tools/ste-lint.py --selftest || { failed+=("ste-lint selftest"); step_failed ste-lint; }
 
+# Rules: ADR 0023.
+co="$(pwd)"
+rules=()
+while IFS= read -r r; do
+  if [ -f "$r" ] && [ -x "$r" ]; then rules+=("$r"); fi
+done < <(find .factory/rules -mindepth 1 -maxdepth 1 2>/dev/null | LC_ALL=C sort)
+echo "== rules (${#rules[@]})"
+rout="$(mktemp)" || exit 1
+for r in ${rules[@]+"${rules[@]}"}; do
+  name="${r##*/}"
+  rc=0; "$co/$r" "$co" < /dev/null > "$rout" 2>&1 || rc=$?
+  while IFS= read -r line || [ -n "$line" ]; do printf '%s: %s\n' "$name" "$line"; done < "$rout"
+  case "$rc" in
+    0) ;;
+    1) failed+=("rule: $name"); step_failed "rule:$name" ;;
+    *) echo "$name: the rule broke: it exited $rc, not 0 or 1"
+       failed+=("rule $name broke: exit $rc"); step_failed "rule:$name" ;;
+  esac
+done
+rm -f "$rout"
+
 # Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
 # FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 tests=()
