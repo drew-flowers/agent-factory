@@ -3,10 +3,11 @@
 # If FACTORY_RESULTS names a file, write one line per test file to it: "pass <path>" or "fail <path>", with the
 # path relative to the checkout root. The gate reads it to see that every locked test ran and passed. A step that
 # isn't a test writes "fail <step>" when it fails: syntax, shellcheck or ste-lint. lock-tests.sh reads those.
+# Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
+# FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 # Needs bash, git, python3 and shellcheck (pip install shellcheck-py).
 set -u
 results="${FACTORY_RESULTS:-}"
-# A relative path is the caller's, not the checkout's.
 case "$results" in "" | /*) ;; *) results="$PWD/$results" ;; esac
 cd "${1:?usage: check.sh <checkout>}" || exit 1
 failed=()
@@ -16,8 +17,6 @@ step_failed() {
   [ -z "$results" ] || printf 'fail %s\n' "$1" >> "$results"
 }
 
-# Every shell script in the checkout, tracked or not, so a builder's new files count before they're committed.
-# A read loop, as macOS's bash 3.2 has no builtin that reads lines into an array.
 scripts=()
 while IFS= read -r f; do scripts+=("$f"); done < <(find . -path ./.git -prune -o -type f -name '*.sh' -print | sort)
 
@@ -30,7 +29,6 @@ echo "== shellcheck"
 if ! command -v shellcheck >/dev/null; then
   failed+=("shellcheck isn't installed: pip install shellcheck-py"); step_failed shellcheck
 else
-  # SC1090: the scripts source .factory/config on purpose.
   shellcheck -S warning -e SC1090 ${scripts[@]+"${scripts[@]}"} || { failed+=("shellcheck"); step_failed shellcheck; }
 fi
 
@@ -58,8 +56,6 @@ for r in ${rules[@]+"${rules[@]}"}; do
 done
 rm -f "$rout"
 
-# Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
-# FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 tests=()
 while IFS= read -r t; do tests+=("$t"); done < <(find test -type f -name '*.test.sh' 2>/dev/null | sort)
 echo "== tests (${#tests[@]})"
@@ -79,8 +75,6 @@ fi
 out="$(mktemp -d)" || exit 1
 trap 'rm -rf "$out"' EXIT
 trap 'jobs -p | xargs kill 2>/dev/null; exit 130' INT TERM
-# Each test runs without FACTORY_RESULTS, so a test that runs a check of its own can't write to this run's file.
-# A test's output goes to a file, and shows once it and every test before it in path order have finished.
 n=${#tests[@]}; started=0; finished=0; shown=0; seen=()
 while [ "$shown" -lt "$n" ]; do
   while [ "$started" -lt "$n" ] && [ $((started - finished)) -lt "$njobs" ]; do
