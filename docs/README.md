@@ -57,6 +57,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
+- **Eval:** a scenario, and what an agent that follows a skill must do in it. A runner runs the skill on the scenario, and a model grades each run.
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.

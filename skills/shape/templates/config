@@ -15,6 +15,10 @@ ACCEPTANCE_DIR=test/acceptance
 # is set: then only for locked files whose path matches this regex, so fixtures and data files need none.
 # ACCEPTANCE_TESTS='\.test\.sh$'
 
+# An issue that changes only prose has the label factory:no-lock and no locked tests. Its PR may change only
+# Markdown files and files in EVALS_DIR, which holds the evals. This is the default.
+# EVALS_DIR=evals
+
 # Larger PRs need the owner. Files in ACCEPTANCE_DIR and paths matching IGNORE_SIZE don't count towards the limit.
 MAX_LINES=400
 IGNORE_SIZE='(\.lock|\.uid)$'
