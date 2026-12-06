@@ -28,6 +28,7 @@ files=(
   skills/shape/templates/lock-acceptance.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
+  skills/verify-pr/tools/eval.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
   skills/work-issue/tools/lock-tests.sh

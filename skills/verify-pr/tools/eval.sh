@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a skill on scenarios, without a person, and grade each run: docs/specs/evals.md.
+# Run a skill on scenarios, without a person, and grade each run: docs/specs/evals.md, ADR 0032.
 #   eval.sh [--runs N] <folder>...
 # A folder is a scenario, <EVALS_DIR>/<skill>/<scenario>/, which holds prompt.md, setup.sh, rubric.md and maybe
 # replies.md; or a skill's folder, which means each scenario in it. Each scenario runs N times, 3 by default.
