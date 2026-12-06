@@ -59,7 +59,7 @@ for form in '%s) **%s**' '%s. __%s__' ' %s. **%s**' '   %s. **%s**' '%s.  **%s**
   ITEM="$form" roadmap "$r" "${four[1]}" "${four[0]}" "${four[2]}" "${four[3]}"; fails "$r" "items written '$form', first two swapped"
 done
 roadmap "$r" "${four[@]}"; { printf '\xef\xbb\xbf'; cat "$r"; } > "$r.bom"; passes "$r.bom" "a BOM before line 1"
-roadmap "$r" "${four[@]}"; sed 's/$/\r/' "$r" > "$r.crlf"; passes "$r.crlf" "CRLF line ends"
+roadmap "$r" "${four[@]}"; sed $'s/$/\r/' "$r" > "$r.crlf"; passes "$r.crlf" "CRLF line ends"
 for wrap in fence comment; do
   roadmap "$r" "${four[1]}" "${four[0]}" "${four[2]}" "${four[3]}"
   { if [ "$wrap" = fence ]; then echo '```'; else echo '<!--'; fi

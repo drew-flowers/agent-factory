@@ -5,19 +5,6 @@
 # shellcheck shell=bash
 set -u
 
-# mapfile -t <name>: bash 3.2, macOS's bash, has no mapfile. This stand-in reads stdin's lines into the array
-# <name>, so tests that use mapfile -t run there too.
-if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
-  mapfile() {
-    [ "${1:-}" = -t ] && shift
-    local __line __n=0
-    eval "$1=()"
-    while IFS= read -r __line || [ -n "$__line" ]; do
-      eval "$1[\$__n]=\$__line"; __n=$((__n + 1))
-    done
-  }
-fi
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/skills/work-issue/tools/merge-gate.sh"
 FX="$(mktemp -d)"

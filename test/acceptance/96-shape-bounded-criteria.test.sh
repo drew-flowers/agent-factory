@@ -9,7 +9,7 @@ source "$(dirname "$0")/../lib/factory.sh"
 f="$ROOT/skills/shape/SKILL.md"
 sec="$(awk '/^```/{fence=!fence; next} !fence && /^## /{s=($0 == "## Acceptance criteria"); next} !fence && s' "$f")"
 [ -n "$sec" ] || fail "no ## Acceptance criteria section outside fenced blocks"
-sentences="$(tr '\n' ' ' <<<"$sec" | sed 's/\. /.\n/g')"
+sentences="$(tr '\n' ' ' <<<"$sec" | awk '{ gsub(/\. /, ".\n"); print }')"
 grep -i 'every' <<<"$sentences" | grep -qi 'input' || fail "the criteria section doesn't cover criteria over every possible input"
 grep -qiE 'names? the inputs' <<<"$sentences" || fail "the criteria section doesn't say such a criterion names the inputs it covers"
 grep -iE -A1 'names? the inputs' <<<"$sentences" | grep -qF 'Out of scope' \

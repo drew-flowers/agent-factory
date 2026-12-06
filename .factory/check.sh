@@ -17,7 +17,7 @@ step_failed() {
 }
 
 # Every shell script in the checkout, tracked or not, so a builder's new files count before they're committed.
-# A read loop, not mapfile, which macOS's bash 3.2 lacks.
+# A read loop, as macOS's bash 3.2 has no builtin that reads lines into an array.
 scripts=()
 while IFS= read -r f; do scripts+=("$f"); done < <(find . -path ./.git -prune -o -type f -name '*.sh' -print | sort)
 
