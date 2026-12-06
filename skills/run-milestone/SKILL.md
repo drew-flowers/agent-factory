@@ -79,8 +79,13 @@ File a problem you notice as an issue labelled `factory:needs-refinement`, witho
    What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment:
    risk:high work, `human` verdicts, protected paths, oversized PRs.
 
+   ## Counts
+   The output of counts.sh.
+
    check: pass
    ```
+
+   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is. It counts each issue's fail verdicts, amendments, escalations and causes. It files a queue issue for a cause other than `code` that two issues share, once for each cause and milestone (ADR 0026). Exit 2 means it couldn't reach GitHub: run it again.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 

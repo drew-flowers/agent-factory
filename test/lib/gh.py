@@ -19,8 +19,10 @@ State:
                  "head": {"ref", "sha"}, "base": {"ref"}}
   issues["3"]   {"number", "title", "body", "state", "state_reason", "labels": [{"name"}],
                  "milestone": {"number", "title"} | null}
-                GET issues filters by ?state= (open, closed or all) and ?labels=a,b; POST issues makes one.
-                Neither adds a label to the repo's labels.
+                GET issues filters by ?state= (open, closed or all), ?labels=a,b and ?milestone= (a number, * or
+                none); POST issues makes one. Neither adds a label to the repo's labels.
+                GET pulls lists the pulls, newest first, filtered by ?state= (open, closed or all), ?head=owner:ref
+                and ?base=.
 
 -F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
@@ -179,6 +181,18 @@ def label_names(issue):
     return [l["name"] for l in issue.get("labels", [])]
 
 
+def in_milestone(issue, ms):
+    """Whether GET issues?milestone=<ms> lists the issue: ms is a number, * (any milestone), none, or empty (any)."""
+    m = issue.get("milestone")
+    if ms == "":
+        return True
+    if ms == "*":
+        return bool(m)
+    if ms == "none":
+        return not m
+    return bool(m) and str(m.get("number")) == ms
+
+
 def set_labels(issue, names):
     seen = []
     for n in names:
@@ -217,13 +231,23 @@ def handle(s, method, path, fields, page_no):
         pr["merge_method"] = fields.get("merge_method", "merge")
         pr["merge_sha_requested"] = fields.get("sha")
         return {"merged": True, "sha": "0" * 40, "message": "Pull Request successfully merged"}, False
+    if rest == "pulls" and method == "GET":
+        state = query.get("state", ["open"])[0]
+        head = query.get("head", [""])[0].split(":")[-1]
+        base = query.get("base", [""])[0]
+        found = [p for p in s["pulls"].values()
+                 if (state == "all" or p.get("state", "open") == state)
+                 and (not head or p["head"]["ref"] == head) and (not base or p["base"]["ref"] == base)]
+        return sorted(found, key=lambda p: -p["number"]), True
     if rest == "issues":
         if method == "GET":
             state = query.get("state", ["open"])[0]
             want = [w for w in query.get("labels", [""])[0].split(",") if w]
+            ms = query.get("milestone", [""])[0]
             found = [i for i in s["issues"].values()
                      if (state == "all" or i.get("state", "open") == state)
-                     and all(w in label_names(i) for w in want)]
+                     and all(w in label_names(i) for w in want)
+                     and in_milestone(i, ms)]
             return sorted(found, key=lambda i: -i["number"]), True
         if method == "POST":
             n = 1 + max([int(k) for k in list(s["issues"]) + list(s["pulls"])] or [0])
