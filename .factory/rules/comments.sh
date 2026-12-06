@@ -19,6 +19,8 @@ files=(
   skills/shape/templates/check.sh
   skills/shape/templates/gitattributes
   skills/shape/templates/settings.json
+  skills/work-issue/tools/merge-gate.sh
+  skills/work-issue/tools/trunk.sh
 )
 
 fix="make a rule a check, point a decision to its ADR, or move an interface to the top of the file or above its function"
