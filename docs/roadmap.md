@@ -94,6 +94,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - Evals in place of tests that find a phrase in a skill. A runner runs a skill on a scenario, and grades what the agent did. An issue that changes only prose has no lock, and the gate sends it to the owner. The gate's change goes into the trunk before the milestone's prose issues. See [evals](specs/evals.md).
    - Issues sized by behaviour. The gate doesn't count the locked tests towards `MAX_LINES`. The builder implements what the criteria require, with the design that it would want to maintain. The list of hostile inputs moves out of the generic skills.
    - Each question and each escalation names the link of the chain that it is about. It also says why the intent and sound technical principles don't settle it.
+   - CI splits the tests across several jobs on each system, so a PR waits less for CI.
    - `land.sh` runs the wait for CI, the verifier and the gate. Scripts make the GitHub calls of `shape` and `bug`.
    - One review rubric, `REVIEW.md`, for the verifier and for `/code-review`.
    - Each queue issue records its source. Each rule that compensates for a model records its reason. A harness builds closed issues again without the rule, and measures whether the rule still earns its place.
