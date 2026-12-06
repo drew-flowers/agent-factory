@@ -68,13 +68,18 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    Not: proof that the owner wrote a decision. An agent posts as the same GitHub user.
 8. **Rules, not reminders**: done when a rule is a check that fails and names the fix. A PR can't silence a check without the owner. A cause that comes up twice reaches `/shape`.
    Scope:
+   - Rules: a rule is an executable in `.factory/rules/` that the check runs. It prints each finding with its fix. The factory ships one rule, `bans.sh`, which reads a list of banned text in `.factory/bans`.
    - `SUPPRESSIONS`, a regex in `.factory/config`. The gate sends a PR to the owner, or flags it in a milestone, when its diff adds a matching line.
-   - A ban list in the check. Each entry names what to use instead, and the check prints that.
-   - This repo's bans, as tests: `mapfile`, `tac`, `source <(...)`, `sed` with `\r`, and `sed` with `\n` in the replacement (#134).
-   - This repo's comments, in three kinds. A comment that states a rule becomes a check. A comment that explains a decision points to its ADR. A comment that states a script's interface stays.
+   - This repo's bans: `mapfile`, `tac`, `source <(...)`, `sed` with `\r`, and `sed` with `\n` in the replacement (#134).
+   - This repo's comments, in three kinds. A comment that states a rule becomes a check. A comment that explains a decision points to its ADR. A comment that states a script's interface stays. A rule of this repo refuses any other comment in the scripts, templates, hooks and workflows.
    - The gate flags a new Markdown file outside the docs folders.
    - Causes and counts. The verifier names a cause for each finding of a fail verdict, from a short fixed list. A script counts rounds, amendments, escalations and causes into the milestone PR. A cause seen in two issues becomes a queue issue.
-   Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt".
+   Also in scope:
+   - `FACTORY_CI_WAIT`, `FACTORY_CI_POLL` and `FACTORY_LOCK_WAIT` don't wrap round when they are too large for bash. (#158)
+   - `verify-pr` step 4 reads the latest lock from origin. (#161)
+   - The check runs its tests in parallel, so the macOS job takes less time. (#163)
+   - `FACTORY_PARALLEL` overrides `PARALLEL`, so the owner changes it without a PR. (#164)
+   Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt". Comments in the tests, and comments after code on the same line.
 9. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
    Scope:
    - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
