@@ -2,8 +2,8 @@
 # Commit the issue's acceptance tests, push the issue branch, and comment "factory-lock: <commit>" on the issue.
 # The factory-lock workflow then tags that commit acceptance/<N>, or acceptance/<N>.<k> for an amendment, which
 # locks the tests for the rest of the issue. A comment, not a tag push, because Claude Code cloud sessions can't
-# push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default) for the tag: a refusal from the workflow stops
-# with exit 1, and no answer only warns, because the gate checks the tag later anyway.
+# push tags. Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the
+# workflow stops with exit 1, and no answer only warns, because the gate checks the tag later anyway.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
@@ -16,7 +16,9 @@
 set -eu
 WAIT="${FACTORY_LOCK_WAIT:-180}"
 [[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
-WAIT=$((10#$WAIT)) # 10#, so a leading zero doesn't make it octal
+# More than 9 digits after any leading zeros would overflow, and could wrap to a wait that gives up at once, so they
+# mean 999999999. 10#, so a leading zero doesn't make it octal.
+WAIT="${WAIT#"${WAIT%%[!0]*}"}"; [ "${#WAIT}" -le 9 ] || WAIT=999999999; WAIT=$((10#${WAIT:-0}))
 MAX_AMENDMENTS=2
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)"
