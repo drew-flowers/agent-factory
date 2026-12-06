@@ -12,13 +12,17 @@ set -u
 cd "${1:?usage: comments.sh <checkout>}" || exit 2
 
 files=(
+  .claude/hooks/lock-acceptance.sh
+  .factory/check.sh
   .factory/rules/comments.sh
   skills/lab/templates/gitignore
   skills/lab/tools/setup.sh
   skills/shape/templates/bans
   skills/shape/templates/check.sh
   skills/shape/templates/gitattributes
+  skills/shape/templates/lock-acceptance.sh
   skills/shape/templates/settings.json
+  skills/shape/tools/setup.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
   skills/work-issue/tools/lock-tests.sh
