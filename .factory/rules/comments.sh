@@ -19,6 +19,9 @@ files=(
   skills/shape/templates/check.sh
   skills/shape/templates/gitattributes
   skills/shape/templates/settings.json
+  skills/work-issue/tools/ci-wait.sh
+  skills/work-issue/tools/decision.sh
+  skills/work-issue/tools/lock-tests.sh
   skills/work-issue/tools/merge-gate.sh
   skills/work-issue/tools/trunk.sh
 )
