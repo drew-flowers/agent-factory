@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # #35: Given BASE_BRANCH=master on the default branch, when trunk.sh runs, then it prints master, also when
 # .factory/config has Windows line ends. The default branch is main, so the setting decides the answer.
-# On macOS, sed 's/\r$//' deletes a final r, so master reads as maste.
+# On macOS, a sed script with \r in single quotes deletes a final r, so master reads as maste.
 source "$(dirname "$0")/../lib/factory.sh"
 for crlf in no yes; do
   ( source "$(dirname "$0")/../lib/factory.sh"

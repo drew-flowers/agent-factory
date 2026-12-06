@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # #179: lock-tests.sh reads .factory/config as macOS's bash 3.2 and BSD sed can:
-# - no source <(...) or . <(...), which reads nothing on bash 3.2: eval "$(...)" instead.
+# - no process substitution read by source or ., which reads nothing on bash 3.2: eval "$(...)" instead.
 # - no sed whose script holds \r or \n outside $'...': BSD sed reads \r as r.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/178-lib.sh"
