@@ -14,7 +14,7 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - `/shape` researches before it asks. The owner rarely gives the full details of what they want, and the code, the docs and the history answer many questions. So a question that the repo answers costs the owner time and adds nothing.
 - A parameter with no derivation is a question. A feature that serves no purpose is a candidate to cut.
 - The right decisions follow from the overall intent, the repo, and sound technical principles and architecture. So a question or an escalation that these settle is a fault.
-- The guiding principle for every decision: look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
+- Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
 - A rule that may no longer be needed is measured, not dropped.
 
