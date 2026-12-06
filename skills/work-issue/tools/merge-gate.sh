@@ -62,8 +62,9 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
   done
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
-unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS
+unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS EVALS_DIR
 eval "$config"
+EVALS_DIR="${EVALS_DIR:-evals}"
 
 branch="$(q .head.ref)"
 for _ in 1 2 3 4 5; do
@@ -71,7 +72,7 @@ for _ in 1 2 3 4 5; do
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
   sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
-fail=(); human=()
+fail=(); human=(); nolock=""
 no() { fail+=("$1"); }
 ask() { human+=("$1"); }
 n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
@@ -96,14 +97,16 @@ suppressions() {
 # The docs: the specs, the ADRs, the index and the roadmap.
 # Suppressions: lines that the PR adds, not removes, that match SUPPRESSIONS, a regex for a line that silences a
 # tool. An empty SUPPRESSIONS turns the rule off.
-# Markdown outside DOCS_DIR: .md files that the PR adds, so a file it moves counts under its new path. A changed
-# file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
+# Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
+# A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
+# An issue with no lock: reads $nolock.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f lines
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
     grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
+    [ -z "$nolock" ] || ask "issue #$n has no locked tests"
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   while IFS= read -r -d '' f; do
@@ -118,9 +121,12 @@ owner_rules() {
   [ -z "$sups" ] || ask "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
   while IFS= read -r -d '' f; do
     ! grep -qE "$PROTECTED" <<<"$f" || continue
-    case "$f" in "${DOCS_DIR%/}"/* | "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/*) ;; *.md) mds="$mds$f " ;; esac
+    case "$f" in
+      "${DOCS_DIR%/}"/* | "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${EVALS_DIR%/}"/*) ;;
+      *.md) mds="$mds$f " ;;
+    esac
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
-  [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR): ${mds% }"
+  [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
   lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
   [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
@@ -160,6 +166,11 @@ finish() {
 if [ "$(q .merged)" = true ]; then
   if [ -n "$n" ]; then
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
+    if grep -qx 'factory:no-lock' <<<"$labels"; then
+      tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
+        || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
+      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || nolock=1
+    fi
     owner_rules
     flags=()
     if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
@@ -200,6 +211,12 @@ else
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
   # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
+  # The locks that a verdict can name, oldest first: "none" is older than any lock.
+  known="none"$'\n'"$tag"$'\n'"$amends"
+  # An issue with no lock has the label factory:no-lock and no lock tag on origin. Its newest lock is "none".
+  if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null && grep -qx 'factory:no-lock' <<<"$labels"
+  then nolock=1; newest=none; known=""
+  fi
   notcommit=""
   for t in $tag $amends; do
     if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
@@ -207,6 +224,20 @@ else
     fi
   done
   if [ -n "$notcommit" ]; then :
+  elif [ -n "$nolock" ]; then
+    # Its PR changes only Markdown files and files in EVALS_DIR, and nothing in ACCEPTANCE_DIR.
+    accept=""; other=""
+    while IFS= read -r -d '' f; do
+      case "$f" in
+        "${ACCEPTANCE_DIR%/}"/*) accept="$accept$f " ;;
+        *.md | "${EVALS_DIR%/}"/*) ;;
+        *) other="$other$f " ;;
+      esac
+    done < <(git diff --no-renames --name-only -z "origin/$base...$head")
+    [ -z "$accept" ] \
+      || no "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
+    [ -z "$other" ] \
+      || no "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
   elif [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
@@ -291,7 +322,7 @@ else
       human) ask "verifier says this needs a person" ;;
       *) no "verifier said: $verdict" ;;
     esac
-  elif grep -qxF -- "$judged" <<<"$tag"$'\n'"$amends"; then
+  elif grep -qxF -- "$judged" <<<"$known"; then
     no "the verdict judged $judged, and $newest is newer: run verify-pr"
   else
     no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
