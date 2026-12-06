@@ -80,7 +80,7 @@ The request can be anything from one small change to a whole project or a brain 
 6. **Split into issues and agree the changeset (gate 2).**
    - **Detail the next milestone** only when the owner's request is about setting goals, and only if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Give each issue a `## Docs` section that names the specs and ADRs it builds on, so the builder and the verifier read only those.
-   - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` is above 1, fill in each issue's **Touches** so independent issues can be built together.
+   - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1, fill in each issue's **Touches** so independent issues can be built together.
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 7. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
@@ -147,7 +147,7 @@ What this issue doesn't do.
 The specs and ADRs this issue builds on, such as `docs/specs/sign-up.md` and `docs/adrs/0004-email-first.md`.
 
 ## Touches
-Only when `.factory/config` sets `PARALLEL` above 1: the paths or globs this issue will likely change.
+Only when `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1: the paths or globs this issue will likely change.
 ```
 
 `run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
