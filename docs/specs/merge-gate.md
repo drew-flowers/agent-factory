@@ -54,6 +54,8 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The PR touches a path that matches `PROTECTED`.
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
 - The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE`.
+- The PR adds a line that matches `SUPPRESSIONS`, a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. An empty `SUPPRESSIONS` turns this rule off. See [rules](rules.md).
+- The PR adds a Markdown file outside `DOCS_DIR`. A changed Markdown file doesn't count.
 
 ### After the merge
 

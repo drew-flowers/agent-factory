@@ -10,6 +10,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The test lock](specs/test-lock.md): A builder writes an issue's acceptance tests from its criteria before any code, then locks them.
 - [Tests of the factory](specs/tests-of-the-factory.md): How this repo tests its own scripts.
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
+- [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 
 ## ADRs
 
@@ -35,6 +36,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0020. Carry a verdict over only when each changed file is the same](adrs/0020-verdict-carries-to-the-same-files.md).
 - [0021. Make the first lock the first commit of the branch](adrs/0021-first-lock-is-the-first-commit.md).
 - [0022. Take the owner's decision from a `factory-decision:` comment](adrs/0022-owner-decides-with-a-comment.md).
+- [0023. Make a rule an executable that the check runs](adrs/0023-rules-are-executables.md).
+- [0024. Take only the settings that change how the factory runs from the environment](adrs/0024-run-settings-from-the-environment.md).
+- [0025. Keep only interface comments and ADR pointers in the factory's scripts](adrs/0025-three-kinds-of-comment.md).
+- [0026. Count the causes of failed verdicts, in place of a retrospective](adrs/0026-causes-and-counts.md).
 
 ## Lab findings
 
@@ -47,6 +52,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
+- **Rule:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
 - **Trunk:** the branch the factory merges work into. Its spec is in the list above.
 - **Milestone branch:** `milestone-<M>`, where a milestone's issue PRs merge before the owner reviews it.
