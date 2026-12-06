@@ -8,7 +8,7 @@
 source "$(dirname "$0")/../lib/factory.sh"
 f="$ROOT/skills/shape/SKILL.md"
 step() { awk -v n="$1" '/^## Workflow/{w=1; next} /^## /{w=0} w && $0 ~ "^" n "\\. "{p=1; print; next} p && /^[0-9]+\. /{exit} p{print}' "$f"; }
-s1="$(step 1 | tr '\n' ' ' | sed 's/\. /.\n/g')"
+s1="$(step 1 | tr '\n' ' ' | awk '{ gsub(/\. /, ".\n"); print }')"
 [ -n "$s1" ] || fail "no step 1"
 grep -iE 'queue|factory:needs-refinement' <<<"$s1" | grep -qi 'names' || fail "step 1 doesn't say to work on the queue issues the request names"
 grep -iE 'names? none' <<<"$s1" | grep -qi 'ask' || fail "step 1 doesn't say to list the queue and ask when the request names none"
