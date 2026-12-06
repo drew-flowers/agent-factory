@@ -7,6 +7,9 @@
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
+# When it, or the workflow, says to start the branch again from the base, it prints the push that replaces the old
+# branch on origin, with --force-with-lease. It never makes that push itself.
+# With no tag yet, a rerun after code commits asks again for the lock of the branch's first commit, its lock commit.
 # Run from the repo, on the issue-<N>-... branch.
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
@@ -39,20 +42,27 @@ amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 # comment, wait for its tag instead of asking again, so a second comment can't make a second tag.
 # git config, not "push -u" or "branch --set-upstream-to", which fails in a shallow or single-branch clone.
 push_lock() {
-  local tag="$1" sha id reply
-  sha="$(git rev-parse HEAD)"
   git push -q origin "$branch"
   git config "branch.$branch.remote" origin
   git config "branch.$branch.merge" "refs/heads/$branch"
-  id="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
+  ask_lock "$(git rev-parse HEAD)" "" "$@"
+}
+
+# ask_lock <commit> <again> <tag> [reason]: comment "factory-lock: <commit>" on the issue, with the reason on the
+# lines after it, and wait for the workflow to create <tag>, as push_lock does. Exits. With <again> not empty, it
+# posts the comment even if an earlier run posted one, because that one got no answer.
+ask_lock() {
+  local sha="$1" again="$2" tag="$3" id="" reply
+  shift 2
+  [ -n "$again" ] || id="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
     --jq ".[] | select(.body | split(\"\\n\")[0] | rtrimstr(\"\\r\") == \"factory-lock: $sha\") | .id" | head -n 1)" \
-    || { echo "pushed $branch, but couldn't read issue #$n's comments to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+    || { echo "couldn't read issue #$n's comments to lock $sha: run lock-tests.sh again" >&2; exit 1; }
   if [ -n "$id" ]; then
     echo "already asked for the lock of $sha on issue #$n: waiting for $tag"
   else
     id="$(printf 'factory-lock: %s\n%s' "$sha" "${2:+
 $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
-      || { echo "pushed $branch, but couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+      || { echo "couldn't comment on issue #$n to lock $sha: run lock-tests.sh again" >&2; exit 1; }
     echo "asked for $tag at $sha, in a comment on issue #$n"
   fi
   # The comment is posted, so the amendment is done: the hook blocks edits to the tests again.
@@ -63,7 +73,12 @@ $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
     # A refusal counts only if it comes after the comment: ids grow.
     reply="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
       --jq ".[] | select(.id > $id and (.body | startswith(\"factory-lock refused:\"))) | .body" 2>/dev/null | head -n 20 || true)"
-    if [ -n "$reply" ]; then printf '%s\n' "$reply" >&2; exit 1; fi
+    if [ -n "$reply" ]; then
+      printf '%s\n' "$reply" >&2
+      # A refusal that says to start the branch again is the builder's to fix. Any other is an escalation.
+      if tr -d '\r' <<<"$reply" | LC_ALL=C grep -aqi 'start the branch again'; then restart_push; fi
+      exit 1
+    fi
     [ "$SECONDS" -lt "$end" ] || break
     sleep 3
   done
@@ -117,21 +132,34 @@ check_first() {
   fi
 }
 
-# first_on_base <commit>: the tests come before the code (ADR 0018), so a first lock's commit is one commit on top
-# of the base, and the lock workflow refuses any other. <commit> is where the lock's commit goes. Exit 1, with
-# nothing committed, pushed or posted, if it has a commit that the base lacks. The base is the branch that the
-# issue's PR targets: milestone-<M>, or the trunk.
-first_on_base() {
-  local m base
+# fetch_base: set base to the branch that the issue's PR targets, milestone-<M> or the trunk, and fetch it.
+fetch_base() {
+  local m
   m="$(gh api "repos/{owner}/{repo}/issues/$n" --jq '.milestone.number // empty')" \
     || { echo "can't read issue #$n to find its base branch" >&2; exit 1; }
   if [ -n "$m" ]; then base="milestone-$m"; else base="$(bash "$tools/trunk.sh")" || exit 1; fi
   git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" \
     || { echo "can't fetch $base, the base branch of issue #$n" >&2; exit 1; }
+}
+
+# restart_push: print, to stderr, the push that replaces the old branch on origin once the builder has started it
+# again from the base, because a plain push is refused on origin when the old branch is there.
+restart_push() {
+  echo "Then replace the old branch on origin before you run lock-tests.sh again:" >&2
+  echo "  git push --force-with-lease origin $branch" >&2
+}
+
+# first_on_base <commit>: the tests come before the code (ADR 0018), so a first lock's commit is one commit on top
+# of the base, and the lock workflow refuses any other. <commit> is where the lock's commit goes. Exit 1, with
+# nothing committed, pushed or posted, if it has a commit that the base lacks. The base is the branch that the
+# issue's PR targets: milestone-<M>, or the trunk.
+first_on_base() {
+  fetch_base
   [ "$(git rev-list --count "$1" --not "refs/remotes/origin/$base")" != 0 ] || return 0
   git reset -q -- "$ACCEPTANCE_DIR"
   echo "$branch has a commit that $base lacks, so its tests wouldn't come before the code." >&2
   echo "Start the branch again from $base: keep the tests, lock them, and only then commit code." >&2
+  restart_push
   exit 1
 }
 
@@ -151,7 +179,27 @@ only_tests() {
   printf '  %s\n' "${files[@]}" >&2
   echo "A first lock may change only the tests. Start the branch again from its base: keep the tests, lock them," \
     "and only then commit code." >&2
+  restart_push
   exit 1
+}
+
+# relock_after_code: an earlier run warned that no tag came, and code was committed since. If the branch's first
+# commit after the base is its lock commit, "Add acceptance tests for #<N>", ask for that lock again, with a new
+# comment even if an earlier run posted one, and exit. Push only if origin's copy of the branch lacks the lock
+# commit, which the workflow needs. Exit 1, with nothing pushed or posted, if the lock commit changes a file
+# outside ACCEPTANCE_DIR. Return if the branch has no lock commit.
+relock_after_code() {
+  local first
+  fetch_base
+  first="$(git rev-list --reverse HEAD --not "refs/remotes/origin/$base" | head -n 1)"
+  [ -n "$first" ] && [ "$(git log -1 --format=%s "$first")" = "Add acceptance tests for #$n" ] || return 0
+  only_tests "$first"
+  if ! git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null \
+     || ! git merge-base --is-ancestor "$first" "refs/remotes/origin/$branch"; then
+    git push -q origin "$branch"
+  fi
+  echo "no tag $lock on origin, and $branch has commits after its lock commit: asking again for the lock of $first"
+  ask_lock "$first" again "$lock"
 }
 
 if [ "${1:-}" = --amend ]; then
@@ -181,6 +229,7 @@ if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
     only_tests HEAD
     push_lock "$lock"
   fi
+  [ -n "$locked" ] || relock_after_code
   echo "no changes to the tests in $ACCEPTANCE_DIR" >&2
   [ -n "$locked" ] || first_on_base HEAD
   exit 1

@@ -3,7 +3,8 @@
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner
 # is recorded as a flag for the milestone review instead, because the milestone PR into the trunk waits for them.
 #   merge-gate.sh <pr> [--dry-run]
-# Exit status: 0 merged (or would merge), 1 not ready, 2 ready but needs the owner.
+# Exit status: 0 merged (or would merge, or merged already), 1 not ready or a call after the merge failed,
+# 2 ready but needs the owner.
 set -u
 # Stop Git Bash rewriting ref:path arguments into Windows paths.
 # The check doesn't get these: it runs with the caller's own values, or none, as it would without the gate.
@@ -20,7 +21,9 @@ default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD
 # it, or else it's the default branch. test/acceptance/50-gate-and-trunk-sh-agree checks both give the same answer.
 notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
 [ -n "$default" ] || notrunk "origin's HEAD isn't readable"
-git fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
+# Every fetch takes --no-tags: with remote.origin.tagOpt=--tags, a fetch also fetches every tag, and fails when
+# the clone has a tag at another commit than origin's (#125). The gate reads the lock tags from origin by itself.
+git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
 trunk="$default"
 if dconfig="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
   # As the scripts that source the config read it, CRLF line endings included. eval, not source <(...), which reads
@@ -39,7 +42,7 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path>: every page of a list, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
+git fetch -q --no-tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
   || { echo "can't fetch PR $PR" >&2; exit 1; }
 # In a repo whose trunk holds the gate, only the trunk's copy may judge a PR, so a PR can't change the gate
 # that judges it.
@@ -76,18 +79,88 @@ branch="$(q .head.ref)"
 for _ in 1 2 3 4 5; do
   head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
-  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
 done
 fail=(); human=()
 no() { fail+=("$1"); }
 ask() { human+=("$1"); }
+n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
+
+# owner_rules: the rules that send a PR to the owner, or into a milestone branch flag it. Reads $labels.
+# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
+# a backslash, a tab or another control character in it, even with core.quotePath off.
+# The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
+owner_rules() {
+  local hit="" docs="" f lines
+  if [ -n "$n" ]; then
+    [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
+    grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
+    grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
+  fi
+  DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+  while IFS= read -r -d '' f; do
+    ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
+    case "$f" in
+      "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
+    esac
+  done < <(git diff --no-renames --name-only -z "origin/$base...$head")
+  [ -z "$hit" ] || ask "touches protected paths: $hit"
+  [ -z "$docs" ] || ask "touches the docs: $docs"
+  lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
+  [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
+}
+
+# finish: the calls after the merge: remove factory:review from the issue, add factory:flagged and post the
+# factory-flags: comment when there are flags, and close the issue when the base isn't the default branch, where
+# GitHub doesn't close it. Each call that is already done is skipped, so a second run posts no second comment.
+# Returns 1, naming each call that failed and the next step, if any failed. Reads $labels and $flags.
+finish() {
+  local failed=() posted
+  if grep -qx 'factory:review' <<<"$labels"; then
+    gh api -X DELETE "$R/issues/$n/labels/factory:review" >/dev/null || failed+=("remove factory:review from issue #$n")
+  fi
+  if [ ${#flags[@]} -gt 0 ]; then
+    if ! grep -qx 'factory:flagged' <<<"$labels"; then
+      gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null \
+        || failed+=("add factory:flagged to issue #$n")
+    fi
+    if ! posted="$(list "$R/issues/$PR/comments" '.[].body')"; then
+      failed+=("read the comments of PR $PR, to post the factory-flags: comment")
+    elif ! tr -d '\r' <<<"$posted" | grep -q '^factory-flags:'; then
+      gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null \
+        || failed+=("post the factory-flags: comment on PR $PR")
+    fi
+  fi
+  if [ "$base" != "$default" ]; then
+    gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null || failed+=("close issue #$n")
+  fi
+  [ ${#failed[@]} -gt 0 ] || return 0
+  echo "GATE: MERGE NOT FINISHED"
+  echo "PR $PR is merged into $base, but these calls after the merge failed:"
+  printf -- '- %s\n' "${failed[@]}"
+  echo "Run the gate on PR $PR again: it makes the calls that are left."
+  return 1
+}
+
+# A merged PR: make the calls after the merge that are left, and apply no other rule. A run that merged it may
+# have stopped, or failed, before it made them all.
+if [ "$(q .merged)" = true ]; then
+  if [ -n "$n" ]; then
+    labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
+    owner_rules
+    flags=()
+    if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
+    [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
+    if [ "$DRY" != --dry-run ]; then finish || exit 1; fi
+  fi
+  echo "GATE: ALREADY MERGED"; exit 0
+fi
 
 [ "$(q .state)" = open ] || no "PR isn't open"
 [ "$(q .draft)" = false ] || no "PR is a draft"
 [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
 git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
 
-n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
 if [ -z "$n" ]; then
   no "branch isn't named issue-<N>-..."
 else
@@ -113,7 +186,7 @@ else
   locks="refs/factory/locks/$run"
   # --no-deref: delete these refs themselves, never a ref that one of them names.
   trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
-  git fetch -q --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
+  git fetch -q --no-tags --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
   # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
   lockref() {
@@ -161,7 +234,7 @@ else
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
       no "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
-                          && git fetch -q --unshallow origin "$base" 2>/dev/null && on_base; }; } \
+                          && git fetch -q --no-tags --unshallow origin "$base" 2>/dev/null && on_base; }; } \
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
       no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
     else
@@ -193,7 +266,8 @@ else
   # with 3 lines of context the same line added in another place, between the same 3 lines, has the same id
   # (#131). With each changed file whole, it doesn't, and a rebase onto a change to one of the PR's files needs a
   # fresh verdict. The check below still runs on the new head.
-  # patch <commit>: print the id of the commit's patch against the base, or nothing if git can't give one.
+  # patch <commit>: print the id of the commit's patch against the base. Prints nothing and returns 2 if this
+  # git's patch-id refuses --verbatim, and returns 1 for a patch with no id, such as an empty one (#125).
   # -U$whole: context enough for each changed file whole, in one hunk. Not INT_MAX: git adds two contexts as ints.
   # --verbatim keeps white space, which --stable leaves out. It needs git 2.39 or later.
   # git patch-id reads a line only up to its first NUL byte, and git diff shows a file as text when its NULs come
@@ -204,7 +278,7 @@ else
     local from b id ids="" whole=999999999
     from="$(git merge-base "origin/$base" "$1")" || return 1
     for b in '\001' '\002'; do
-      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 1
+      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 2
       [ -n "$id" ] || return 1
       ids="$ids ${id%% *}"
     done
@@ -216,14 +290,15 @@ else
     | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
-    now="$(patch "$head")"
-    # No id, no carry-over: two patches that git can't name aren't the same patch.
-    if [ -z "$now" ]; then
+    now="$(patch "$head")"; got=$?
+    # No id, no carry-over: two patches that git can't name aren't the same patch. Only a git that refuses
+    # --verbatim gets the message: an empty patch has no id with any git.
+    if [ "$got" = 2 ]; then
       echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
-    else
+    elif [ -n "$now" ]; then
       # The newest verdict for the same patch carries over, and only if it names the newest lock.
       while read -r _ v sha lock; do
-        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+        git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q --no-tags origin "$sha" 2>/dev/null || continue
         [ "$(patch "$sha")" = "$now" ] || continue
         [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
         break
@@ -244,10 +319,6 @@ else
   else
     no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
   fi
-
-  [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
-  grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
-  grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
 fi
 
 # CI on the head commit: its runs may cover systems the check below doesn't, such as macOS. A run that failed, or
@@ -266,21 +337,7 @@ else
   no "can't read the CI runs of $head"
 fi
 
-# --no-renames, so a file renamed away counts under its old name too. -z, because git quotes a name with a quote,
-# a backslash, a tab or another control character in it, even with core.quotePath off.
-# The docs: the specs, the ADRs, the index and the roadmap. Builders don't change them, so the owner looks.
-DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
-hit=""; docs=""
-while IFS= read -r -d '' f; do
-  ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
-  case "$f" in
-    "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
-  esac
-done < <(git diff --no-renames --name-only -z "origin/$base...$head")
-[ -z "$hit" ] || ask "touches protected paths: $hit"
-[ -z "$docs" ] || ask "touches the docs: $docs"
-lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
-[ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
+owner_rules
 
 # Slowest, so last: skip it if the PR already can't pass.
 if [ ${#fail[@]} -eq 0 ]; then
@@ -333,11 +390,5 @@ if [ "$DRY" = --dry-run ]; then echo "GATE: WOULD MERGE into $base"; exit 0; fi
 # The sha makes GitHub refuse the merge if the head moved after the checks above.
 gh api -X PUT "$R/pulls/$PR/merge" -f merge_method=squash -f sha="$head" >/dev/null || { echo "merge failed" >&2; exit 1; }
 gh api -X DELETE "$R/git/refs/heads/$branch" >/dev/null || echo "merged, but couldn't delete branch $branch" >&2
-# Not an error if the label is already gone.
-gh api -X DELETE "$R/issues/$n/labels/factory:review" >/dev/null 2>&1
-if [ ${#flags[@]} -gt 0 ]; then
-  gh api -X POST "$R/issues/$n/labels" -f 'labels[]=factory:flagged' >/dev/null
-  gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null
-fi
-[ "$base" = "$default" ] || gh api -X PATCH "$R/issues/$n" -f state=closed -f state_reason=completed >/dev/null
+finish || exit 1
 echo "GATE: MERGED into $base"

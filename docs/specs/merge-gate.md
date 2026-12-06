@@ -55,6 +55,12 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
 - The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE`.
 
+### After the merge
+
+- After it merges a PR, the gate removes `factory:review`, adds the flags and closes the issue. If any of these calls fails, the gate names each failed call and exits 1.
+- The gate, run on a PR that is already merged, makes the calls that are left and prints `GATE: ALREADY MERGED`. It applies no other rule.
+- The gate's fetches take no tags. It reads the lock tags from origin by itself.
+
 ## Out of scope
 
 - Telling the verifier's verdict from one that someone else posted.
