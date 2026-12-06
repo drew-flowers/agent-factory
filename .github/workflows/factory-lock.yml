@@ -1,11 +1,9 @@
-# Creates the lock tag for an issue's acceptance tests. Claude Code cloud sessions can't push tags, so
-# lock-tests.sh comments `factory-lock: <commit>` on the issue, and this workflow tags that commit
-# acceptance/<N>, or the next free acceptance/<N>.<k> for an amendment. GitHub runs issue_comment workflows from
-# the default branch's copy, so an issue branch can't change this file.
+# Creates the lock tag for an issue's acceptance tests. lock-tests.sh comments `factory-lock: <commit>` on the
+# issue, and this workflow tags that commit acceptance/<N>, or the next free acceptance/<N>.<k> for an amendment.
 # It checks that the author has write access, that the commit is on origin, and that the tag is new. It never
-# moves a tag. For a first lock, it also checks that the tests come before the code, so that a builder learns it
-# before the code is written and not at the gate (ADR 0018). The gate checks the rest. A refusal is a reply that
+# moves a tag. For a first lock, it also checks that the tests come before the code. A refusal is a reply that
 # starts "factory-lock refused:".
+# A workflow makes the tags, and GitHub runs the default branch's copy of this file: ADR 0005.
 name: factory-lock
 on:
   issue_comment:
@@ -15,7 +13,6 @@ permissions:
   issues: write
 jobs:
   lock:
-    # Skip other comments without starting the script. The script checks again, exactly.
     if: ${{ !github.event.issue.pull_request && startsWith(github.event.comment.body, 'factory-lock:') }}
     runs-on: ubuntu-latest
     steps:
@@ -45,7 +42,6 @@ jobs:
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || refuse "\`$commit\` isn't a full commit hash of 40 hex characters."
           { git fetch -q origin "$commit" 2>/dev/null && [ "$(git cat-file -t "$commit" 2>/dev/null)" = commit ]; } \
             || refuse "$commit isn't a commit on origin. Push the issue branch first."
-          # The issue's lock tags: acceptance/<N>, then the next free acceptance/<N>.<k>.
           tags="$(git ls-remote --tags origin | awk '{print $2}' | sed 's#^refs/tags/##; s#\^{}$##' | sort -u)"
           tag="acceptance/$n"
           if grep -qxF "$tag" <<<"$tags"; then
@@ -53,22 +49,17 @@ jobs:
             while grep -qxF "acceptance/$n.$k" <<<"$tags"; do k=$((k + 1)); done
             tag="acceptance/$n.$k"
           fi
-          # A first lock comes before the code (ADR 0018): its commit is one commit on top of the base, and it
-          # changes only files in ACCEPTANCE_DIR. The base is the branch that the issue's PR targets: milestone-<M>,
-          # or the trunk, which BASE_BRANCH names in .factory/config on the default branch. An amendment comes
-          # after code, so the rule isn't for it.
+          # A first lock is one commit on top of the base, and changes only tests: ADR 0018, ADR 0021.
           if [ "$tag" = "acceptance/$n" ]; then
-            # conf <branch> <setting>: print the setting from the branch's .factory/config, as the gate reads it.
             conf() {
               (set +u; eval "$(git show "refs/remotes/origin/$1:.factory/config" 2>/dev/null | sed $'s/\r$//')" >/dev/null 2>&1
                eval "printf '%s' \"\$$2\"")
             }
-            # get <branch>: fetch the branch from origin. The checkout holds only the default branch's newest
-            # commit, and the rule reads the history, so the first fetch also gets all that the checkout lacks.
             deepen=""; [ "$(git rev-parse --is-shallow-repository)" != true ] || deepen=--unshallow
             get() { git fetch -q $deepen origin "+refs/heads/$1:refs/remotes/origin/$1" 2>/dev/null && deepen=""; }
             default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
             { [ -n "$default" ] && get "$default"; } || refuse "couldn't fetch the default branch. Comment again."
+            # The trunk is the branch that BASE_BRANCH on the default branch names: ADR 0002.
             trunk="$(conf "$default" BASE_BRANCH)"; trunk="${trunk:-$default}"
             m="$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '.milestone.number // empty' 2>/dev/null)" \
               || refuse "couldn't read issue #$n. Comment again."
@@ -81,6 +72,5 @@ jobs:
             { [ -n "$dir" ] && git diff --quiet "$parent" "$commit" -- . ":(exclude,literal)$dir"; } \
               || refuse "a first lock's commit may change only files in \`$dir\`, and $commit changes others. $again"
           fi
-          # Without --force, git refuses to move a tag that exists.
           git push -q origin "$commit:refs/tags/$tag" || refuse "couldn't create $tag. Another lock may have taken it: comment again."
           echo "locked: $tag at $commit"

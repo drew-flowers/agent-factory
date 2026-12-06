@@ -1,8 +1,8 @@
-# Deletes branches that Claude Code cloud sessions can't: the head branch of each merged issue PR, and the old
-# branches acceptance/<N> and acceptance/<N>.<k> that locked closed issues' tests before tags. It never touches a tag.
-# It also clears factory:review, factory:in-progress and factory:needs-human from the issue a merged issue-<N>-...
-# branch belongs to, and closes that issue when the PR merged into a branch that isn't the default branch.
-# It runs on pull_request_target, so GitHub runs the base branch's copy of this file, not the PR's.
+# Runs when a PR closes, from the base branch's copy of this file. For a merged PR from an issue-<N>-... branch of
+# this repo, it deletes that branch, removes factory:review, factory:in-progress and factory:needs-human from issue
+# <N>, and closes issue <N> when the PR merged into a branch that isn't the default branch. For any merged PR, it
+# deletes the old branches acceptance/<N> and acceptance/<N>.<k> whose issue is closed. It never touches a tag.
+# Cloud sessions can't delete branches, so this workflow does: ADR 0005.
 name: factory-cleanup
 on:
   pull_request_target:
@@ -12,11 +12,9 @@ permissions:
   issues: write
 jobs:
   cleanup:
-    # Only merged PRs. The script checks again.
     if: ${{ github.event.pull_request.merged }}
     runs-on: ubuntu-latest
     steps:
-      # The base branch only. pull_request_target never checks out the PR's code here.
       - uses: actions/checkout@v4
       - name: Delete merged branches and old acceptance branches
         env:
@@ -25,16 +23,13 @@ jobs:
           set -u
           ev="$GITHUB_EVENT_PATH"
           jq -e '.action == "closed" and .pull_request.merged == true' "$ev" >/dev/null || exit 0
-          # The PR's head branch, if it's an issue branch in this repo, not a fork's.
           head="$(jq -r '.pull_request.head.ref // ""' "$ev")"
           if jq -e '.pull_request.head.repo.full_name == .repository.full_name' "$ev" >/dev/null \
              && [[ "$head" =~ ^issue-([0-9]+)- ]]; then
             n="${BASH_REMATCH[1]}"
-            # The issue's work labels, and factory:needs-human. A label the issue doesn't have is fine.
             for l in factory:review factory:in-progress factory:needs-human; do
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$n/labels/$l" >/dev/null 2>&1 && echo "removed $l from #$n"
             done
-            # GitHub closes the issue itself only on a merge into the default branch.
             base="$(jq -r '.pull_request.base.ref // ""' "$ev")"
             default="$(jq -r '.repository.default_branch // ""' "$ev")"
             if [ -n "$default" ] && [ "$base" != "$default" ]; then
@@ -43,7 +38,6 @@ jobs:
             fi
             git push -q origin --delete "refs/heads/$head" && echo "deleted $head" || echo "couldn't delete $head"
           fi
-          # Branches that locked tests before lock tags: delete those whose issue is closed.
           git ls-remote --heads origin 'refs/heads/acceptance/*' | awk '{print $2}' | sed 's#^refs/heads/##' |
             while read -r b; do
               [[ "$b" =~ ^acceptance/([0-9]+)(\.[0-9]+)?$ ]] || continue
