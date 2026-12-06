@@ -2,12 +2,14 @@
 # For the #228 tests: issue 5, labelled factory:no-lock, with no lock tag on origin, and PR 9 for it that changes
 # only Markdown files and files in EVALS_DIR. Source test/lib/factory.sh first.
 
-# nolock_repo [AUTO_MERGE]: fx_repo main <AUTO_MERGE>, then notes/guide.md, evals/old.json and tool.sh on main
-# besides fx_repo's README.md, and milestone-2 from main.
+# nolock_repo [AUTO_MERGE]: fx_repo main <AUTO_MERGE>, then notes/guide.md, evals/old.json, tool.sh and a test,
+# test/unit/tool.test.sh, on main besides fx_repo's README.md, and milestone-2 from main. The test is there so that
+# the check reports a result: the gate refuses when the check reports none.
 nolock_repo() {
   fx_repo main "${1:-off}"
   fx_on main
-  mkdir -p "$WORK/notes" "$WORK/evals"
+  mkdir -p "$WORK/notes" "$WORK/evals" "$WORK/test/unit"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/test/unit/tool.test.sh"
   echo "# Guide" > "$WORK/notes/guide.md"
   echo '{"case": 0}' > "$WORK/evals/old.json"
   printf '#!/usr/bin/env bash\necho a tool\n' > "$WORK/tool.sh"

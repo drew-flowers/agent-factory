@@ -22,7 +22,7 @@ run_case() {
 run_case "Markdown and evals" ':'
 run_case "Markdown only" 'rm evals/new.json'
 run_case "evals only" 'git checkout -q -- README.md notes/guide.md'
-run_case "removes Markdown and an eval" 'git rm -q notes/guide.md evals/old.json'
+run_case "removes Markdown and an eval" 'git rm -q -f notes/guide.md evals/old.json'
 run_case "other issues' lock tags" '
   for t in acceptance/50 acceptance/6 acceptance/15 acceptance/5x acceptance/05; do
     git push -q origin "origin/main:refs/tags/$t" 2>/dev/null || exit 1
