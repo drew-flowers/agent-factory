@@ -2,7 +2,7 @@
 
 ## Context
 
-Some rules compensate for how a model behaved, or hold a number tuned to a model, such as the builder's limit of 4 rounds with a fail verdict, the limit of 2 amendments, and `MAX_LINES`. A newer model may not need them. The owner: "I am sympathetic to the view that the measurement of a process runs counter to the efficacy of that process. However, I don't think the solution is dropping the measurement or the process."
+Some rules compensate for how a model behaved, or hold a number tuned to a model. Examples are the builder's limit of 4 rounds with a fail verdict, the limit of 2 amendments, and `MAX_LINES`. A newer model may not need them. The owner: "I am sympathetic to the view that the measurement of a process runs counter to the efficacy of that process. However, I don't think the solution is dropping the measurement or the process."
 
 Each problem that an agent noticed also became a queue issue, and queue issues filled the next milestone. Milestones 5 and 6 each closed the ways round the gate that the last round's probes found.
 
