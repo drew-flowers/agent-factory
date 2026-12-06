@@ -211,9 +211,7 @@ else
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
   # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
-  # The locks that a verdict can name, oldest first: "none" is older than any lock.
   known="none"$'\n'"$tag"$'\n'"$amends"
-  # An issue with no lock has the label factory:no-lock and no lock tag on origin. Its newest lock is "none".
   if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null && grep -qx 'factory:no-lock' <<<"$labels"
   then nolock=1; newest=none; known=""
   fi
@@ -225,7 +223,6 @@ else
   done
   if [ -n "$notcommit" ]; then :
   elif [ -n "$nolock" ]; then
-    # Its PR changes only Markdown files and files in EVALS_DIR, and nothing in ACCEPTANCE_DIR.
     accept=""; other=""
     while IFS= read -r -d '' f; do
       case "$f" in
