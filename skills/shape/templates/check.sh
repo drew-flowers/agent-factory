@@ -11,5 +11,30 @@
 # A step that isn't a test, such as a linter, writes "fail <step>" when it fails, such as "fail lint". Before it
 # locks new acceptance tests, lock-tests.sh refuses while the results hold a fail line for anything else.
 # The gate ignores these lines.
+#
+# The rules in .factory/rules/ run first. Each is an executable that the check calls as <rule> <checkout>. It
+# prints one line for each finding and exits 1 if it found anything. The check puts the rule's name before each
+# line, and writes "fail rule:<name>" for a rule that doesn't exit 0. See ADR 0023.
+set -u
+results="${FACTORY_RESULTS:-}"
+case "$results" in "" | /*) ;; *) results="$PWD/$results" ;; esac
+cd "${1:?usage: check.sh <checkout>}" || exit 1
+co="$(pwd)"
+[ -z "$results" ] || : > "$results" || exit 1
+ok=1
+
+rout="$(mktemp)" || exit 1
+while IFS= read -r r; do
+  { [ -f "$r" ] && [ -x "$r" ]; } || continue
+  name="${r##*/}"
+  rc=0; "$co/$r" "$co" < /dev/null > "$rout" 2>&1 || rc=$?
+  while IFS= read -r line || [ -n "$line" ]; do printf '%s: %s\n' "$name" "$line"; done < "$rout"
+  [ "$rc" = 0 ] && continue
+  [ "$rc" = 1 ] || echo "$name: the rule broke: it exited $rc, not 0 or 1"
+  ok=0; [ -z "$results" ] || printf 'fail rule:%s\n' "$name" >> "$results"
+done < <(find .factory/rules -mindepth 1 -maxdepth 1 2>/dev/null | LC_ALL=C sort)
+rm -f "$rout"
+
 echo "No check configured: edit .factory/check.sh" >&2
+[ "$ok" = 1 ] || echo "A rule failed." >&2
 exit 1

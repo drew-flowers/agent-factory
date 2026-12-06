@@ -17,11 +17,18 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
-   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. `<latest lock>` is the latest amendment from step 5, or the lock tag `acceptance/<N>` if there is none:
+   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. Only lock tags on origin count (ADR 0015), so fetch them into refs of your own, and list the amendments by their plain names, such as `acceptance/<N>.1`:
+
+   ```bash
+   git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
+   git for-each-ref --format='%(refname:lstrip=3)' 'refs/factory/locks/acceptance/<N>.*'
+   ```
+
+   `<latest lock>` is the amendment with the highest number in that list, or `acceptance/<N>` if the list is empty. Check out its tests into the base, and run the check there:
 
    ```bash
    git worktree add --detach /tmp/base-<PR> "$(git merge-base origin/<base> HEAD)"
-   git -C /tmp/base-<PR> checkout <latest lock> -- <ACCEPTANCE_DIR>
+   git -C /tmp/base-<PR> checkout refs/factory/locks/<latest lock> -- <ACCEPTANCE_DIR>
    bash .factory/check.sh /tmp/base-<PR>; git worktree remove --force /tmp/base-<PR>
    ```
 
@@ -48,6 +55,16 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    - **pass**: every criterion is proven and nothing blocks it.
    - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
    - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
+
+   A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
+
+   - `criterion`: the criterion was unclear or wrong.
+   - `test`: a locked test was wrong or weak.
+   - `check`: a tool could have caught it, such as a compiler setting, an analyzer rule or a step in the check.
+   - `code`: a plain fault in the code.
+   - `tooling`: CI or the environment.
+
+   A pass or a `human` verdict holds no `factory-cause:` line.
 
    Post with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`.
 

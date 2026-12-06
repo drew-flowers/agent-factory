@@ -13,7 +13,7 @@ case_() {
     printf "$2" > "$WORK/CLAUDE.md"
     fx_setup
     expect_status 0
-    mapfile -t got < "$WORK/CLAUDE.md"
+    got=(); while IFS= read -r l || [ -n "$l" ]; do got+=("$l"); done < "$WORK/CLAUDE.md"
     want=("# My project" "" "Some notes about it." "" "## Factory")
     for i in 0 1 2 3 4; do
       [ "${got[$i]-<none>}" = "${want[$i]}" ] \

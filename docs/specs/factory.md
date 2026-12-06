@@ -59,6 +59,22 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.
 
+### Causes and counts
+
+- A fail verdict carries one line for each finding: `factory-cause: <cause>`. The causes:
+  - `criterion`: the criterion was unclear or wrong.
+  - `test`: a locked test was wrong or weak.
+  - `check`: a tool could have caught it.
+  - `code`: a plain fault in the code.
+  - `tooling`: CI or the environment.
+- When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
+- A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md).
+
+### Settings
+
+- The settings are in `.factory/config` on the trunk.
+- A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
+
 ### Cloud sessions
 
 - GitHub's proxy in a cloud session refuses tag pushes, branch deletions and writes to refs through the API. It accepts a push to any branch. So GitHub Actions create the lock tags and delete merged branches. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).

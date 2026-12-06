@@ -1,26 +1,20 @@
 #!/usr/bin/env bash
 # PreToolUse hook: once an issue's acceptance tests are tagged, block writes to them on that branch.
-# Reading and running them stays allowed. This gives instant feedback. merge-gate.sh is the real
-# enforcement, because no hook can read every shell command. Fails open, so a broken hook can't stop all work.
+# Reading and running them stays allowed. Exits 2 to block. Fails open: exits 0 when it can't judge.
+# Early feedback only: merge-gate.sh enforces the lock. ADR 0006.
 input="$(cat)"
-# Windows paths arrive with escaped backslashes.
 flat="$(printf '%s' "$input" | sed -E 's#\\+#/#g')"
-# Judge the checkout the agent is working in, which may be a worktree.
 cwd="$(printf '%s' "$flat" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)"
 cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" 2>/dev/null || exit 0
-# Where the command starts, relative to the top of the checkout.
 prefix="$(git rev-parse --show-prefix 2>/dev/null)"
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 top="$PWD"
 [ -f .factory/config ] || exit 0
-# eval, not source <(...), which reads nothing on macOS's bash 3.2. $'...' puts a real CR in the pattern,
-# because BSD sed reads \r as r.
 eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current 2>/dev/null)"
 [[ "$branch" =~ ^issue-([0-9]+) ]] || exit 0
 n="${BASH_REMATCH[1]}"; tag="acceptance/$n"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || exit 0
-# lock-tests.sh --amend opens the tests for fixing; the tags stay guarded.
 amending=""; [ -e "$(git rev-parse --git-path "factory-amend-$n")" ] && amending=1
 
 block() {
@@ -40,10 +34,6 @@ case "$flat" in
     ;;
 esac
 
-# A shell command is judged by what it writes, not by the text it holds. The awk below reads the command out of
-# the JSON and splits it the way the shell does: one line per simple command, its words joined by \037, with
-# quotes removed. Heredoc bodies and comments are dropped. A word that a redirection writes to starts with \036,
-# and one that a redirection or here-string reads starts with \035.
 ps=0; case "$flat" in *'"PowerShell"'*) ps=1 ;; esac
 lexed="$(printf '%s' "$input" | LC_ALL=C awk -v ps="$ps" -v SQ="'" '
 function hexval(h,   i, c, v) {
@@ -81,7 +71,6 @@ function bodies(   k, e, line) {
 # Inside double quotes. $( ... ) in them is a command of its own.
 function dq(d,   c, nx, rest) {
   while (P <= N) {
-    # The plain text up to the next quote, escape or $, in one piece.
     if (!match(rest = substr(S, P), DQ)) { CUR[d] = CUR[d] rest; P = N + 1; return }
     CUR[d] = CUR[d] substr(rest, 1, RSTART - 1); P += RSTART - 1
     c = substr(S, P, 1); P++
@@ -141,7 +130,6 @@ function lex(d,   c, q, nx) {
 }
 { s = s $0 "\n" }
 END {
-  # The command: the JSON string after the first "command" key.
   i = 0
   while (!found && (j = index(substr(s, i + 1), "\"command\"")) > 0) {
     i += j
@@ -152,7 +140,6 @@ END {
     if (substr(s, k, 1) == "\"") found = k + 1
   }
   if (!found) exit
-  # Copy the text between escapes in one piece, so the time a long command takes grows with its length, not its square.
   S = ""; i = found
   while (match(rest = substr(s, i), /["\\]/)) {
     S = S substr(rest, 1, RSTART - 1); i += RSTART
@@ -165,13 +152,11 @@ END {
     S = S c
   }
   N = length(S); P = 1; ND = 0
-  # PowerShell escapes with a backtick, and reads a backslash as part of a path.
   ESC = ps ? "`" : "\\"
   DQ = ps ? "[\"`$]" : "[\"\\\\$]"
   lex(0)
 }')" || exit 0
 
-# The locked tests: the files in ACCEPTANCE_DIR at the lock tag and its amendments.
 locked=()
 while IFS= read -r -d '' f; do locked+=("$f"); done < <(
   for t in $(git tag -l "$tag" "$tag.*"); do git ls-tree -r -z --name-only "$t" -- "${ACCEPTANCE_DIR%/}"; done)
@@ -230,10 +215,11 @@ is_lock() {
   [[ "$w" =~ ^(refs/tags/)?acceptance/[0-9]+(\.[0-9]+)?$ ]]
 }
 
-# judge <word>...: block one simple command if it writes to the locked tests or a lock tag.
+# judge <word>...: block one simple command if it writes to the locked tests or a lock tag. The words have their
+# quotes removed. A word that a redirection writes to starts with \036, and one that a redirection or here-string
+# reads starts with \035.
 judge() {
   local w p name args=() pos=() opts=() seen="" to="" i last
-  # Redirections write wherever they are in the command.
   for w in "$@"; do
     case "$w" in
       $'\036'*) [ -z "$amending" ] && is_test "${w#?}" && block "this command writes to the locked tests" ;;
@@ -242,7 +228,6 @@ judge() {
     esac
   done
   set -- ${args[@]+"${args[@]}"}
-  # Skip variable assignments, keywords and commands that run the next one.
   while [ $# -gt 0 ]; do
     case "$1" in
       sudo|env|command|builtin|exec|nohup|time|nice|then|do|else|elif|if|while|until|'!'|'{') shift ;;
@@ -257,7 +242,6 @@ judge() {
     return 0
   fi
   if [ "$name" = git ]; then
-    # git's own options come before the subcommand.
     while [ $# -gt 0 ]; do
       case "$1" in -C|-c|--git-dir|--work-tree|--namespace) shift 2 ;; -*) shift ;; *) break ;; esac
     done
@@ -270,7 +254,6 @@ judge() {
     elif [ "${#w}" -gt 1 ] && [ "${w#-}" != "$w" ]; then opts+=("$w")
     else pos+=("$w"); fi
   done
-  # The lock tags.
   case "$name" in
     git-tag)
       local write=""
@@ -303,7 +286,6 @@ judge() {
       return 0 ;;
   esac
   [ -z "$amending" ] || return 0
-  # The locked tests.
   case "$name" in
     rm|unlink|shred|rmdir|remove-item|ri|del|erase|git-rm|git-clean)
       for w in ${pos[@]+"${pos[@]}"}; do holds_test "$w" && block "this command changes the locked tests"; done ;;

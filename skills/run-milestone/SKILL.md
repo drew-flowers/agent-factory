@@ -8,7 +8,9 @@ argument-hint: "[milestone-number]"
 
 The owner designs and reviews deliverables. You do the coordination in between, so they never start an issue or approve one. Milestone: $ARGUMENTS.
 
-Each run handles one batch of issues, so it can resume after a crash and is suited to `/loop /run-milestone <M>`. Under `/loop`, run again straight away until a stop below says to end the loop. A batch is one issue unless `.factory/config` sets `PARALLEL` above 1; a missing setting means 1.
+Each run handles one batch of issues, so it can resume after a crash and is suited to `/loop /run-milestone <M>`. Under `/loop`, run again straight away until a stop below says to end the loop.
+
+A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environment (`printenv FACTORY_PARALLEL`) to a whole number of 1 or more, use it as `<P>`. Otherwise use `PARALLEL` from `.factory/config`, and with neither, use 1. A run ignores `FACTORY_PARALLEL` with any other value, such as `0`, `-2`, `2.5` or `two`, and tells the owner which value it used instead. Only the batch size comes from the environment: the gate never reads `FACTORY_PARALLEL` (ADR 0024).
 
 ## Each run
 
@@ -32,7 +34,7 @@ Each run handles one batch of issues, so it can resume after a crash and is suit
    - Open issues labelled `factory:in-progress` or `factory:review` mean an earlier run stopped part way. They're the batch: resume them all.
    - Otherwise take open `factory:ready` issues whose `Depends on` issues are all closed, `type:bug` first, then lowest-numbered.
    - Skip `factory:needs-human` issues that have no decision, and anything that depends on them.
-   - With `PARALLEL` above 1, add issues to the batch in that order, up to `PARALLEL`, while each one's **Touches** overlaps no other's in the batch. An issue with no **Touches** goes in a batch of its own.
+   - With `<P>` above 1, add issues to the batch in that order, up to `<P>`, while each one's **Touches** overlaps no other's in the batch. An issue with no **Touches** goes in a batch of its own.
 
 3. **Build it.** With one issue, invoke the `work-issue` skill with its number, in this session, so `verify-pr` can still fork its own fresh context. An issue with a decision goes in a batch of its own instead, so that its builder starts fresh. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on. With more than one, see [Building a batch](#building-a-batch).
 4. **Report** one line per issue: the issue, the gate result, and any flags. Then start the next run.
@@ -77,8 +79,13 @@ File a problem you notice as an issue labelled `factory:needs-refinement`, witho
    What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment:
    risk:high work, `human` verdicts, protected paths, oversized PRs.
 
+   ## Counts
+   The output of counts.sh.
+
    check: pass
    ```
+
+   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is. It counts each issue's fail verdicts, amendments, escalations and causes. It files a queue issue for a cause other than `code` that two issues share, once for each cause and milestone (ADR 0026). Exit 2 means it couldn't reach GitHub: run it again.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 
