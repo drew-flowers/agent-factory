@@ -12,18 +12,14 @@ mkdir -p .factory .claude/hooks .github/workflows
 put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
 put config .factory/config
 put check.sh .factory/check.sh
-# The rule that reports banned text, and an empty list of bans. The check runs each executable in .factory/rules/.
 mkdir -p .factory/rules
 [ -e .factory/rules/bans.sh ] && echo "kept .factory/rules/bans.sh" \
   || { cp "$T/rules/bans.sh" .factory/rules/bans.sh; chmod +x .factory/rules/bans.sh; echo "added .factory/rules/bans.sh"; }
 put bans .factory/bans
 put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
-# Cloud sessions can't push tags or delete branches, so these workflows do it for them.
+# The lock and clean-up workflows: ADR 0005.
 put factory-lock.yml .github/workflows/factory-lock.yml
 put factory-cleanup.yml .github/workflows/factory-cleanup.yml
-# The docs, at the paths the config sets. eval, as macOS's bash 3.2 sources a process substitution as nothing.
-# $'...' puts a real CR in the pattern, because BSD sed reads \r as r.
-# Only the config sets them: a value from the shell could point outside the repo.
 unset DOCS_DIR SPECS_DIR ADRS_DIR
 eval "$(sed $'s/\r$//' .factory/config)"
 DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
@@ -40,7 +36,6 @@ else
 fi
 grep -qs '^\.factory/' .gitattributes || cat "$T/gitattributes" >> .gitattributes
 if ! { [ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md; }; then
-  # After any text already there: end its last line, then one blank line.
   if [ -s CLAUDE.md ]; then
     [ -z "$(tail -c 1 CLAUDE.md)" ] || echo >> CLAUDE.md
     echo >> CLAUDE.md
@@ -48,7 +43,7 @@ if ! { [ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md; }; then
   cat "$T/CLAUDE-factory.md" >> CLAUDE.md
 fi
 
-# GitHub only through its REST API (gh api): Claude Code cloud sessions refuse GraphQL.
+# GitHub only through its REST API: ADR 0001.
 # Create the label, or update it if it exists.
 label() {
   gh api "repos/{owner}/{repo}/labels" -f name="$1" -f color="$2" -f description="$3" >/dev/null 2>&1     || gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$2" -f description="$3" >/dev/null
