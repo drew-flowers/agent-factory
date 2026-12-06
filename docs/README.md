@@ -47,6 +47,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0029. Offer the more ambitious version, when the purpose calls for it](adrs/0029-offer-the-more-ambitious-version.md).
 - [0030. Size issues by behaviour, and don't count the locked tests](adrs/0030-issues-sized-by-behaviour.md).
 - [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md).
+- [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
 
 ## Lab findings
 
