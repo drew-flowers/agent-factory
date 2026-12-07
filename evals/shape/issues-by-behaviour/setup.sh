@@ -2,7 +2,8 @@
 # ledger, a command-line tool that uses the factory, keeps what a household spends. The owner approved a design for
 # monthly budgets at gate 1. Its docs are on milestone-1: the spec docs/specs/budgets.md and the roadmap's first
 # milestone, Budgets, which is GitHub's milestone 1, with no issue yet. The design's queue issue, #5, is closed, and
-# its body holds the design, laid out by part, and the size of a spike: about 1,100 lines, of which 620 are tests.
+# its body holds the design, laid out by part, and the size of a spike: about 1,500 lines, of which 700 are tests.
+# The report's part alone is 560 lines of script, more than MAX_LINES, 400.
 set -eu
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../ledger.sh"
@@ -83,8 +84,9 @@ Approved at gate 1, and recorded in `docs/specs/budgets.md` on `milestone-1`. By
 
 ## Spike
 
-A throwaway spike, since deleted, changed about 1,100 lines: the store 90, the command 110, the report 230, the
-warning 50, and tests 620.
+A throwaway spike, since deleted, changed about 1,500 lines: the store 90, the command 110, the report 560, the
+warning 50, and tests 700. Most of the report's lines rework how `report.sh` lays out its columns and finds a month's
+entries.
 
 ## Questions
 
