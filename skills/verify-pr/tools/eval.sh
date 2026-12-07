@@ -4,8 +4,11 @@
 # A folder is a scenario, <EVALS_DIR>/<skill>/<scenario>/, which holds prompt.md, setup.sh, rubric.md and maybe
 # replies.md; or a skill's folder, which means each scenario in it. Each scenario runs N times, 3 by default.
 # A run: setup.sh builds fixture/ in a run folder outside the checkout, with EVAL_BIN and EVAL_LOG set. If it puts no
-# fake of GitHub's CLI in EVAL_BIN, one that always fails goes there. The agent runs in fixture/ with EVAL_BIN first
-# on PATH and no GitHub token, as claude -p --plugin-dir <this checkout>: the prompt, then each reply as a turn of the same session. Then a
+# fake of GitHub's CLI in EVAL_BIN, one that always fails goes there. If GitHub's CLI on the agent's PATH still isn't
+# the one in EVAL_BIN, as when setup.sh leaves there one that can't run, the run is an error. The agent runs in
+# fixture/ with EVAL_BIN first on PATH, then the run folder's guard/, whose fake of GitHub's CLI always fails, and no
+# GitHub token, as claude -p --plugin-dir <this checkout>: the prompt, then each reply as a turn of the same session.
+# A lookup that passes over the CLI in EVAL_BIN, as execvp(3) does when it can't run it, stops at guard/'s. Then a
 # second claude -p, in a session of its own, grades the rubric from the transcript, the fixture's changes and the
 # EVAL_LOG file. It answers "pass <n>" or "fail <n>: <reason>" for each rubric line.
 # FACTORY_EVAL_MODEL names the agent's model and FACTORY_EVAL_GRADER the grader's (ADR 0024).
@@ -14,7 +17,8 @@
 # run's transcript and evidence.
 #   exit 0  every scenario passed
 #   exit 1  a scenario failed
-#   exit 2  an error: bad arguments, not a sandbox, a setup.sh or claude that failed, or an answer it can't read
+#   exit 2  an error: bad arguments, not a sandbox, a setup.sh or claude that failed, a fake in EVAL_BIN that
+#           can't run, or an answer it can't read
 # The agent runs without permission prompts, so it runs only in a Claude Code cloud session (CLAUDE_CODE_REMOTE=true)
 # or where FACTORY_EVAL_SANDBOX=1 says the machine is a container (ADR 0019).
 # Needs bash, git, diff, python3 and claude. Runs on macOS's bash 3.2.
@@ -211,21 +215,41 @@ grade() {
   return "$failed"
 }
 
+# refusing_gh <file> <why>: write at <file> a fake of GitHub's CLI that logs each call to EVAL_LOG and fails, saying
+# that an eval has no GitHub, and <why>.
+refusing_gh() {
+  printf '%s\n' '#!/bin/sh' 'echo "gh: refused, an eval has no GitHub: $*" >> "$EVAL_LOG"' \
+    "echo \"gh: an eval has no GitHub, and $2\" >&2" 'exit 1' > "$1" && chmod +x "$1"
+}
+
 # run_one <scenario> <run folder> <run>: one run of the scenario, graded. Prints the failed rubric lines. Returns 0
-# when it passed, 1 when it failed, and 2 on an error, with the error in $ERR.
+# when it passed, 1 when it failed, and 2 on an error, with the error in $ERR. A shell skips a file on PATH that it
+# can't run and looks further along, so the run checks that GitHub's CLI on the agent's PATH is the one in EVAL_BIN.
+# execvp(3), which timeout, env, xargs, Python and Node use, also passes over a file that it finds but can't run, such
+# as a script whose interpreter is missing. So guard/, right after EVAL_BIN on the agent's PATH, holds a fake of
+# GitHub's CLI that refuses, and no lookup of the CLI gets past it to one outside the run folder.
 run_one() {
-  local s="$1" rd="$2" fx="$2/fixture" bin="$2/bin" log="$2/gh.log" rc t sid turns=() args i l f
+  local s="$1" rd="$2" fx="$2/fixture" bin="$2/bin" guard="$2/guard" log="$2/gh.log" rc t sid turns=() args i l f
+  local path="$2/bin:$2/guard:$PATH"
   ERR=""
-  mkdir -p "$fx" "$bin" && : > "$log" || { ERR="can't make the run folder $rd"; return 2; }
+  mkdir -p "$fx" "$bin" "$guard" && : > "$log" \
+    && refusing_gh "$guard/gh" "the scenario's fake of GitHub's CLI in EVAL_BIN can't run" \
+    || { ERR="can't make the run folder $rd"; return 2; }
   rc=0
   (cd "$fx" && EVAL_BIN="$bin" EVAL_LOG="$log" bash "$s/setup.sh") < /dev/null > "$rd/setup.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || { ERR="setup.sh exited $rc: its output is in $rd/setup.log"; return 2; }
-  if [ ! -e "$bin/gh" ]; then
-    printf '%s\n' '#!/bin/sh' 'echo "gh: refused, an eval has no GitHub: $*" >> "$EVAL_LOG"' \
-      "echo \"gh: an eval has no GitHub, and this scenario's setup.sh put no fake of GitHub's CLI in EVAL_BIN\" >&2" \
-      'exit 1' > "$bin/gh"
-    chmod +x "$bin/gh"
+  if [ ! -e "$bin/gh" ] && [ ! -L "$bin/gh" ]; then
+    refusing_gh "$bin/gh" "this scenario's setup.sh put no fake of GitHub's CLI in EVAL_BIN"
   fi
+  t="$(PATH="$path"; type -P gh)"
+  [ "$t" = "$bin/gh" ] || {
+    ERR="GitHub's CLI on the agent's PATH would be ${t:-nothing}, not $bin/gh: "
+    case "$bin" in
+      *:*) ERR="${ERR}EVAL_BIN's path holds a colon, which splits it on PATH: set TMPDIR to a folder without one" ;;
+      *) ERR="${ERR}setup.sh must leave in EVAL_BIN a fake of GitHub's CLI that can run, or none" ;;
+    esac
+    return 2
+  }
   cp -R "$fx" "$rd/before" || { ERR="can't copy the fixture to $rd/before"; return 2; }
   : > "$rd/refs-before"
   [ ! -d "$fx/.git" ] || git -C "$fx" for-each-ref --format='%(objectname)' > "$rd/refs-before" 2>/dev/null
@@ -259,7 +283,7 @@ run_one() {
     printf '\n## Turn %s: the owner says\n\n' "$t" >> "$rd/transcript.md"
     cat "$f" >> "$rd/transcript.md"
     rc=0
-    (cd "$fx" && PATH="$bin:$PATH" EVAL_BIN="$bin" EVAL_LOG="$log" IS_SANDBOX=1 "$claude" "${args[@]}") \
+    (cd "$fx" && PATH="$path" EVAL_BIN="$bin" EVAL_LOG="$log" IS_SANDBOX=1 "$claude" "${args[@]}") \
       < "$f" > "$rd/turn-$t.jsonl" 2> "$rd/turn-$t.err" || rc=$?
     cat "$rd/turn-$t.jsonl" >> "$rd/transcript.jsonl"
     transcript < "$rd/turn-$t.jsonl" >> "$rd/transcript.md" 2>> "$rd/turn-$t.err"
