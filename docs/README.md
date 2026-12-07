@@ -1,6 +1,6 @@
 # Docs
 
-The index of this repo's specs and decisions. Read this, then only the files the work needs. The milestones are in [the roadmap](roadmap.md). The principles that settle decisions are in [principles](principles.md).
+The index of this repo's specs and decisions. Read this, then only the files the work needs. The milestones are in [the roadmap](roadmap.md).
 
 ## Specs
 
@@ -48,7 +48,9 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0030. Size issues by behaviour, and don't count the locked tests](adrs/0030-issues-sized-by-behaviour.md).
 - [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md).
 - [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
-- [0033. Name the principles that settle decisions](adrs/0033-name-the-principles-that-settle-decisions.md).
+- [0033. Name the principles that settle decisions](adrs/0033-name-the-principles-that-settle-decisions.md). Superseded.
+- [0034. Shipped files name nothing outside the plugin](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+- [0035. Make each principle a skill](adrs/0035-principles-are-skills.md).
 
 ## Lab findings
 
@@ -69,3 +71,5 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Queue:** the open issues labelled `factory:needs-refinement`, which wait for `/shape`.
 - **Spec:** a file in `docs/specs` that says what one area of the product does.
 - **ADR:** a file in `docs/adrs` that records one decision.
+- **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
+- **Principle:** a skill whose description starts with `Principle:`. It settles a decision that the criteria and the docs leave open (ADR 0035).

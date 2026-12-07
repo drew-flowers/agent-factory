@@ -13,8 +13,8 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - Every design starts from its purpose, from a one-line fix to a new product. A request names details. The purpose is the reason for the details, so `/shape` finds the purpose first.
 - `/shape` researches before it asks. The owner rarely gives the full details of what they want, and the code, the docs and the history answer many questions. So a question that the repo answers costs the owner time and adds nothing.
 - A parameter with no derivation is a question. A feature that serves no purpose is a candidate to cut.
-- The right decisions follow from the overall intent, the repo, and sound technical principles and architecture, which [the principles](../principles.md) name. So a question or an escalation that these settle is a fault.
-- Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. [The principles](../principles.md) name it and the others that settle decisions, and an agent cites one where it changed a choice. See [ADR 0033](../adrs/0033-name-the-principles-that-settle-decisions.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
+- The right decisions follow from the overall intent, the repo, and sound technical principles and architecture, which the principle skills name. So a question or an escalation that these settle is a fault.
+- Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. The principle skill `downstream-from-intent` names it, other principle skills name narrower ones, and an agent cites one where it changed a choice. See [ADR 0035](../adrs/0035-principles-are-skills.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
 - A rule that may no longer be needed is measured, not dropped.
 
@@ -45,7 +45,7 @@ A link that adds nothing to a design is left out. A small change's playback is o
 
 1. `/shape` builds the chain from the spec's Core, the ADRs, the code, closed issues and the history. It notes the source of each link: a doc it quotes, a file it names, or a guess that it marks `(agent)`.
 2. It plays the chain back as a hypothesis, from the top. The guesses come first, because they are the questions.
-3. It asks only what the repo, the intent and [the principles](../principles.md) can't answer. It asks one question at a time, from the top of the chain. It doesn't ask about a detail until the link above it is settled.
+3. It asks only what the repo, the intent and the principles can't answer. It asks one question at a time, from the top of the chain. It doesn't ask about a detail until the link above it is settled.
 4. A question asks the owner to recognise, not to recall. It offers two versions to choose between, or one real scenario. Or it asks: "If this does everything here and misses the point, what was the point?"
 5. If the area's spec has no Core, `/shape` drafts one from the code and the docs. The owner approves it, and the spec records it.
 6. Then `/shape` fills the gaps through the chain.
@@ -80,7 +80,7 @@ A criterion still names the inputs that it covers. A generator over a named clas
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are evals and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
-- Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and [the principles](../principles.md) don't settle it, and has a `factory-considered:` line.
+- Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.
 
 ### Specs

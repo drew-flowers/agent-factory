@@ -10,7 +10,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
 - The factory keeps changing as models and good practice change, so nothing in it is final.
 - The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
-- The right decisions follow from the overall intent, and from sound technical principles and architecture. [The principles](../principles.md) name them. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
+- The right decisions follow from the overall intent, and from sound technical principles and architecture. The principle skills name them. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try.
 
 ## Behaviour
@@ -35,7 +35,6 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
 - `docs/README.md` indexes the specs and ADRs and defines the terms. Readers read the index, then only the files the work needs.
 - `docs/roadmap.md` holds the milestones already placed, in order.
-- `docs/principles.md` holds the principles that settle a decision when the criteria and the docs leave it open. The owner owns it, and `PROTECTED` matches it. Builders and `/shape` read it from the base branch. The verifier uses only one principle, to find a weak test. See [ADR 0033](../adrs/0033-name-the-principles-that-settle-decisions.md).
 - The folders are settings in `.factory/config`: `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`.
 - `/shape` commits its changes to the docs to the milestone branch. The owner reviews them with the code in the milestone PR.
 - Each issue names the docs it builds on, in a `## Docs` section. The builder and the verifier read those. The verifier reads them from the milestone branch, so a PR can't change the spec that judges it.
@@ -55,9 +54,21 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
 4. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
+### Principles
+
+- A principle settles a decision that the criteria and the docs leave open. Each principle is a skill of the plugin. Its description starts with `Principle:` and says when it applies, so it triggers in that situation. See [ADR 0035](../adrs/0035-principles-are-skills.md).
+- Precedence, from the first: the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:`. Then the specs and the ADRs, then the skill's steps and `REVIEW.md`. Then the principles, and last the agent's taste. A principle never changes what a criterion means.
+- An agent cites a principle only where it changed a choice: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. The verifier uses only `test-behavior-not-implementation`, to find a weak test.
+- A project can add its own principle skills in `.claude/skills/`. Nothing protects the principles: a project adds or removes skills, and the factory changes a principle through an issue.
+
+### What ships
+
+- The plugin ships everything under `skills/`. An agent reads those files in another project's repo. So a shipped file names nothing that only this repo has: no ADR number, and no file of this repo's `docs/` that `setup.sh` doesn't install. A rule of this repo, `.factory/rules/shipped.sh`, enforces it. See [ADR 0034](../adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+- This repo's own sessions load the plugin from the checkout. So this repo uses its skills, the principle skills included, as another project does.
+
 ### Escalations
 
-- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and [the principles](../principles.md) don't settle it. It posts a comment on the issue that starts with `factory-escalation:`. The comment has a `factory-considered:` line, which names the principles that the builder considered and says why none settles the question. It adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
+- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and the principles don't settle it. It posts a comment on the issue that starts with `factory-escalation:`. The comment has a `factory-considered:` line, which names the principles that the builder considered and says why none settles the question. It adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
 - The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.
@@ -71,7 +82,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
   - `code`: a plain fault in the code.
   - `tooling`: CI or the environment.
 - When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
-- The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and a `## ` heading in the base branch's `docs/principles.md`.
+- The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and the name of a principle skill: in the plugin, or in the project's `.claude/skills/`.
 - A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md).
 
 ### Settings

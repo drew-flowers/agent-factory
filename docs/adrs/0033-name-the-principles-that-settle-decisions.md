@@ -35,4 +35,4 @@ The owner decided the mechanism, the phases and the place of the first phase in 
 
 ## Status
 
-Accepted.
+Superseded by 0035.
