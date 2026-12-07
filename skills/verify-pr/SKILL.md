@@ -19,7 +19,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    A property criterion ("for every <input> in <class>, <rule> holds") needs a test that generates inputs from that class with a fixed seed. If the criterion names a seed, the test uses it. The test also covers each edge that the criterion names. Read how the test seeds its generator, and find the default of that generator. A generator with no seed, or with a seed from the time, the process or another value that changes between runs, checks other inputs on each run. Then a failure doesn't repeat. That's a fail finding with the cause `test`, even when the test passes. A budget criterion needs its fixture and its measurement in `ACCEPTANCE_DIR`, where the lock holds them.
 
-   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. Only lock tags on origin count, because a tag that only this clone has could be stale or made by hand here, so fetch them into refs of your own, and list the amendments by their plain names, such as `acceptance/<N>.1`:
+   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. Only lock tags on origin count. A tag that only this clone has could be stale, or someone could have made it here by hand. So fetch them into refs of your own, and list the amendments by their plain names, such as `acceptance/<N>.1`:
 
    ```bash
    git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
@@ -35,7 +35,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    ```
 
    The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
-5. **Judge any amended tests.** For an issue with no lock, skip this step. The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has, which could be stale or made by hand here. So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
+5. **Judge any amended tests.** For an issue with no lock, skip this step. The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has. That tag could be stale, or someone could have made it here by hand. So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
 
    ```bash
    git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
