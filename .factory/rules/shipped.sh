@@ -2,7 +2,10 @@
 # A rule of this repo: report each line of a file under skills/ that names something only this repo has. The plugin
 # ships skills/, and an agent reads those files in another project's repo, where this repo's ADRs and docs aren't.
 # A line names an ADR by its number, such as "ADR 0030" or "adrs/0030-sized.md", or a file of this repo's docs/,
-# such as "docs/specs/evals.md" or "../../docs/specs/evals.md". docs/README.md and docs/roadmap.md stay, because
+# such as "docs/specs/evals.md" or "../../docs/specs/evals.md". Between "ADR" and its number, a writer may put
+# spaces, hyphens, "#", ":", "_", "/", "No." or "number", or in UTF-8 a no-break or other Unicode space, an en or
+# em dash, a minus sign or a numero sign. So "ADR #0030" and "ADR: 0030" name an ADR too. A word that only
+# contains "adr", such as "quadrant 2" or "cadre 4", doesn't. docs/README.md and docs/roadmap.md stay, because
 # setup.sh installs them in the other project. A folder, such as docs/specs, and a pattern, such as
 # docs/specs/<area>.md, name no file. The rule walks skills/ from the checkout's root, and follows no link to a
 # folder, so this repo's link .claude/skills is outside it.
@@ -16,7 +19,9 @@ export LC_ALL=C
 [ -e skills ] || exit 0
 
 fix="give the reason in the file's own words, or remove the reference: another project has no ADR or docs file of this repo"
-adr='(^|[^A-Za-z0-9_])[Aa][Dd][Rr][Ss]?[ '$'\t''-]*[0-9]+|[Aa][Dd][Rr][Ss]/[0-9]+'
+sep='[ '$'\t''_:#/-]|[Nn][Oo]\.?|[Nn][Uu][Mm][Bb][Ee][Rr]'
+sep="$sep|"$'\xc2\xa0|\xe2\x80[\x80-\x95\xaf]|\xe2\x88\x92|\xe2\x84\x96'
+adr='(^|[^A-Za-z0-9_])[Aa][Dd][Rr][Ss]?('"$sep"')*[0-9]+|[Aa][Dd][Rr][Ss]/[0-9]+'
 doc='(^|[^A-Za-z0-9_-])docs/([A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]+'
 
 # names <line>: whether <line> names an ADR by its number, or a file of docs/ that setup.sh doesn't install.
