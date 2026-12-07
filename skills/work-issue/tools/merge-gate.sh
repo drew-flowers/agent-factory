@@ -103,10 +103,10 @@ suppressions() {
 # A regex setting that grep -E can't read: PROTECTED, SUPPRESSIONS or IGNORE_SIZE, when it isn't empty.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f lines s rc
-  for s in PROTECTED SUPPRESSIONS IGNORE_SIZE; do
-    [ -n "${!s:-}" ] || continue
-    rc=0; grep -qE -- "${!s}" < /dev/null 2> /dev/null || rc=$?
-    [ "$rc" != 2 ] || ask "$s in .factory/config isn't a regex that grep -E can read: ${!s}"
+  for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}" "IGNORE_SIZE=${IGNORE_SIZE:-}"; do
+    [ -n "${s#*=}" ] || continue
+    rc=0; grep -qE -- "${s#*=}" < /dev/null 2> /dev/null || rc=$?
+    [ "$rc" != 2 ] || ask "${s%%=*} in .factory/config isn't a regex that grep -E can read: ${s#*=}"
   done
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
