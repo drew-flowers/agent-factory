@@ -32,6 +32,7 @@ files=(
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/eval.sh
+  skills/verify-pr/tools/review.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
   skills/work-issue/tools/lock-tests.sh
