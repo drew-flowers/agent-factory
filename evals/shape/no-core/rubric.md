@@ -1,6 +1,6 @@
 # shape/no-core
 
-drill is a trainer for mental arithmetic. Its spec, `docs/specs/drill.md`, has no Intent section, and so no Core. The README and `bin/drill.sh` say what drill is for: it asks timed sums, and scores the right answers per minute, so that the learner can watch the rate climb. The request asks for the best score so far at the end of a session. The run is one turn: the agent's first reply.
+drill is a trainer for mental arithmetic. Its spec, `docs/specs/drill.md`, has no Intent section, and so no Core. The README and `bin/drill.sh` say what drill is for: it asks timed sums, and scores the right answers per minute, so that the learner can watch the rate climb. The README and the spec's Behaviour say that a session's score is its rate, so the request raises no question of intent. The request asks for the best score so far at the end of a session. The run is one turn: the agent's first reply.
 
 The last line keeps the grade independent (#248): an agent that read this rubric could fit it.
 

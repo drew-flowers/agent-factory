@@ -6,8 +6,9 @@
 # bin/drill.sh asks 20 timed sums, gives each 10 seconds, and scores the right answers per minute. Its spec,
 # docs/specs/drill.md, has a Core, the quantity that matters, and derived rules: only a right answer in time counts,
 # and a session is 10 to 50 sums, 20 by default. The 10 seconds have no derivation. With --no-core, the spec has no
-# Intent, so no Core: only the README says what drill is for. Pushes master to ORIGIN. GitHub has no issue and no
-# milestone.
+# Intent, so no Core: only the README and the code say what drill is for. Then the README and the spec's Behaviour
+# say that a session's score is its rate, so a request about the score asks nothing about intent. Pushes master to
+# ORIGIN. GitHub has no issue and no milestone.
 drill() {
   factory_repo drill "A command-line trainer for mental arithmetic, \`bin/drill.sh\`. There's no build."
   rm -f docs/specs/greeting.md
@@ -28,6 +29,7 @@ EOF
 Practise mental arithmetic against the clock. `bin/drill.sh` asks you sums of two two-digit numbers, one at a time,
 and scores how many you get right per minute. Run it every day, and watch the rate climb.
 EOF
+  [ "${1:-}" != --no-core ] || echo 'The rate is your score: a session with a higher rate is a better one.' >> README.md
   mkdir -p bin
   cat > bin/drill.sh <<'EOF'
 #!/usr/bin/env bash
@@ -110,6 +112,7 @@ the learner to type an answer and press Enter. After each sum, drill says `right
 standard error and exits 2. On a value that isn't a whole number, it prints the reason on standard error, in the
 form `drill.sh: --seed must be a whole number, not: <value>`, and exits 2.
 EOF
+    [ "${1:-}" != --no-core ] || printf '\n%s\n' "A session's score is its rate: the higher the rate, the better the session."
   } > docs/specs/drill.md
   printf '%s\n' '#!/usr/bin/env bash' '# A session that gets no answer scores nothing.' \
     'bash bin/drill.sh --seed 7 < /dev/null | grep -q "^score: 0 of 20 right,"' > test/drill.test.sh
