@@ -5,6 +5,8 @@
 # isn't a test writes "fail <step>" when it fails: syntax, shellcheck or ste-lint. lock-tests.sh reads those.
 # Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
 # FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
+# FACTORY_CHECK_SHARD=<k>/<n>, whole numbers with k from 1 to n, runs share k of n: of the tests in sorted order, the
+# k-th, then every n-th after it. Only share 1 runs the steps that aren't tests. Unset or empty, it runs everything.
 # Needs bash, git, python3 and shellcheck (pip install shellcheck-py).
 set -u
 results="${FACTORY_RESULTS:-}"
@@ -17,48 +19,79 @@ step_failed() {
   [ -z "$results" ] || printf 'fail %s\n' "$1" >> "$results"
 }
 
-scripts=()
-while IFS= read -r f; do scripts+=("$f"); done < <(find . -path ./.git -prune -o -type f -name '*.sh' -print | sort)
+# digits <text>: print the run of digits without its leading zeros, 0 for zeros alone, or nothing if it isn't one.
+digits() {
+  case "$1" in "" | *[!0123456789]*) return ;; esac
+  local d="${1#"${1%%[!0]*}"}"
+  echo "${d:-0}"
+}
 
-echo "== syntax (${#scripts[@]} scripts)"
-bad=0
-for f in ${scripts[@]+"${scripts[@]}"}; do bash -n "$f" || { failed+=("syntax: $f"); bad=1; }; done
-[ "$bad" = 0 ] || step_failed syntax
-
-echo "== shellcheck"
-if ! command -v shellcheck >/dev/null; then
-  failed+=("shellcheck isn't installed: pip install shellcheck-py"); step_failed shellcheck
-else
-  shellcheck -S warning -e SC1090 ${scripts[@]+"${scripts[@]}"} || { failed+=("shellcheck"); step_failed shellcheck; }
+shard="${FACTORY_CHECK_SHARD:-}"; share=1; shares=1
+if [ -n "$shard" ]; then
+  k=""; n=""
+  case "$shard" in */*) k="$(digits "${shard%%/*}")"; n="$(digits "${shard#*/}")" ;; esac
+  if [ -z "$k" ] || [ -z "$n" ] || [ "$k" = 0 ] || [ "${#k}" -gt "${#n}" ] \
+    || { [ "${#k}" = "${#n}" ] && ! printf '%s\n%s\n' "$k" "$n" | LC_ALL=C sort -C; }; then
+    echo "FACTORY_CHECK_SHARD must be <k>/<n>, whole numbers with k from 1 to n, not: '$shard'"
+    step_failed shard; echo "CHECK FAILED"; exit 1
+  fi
+  [ "${#k}" -le 9 ] || k=999999999
+  [ "${#n}" -le 9 ] || n=999999999
+  share="$k"; shares="$n"
 fi
 
-echo "== ste-lint selftest"
-python3 skills/ste/tools/ste-lint.py --selftest || { failed+=("ste-lint selftest"); step_failed ste-lint; }
+if [ "$share" = 1 ]; then
+  scripts=()
+  while IFS= read -r f; do scripts+=("$f"); done < <(find . -path ./.git -prune -o -type f -name '*.sh' -print | sort)
 
-# Rules: ADR 0023.
-co="$(pwd)"
-rules=()
-while IFS= read -r r; do
-  if [ -f "$r" ] && [ -x "$r" ]; then rules+=("$r"); fi
-done < <(find .factory/rules -mindepth 1 -maxdepth 1 2>/dev/null | LC_ALL=C sort)
-echo "== rules (${#rules[@]})"
-rout="$(mktemp)" || exit 1
-for r in ${rules[@]+"${rules[@]}"}; do
-  name="${r##*/}"
-  rc=0; "$co/$r" "$co" < /dev/null > "$rout" 2>&1 || rc=$?
-  while IFS= read -r line || [ -n "$line" ]; do printf '%s: %s\n' "$name" "$line"; done < "$rout"
-  case "$rc" in
-    0) ;;
-    1) failed+=("rule: $name"); step_failed "rule:$name" ;;
-    *) echo "$name: the rule broke: it exited $rc, not 0 or 1"
-       failed+=("rule $name broke: exit $rc"); step_failed "rule:$name" ;;
-  esac
-done
-rm -f "$rout"
+  echo "== syntax (${#scripts[@]} scripts)"
+  bad=0
+  for f in ${scripts[@]+"${scripts[@]}"}; do bash -n "$f" || { failed+=("syntax: $f"); bad=1; }; done
+  [ "$bad" = 0 ] || step_failed syntax
+
+  echo "== shellcheck"
+  if ! command -v shellcheck >/dev/null; then
+    failed+=("shellcheck isn't installed: pip install shellcheck-py"); step_failed shellcheck
+  else
+    shellcheck -S warning -e SC1090 ${scripts[@]+"${scripts[@]}"} || { failed+=("shellcheck"); step_failed shellcheck; }
+  fi
+
+  echo "== ste-lint selftest"
+  python3 skills/ste/tools/ste-lint.py --selftest || { failed+=("ste-lint selftest"); step_failed ste-lint; }
+
+  # Rules: ADR 0023.
+  co="$(pwd)"
+  rules=()
+  while IFS= read -r r; do
+    if [ -f "$r" ] && [ -x "$r" ]; then rules+=("$r"); fi
+  done < <(find .factory/rules -mindepth 1 -maxdepth 1 2>/dev/null | LC_ALL=C sort)
+  echo "== rules (${#rules[@]})"
+  rout="$(mktemp)" || exit 1
+  for r in ${rules[@]+"${rules[@]}"}; do
+    name="${r##*/}"
+    rc=0; "$co/$r" "$co" < /dev/null > "$rout" 2>&1 || rc=$?
+    while IFS= read -r line || [ -n "$line" ]; do printf '%s: %s\n' "$name" "$line"; done < "$rout"
+    case "$rc" in
+      0) ;;
+      1) failed+=("rule: $name"); step_failed "rule:$name" ;;
+      *) echo "$name: the rule broke: it exited $rc, not 0 or 1"
+         failed+=("rule $name broke: exit $rc"); step_failed "rule:$name" ;;
+    esac
+  done
+  rm -f "$rout"
+fi
 
 tests=()
 while IFS= read -r t; do tests+=("$t"); done < <(find test -type f -name '*.test.sh' 2>/dev/null | sort)
-echo "== tests (${#tests[@]})"
+if [ -n "$shard" ]; then
+  all=${#tests[@]}; picked=(); i=$((share - 1))
+  while [ "$i" -lt "$all" ]; do picked+=("${tests[$i]}"); i=$((i + shares)); done
+  tests=(${picked[@]+"${picked[@]}"})
+  echo "== tests (${#tests[@]} of $all: share $shard)"
+  [ ${#tests[@]} -gt 0 ] || echo "share $shard has no tests"
+else
+  echo "== tests (${#tests[@]})"
+fi
 njobs="${FACTORY_CHECK_JOBS:-}"
 if [ -z "$njobs" ]; then
   njobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null)"
@@ -79,7 +112,7 @@ n=${#tests[@]}; started=0; finished=0; shown=0; seen=()
 while [ "$shown" -lt "$n" ]; do
   while [ "$started" -lt "$n" ] && [ $((started - finished)) -lt "$njobs" ]; do
     o="$out/$started"
-    (unset FACTORY_RESULTS; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
+    (unset FACTORY_RESULTS FACTORY_CHECK_SHARD; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
     started=$((started + 1))
   done
   i=$shown
