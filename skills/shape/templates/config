@@ -29,8 +29,9 @@ IGNORE_SIZE='(\.lock|\.uid)$'
 # SPECS_DIR=docs/specs
 # ADRS_DIR=docs/adrs
 
-# PRs touching paths matching this always need the owner.
-PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$)'
+# PRs touching paths matching this always need the owner. The owner owns the principles: if DOCS_DIR moves the docs,
+# change docs/principles.md here to match.
+PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$|docs/principles\.md$)'
 
 # PRs that add a line matching this regex, a line that silences a tool, need the owner. Empty: no PR does.
 SUPPRESSIONS='shellcheck disable|noqa|eslint-disable|@ts-ignore|@ts-expect-error|type: ignore|NOLINT|@SuppressWarnings|pragma warning disable'

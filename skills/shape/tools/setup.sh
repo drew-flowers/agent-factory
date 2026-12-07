@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, test lock
-# hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, labels.
+# hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, the principles, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
@@ -27,6 +27,8 @@ DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${
 mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
 put docs-README.md "$DOCS_DIR/README.md"
 put roadmap.md "$DOCS_DIR/roadmap.md"
+# The principles: ADR 0033.
+put principles.md "$DOCS_DIR/principles.md"
 [ -e "$SPECS_DIR/.gitkeep" ] && echo "kept $SPECS_DIR/.gitkeep" || { : > "$SPECS_DIR/.gitkeep"; echo "added $SPECS_DIR/.gitkeep"; }
 [ -e "$ADRS_DIR/.gitkeep" ] && echo "kept $ADRS_DIR/.gitkeep" || { : > "$ADRS_DIR/.gitkeep"; echo "added $ADRS_DIR/.gitkeep"; }
 if [ -e .claude/settings.json ]; then
