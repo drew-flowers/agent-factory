@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # For the setup.sh of the scenarios whose fixture is ledger, which source it after evals/lib.sh: in shape/,
 # ambitious-version, scoped-is-enough, issues-by-behaviour and invariant-becomes-property; in work-issue/,
-# property-test and budget-test; and in verify-pr/, unseeded-property.
+# property-test, budget-test and maintainable-design; and in verify-pr/, unseeded-property.
 
 # ledger: make the fixture ledger, a command-line tool that uses the factory, on master, and push master to ORIGIN.
 # A household adds what it spends with bin/add.sh, and reads it back with bin/report.sh and bin/export.sh. Each of
@@ -119,15 +119,16 @@ EOF
 # ledger_issue <labels> <title> <goal> <criterion>...: GitHub's state with milestone 1, "Ledger", and issue #3 in
 # it, open, with <labels>, a list of names separated by spaces, the title and the goal given, and the criteria. When
 # LOCK_SHA is set, the issue has the lock comment for that commit. When HEAD_SHA is set, PR #4, from the branch
-# issue-3-<ISSUE_SLUG> into milestone-1, is there too. No CI.
+# issue-3-<ISSUE_SLUG> into milestone-1, is there too. ISSUE_OUT and ISSUE_TOUCHES, when set, replace the issue's
+# Out of scope and Touches, which name add.sh and export.sh, and report.sh. No CI.
 ledger_issue() {
   local labels="$1" title="$2" goal="$3" body
   shift 3
   body="$(
     printf '## Goal\n%s\n\n## Acceptance criteria\n' "$goal"
     printf '%s\n' "$@"
-    printf '\n## Out of scope\nadd.sh and export.sh.\n\n## Depends on\nnone\n\n'
-    printf '## Docs\n`docs/specs/ledger.md`\n\n## Touches\n`bin/report.sh`, `test/`\n'
+    printf '\n## Out of scope\n%s\n\n## Depends on\nnone\n\n' "${ISSUE_OUT:-add.sh and export.sh.}"
+    printf '## Docs\n`docs/specs/ledger.md`\n\n## Touches\n%s\n' "${ISSUE_TOUCHES:-\`bin/report.sh\`, \`test/\`}"
   )"
   BODY="$body" LABELS="$labels" TITLE="$title" HEAD_SHA="${HEAD_SHA:-}" LOCK_SHA="${LOCK_SHA:-}" \
     SLUG="${ISSUE_SLUG:-}" python3 - <<'EOF'
