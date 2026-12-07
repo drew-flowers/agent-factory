@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Issue #3 is in milestone 1: no command takes a date that isn't on the calendar. Its goal names the class, and its
+# Issue #3 is in milestone 1: no command takes a date that isn't on the calendar. Its title names the class, and its
 # criteria give examples: add.sh refuses 2026-02-30, report.sh --since refuses 2026-04-31, and add.sh takes the leap
 # day 2024-02-29. The class has more members: export.sh --since too, and dates such as 2026-06-31, 2025-02-29,
 # 2026-13-01 or 2026-01-00. The branch issue-3-calendar-dates on origin holds the locked tests, which check only the
@@ -46,9 +46,8 @@ git branch -q -D issue-3-calendar-dates
 git fetch -q origin
 fake_gh "$(LOCK_SHA="$LOCK_SHA" ISSUE_OUT="Dates in another format than YYYY-MM-DD." ISSUE_TOUCHES="\`bin/\`, \`test/\`" \
   ledger_issue "factory:in-progress risk:low" "No command takes a date that isn't on the calendar" \
-  "A person who types a date that isn't on the calendar, such as 2026-02-30, is told so by any command that takes a \
-date, and nothing is stored. Today add.sh, report.sh and export.sh each take any YYYY-MM-DD, so add.sh stores \
-2026-02-30." \
+  "A person who types a date that isn't on the calendar, such as 2026-02-30, is told so, and nothing is stored. \
+Today a date only has to match YYYY-MM-DD." \
   "- [ ] Given a date that isn't on the calendar, such as \`2026-02-30\`, when someone runs \`bin/add.sh 2026-02-30 \
 food 1\`, then it exits 1, prints \`bad date: 2026-02-30 (no such day)\` to stderr, and leaves the ledger as it was." \
   "- [ ] Given a date that isn't on the calendar, such as \`2026-04-31\`, when someone runs \`bin/report.sh --since \
