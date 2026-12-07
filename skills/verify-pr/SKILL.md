@@ -15,7 +15,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and only the docs the issue needs.
 2. **Check out the PR's exact commit:** `git fetch --tags origin "+refs/pull/<PR>/head:refs/factory/pr-<PR>" && git switch --detach refs/factory/pr-<PR>`, then record `git rev-parse HEAD`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
-4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
+4. **Test each acceptance criterion.** If the issue has the label `factory:no-lock`, it has no locked tests: its criteria are evals and human checks, and [An issue with no lock](#an-issue-with-no-lock) says how to judge them, in place of this step. Otherwise, find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
    For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. Only lock tags on origin count (ADR 0015), so fetch them into refs of your own, and list the amendments by their plain names, such as `acceptance/<N>.1`:
 
@@ -33,7 +33,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    ```
 
    The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
-5. **Judge any amended tests.** The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has (ADR 0015). So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
+5. **Judge any amended tests.** For an issue with no lock, skip this step. The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has (ADR 0015). So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
 
    ```bash
    git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
@@ -48,18 +48,18 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    factory-verdict: <pass|fail|human> <full-commit-sha> <lock>
    ```
 
-   `<lock>` is the newest lock on origin that you judged: the latest amendment from step 5, or `acceptance/<N>` if there is none.
+   `<lock>` is the newest lock on origin that you judged: the latest amendment from step 5, or `acceptance/<N>` if there is none. For an issue with no lock, `<lock>` is `none`.
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line.
 
    - **pass**: every criterion is proven and nothing blocks it.
    - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
-   - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
+   - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel, or the issue has a human check. List each check that a person must make, and what they must see.
 
    A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
 
    - `criterion`: the criterion was unclear or wrong.
-   - `test`: a locked test was wrong or weak.
+   - `test`: a locked test or an eval was wrong or weak.
    - `check`: a tool could have caught it, such as a compiler setting, an analyzer rule or a step in the check.
    - `code`: a plain fault in the code.
    - `tooling`: CI or the environment.
@@ -71,3 +71,21 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 8. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
 
 When you can't prove a criterion, the answer is `human`, never `pass`. The gate may merge on your word with nobody reading the code.
+
+## An issue with no lock
+
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are evals and human checks (ADR 0032). An eval is a scenario in `<EVALS_DIR>/<skill>/<scenario>/`. Its `prompt.md` is the first message to the agent, and its `setup.sh` builds the fixture. Its `rubric.md` has one line for each thing that the agent must or must not do. A `replies.md`, if there is one, holds the owner's replies. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Nothing locks the evals, so you judge them, as you judge an amended test.
+
+- **The files.** The PR may change only Markdown files and files in `EVALS_DIR`, and none in `ACCEPTANCE_DIR`. Any other file is a fail finding: the issue needs locked tests.
+- **Each eval against its criterion, before you run it.** Each eval criterion needs its scenario. Read its `setup.sh`: it must set up the case that the criterion gives, and give the agent no real GitHub, only a fake `gh` in `$EVAL_BIN`. Read each rubric line against the criterion. A part of the criterion that no line checks is a fail finding. So is a rubric line that an agent which ignored the skill would also pass. So is a line that asks whether the agent said a phrase, or that checks something other than what the criterion says. Quote each such line, with its file and line number. An eval that passed before the change, as the PR body may say, isn't weak for that alone: when the old skill already did what the criterion asks, a line that checks what the criterion says stands. Note it in the verdict comment, as the PR body does.
+- **Run the evals** with the runner in the PR's checkout, from the checkout's root, with the default number of runs: `bash skills/verify-pr/tools/eval.sh <scenario folder>...`. The runner gives the agent under test the skills of the checkout that it runs from, so only a runner inside the PR's checkout tests the PR's skills. Never run `${CLAUDE_SKILL_DIR}/tools/eval.sh` where it is: it loads this plugin's skills, not the PR's, and its result says nothing about the PR. If the checkout has no runner of its own, copy `${CLAUDE_SKILL_DIR}/tools/eval.sh` to `skills/verify-pr/tools/eval.sh` in the checkout, run that copy, and delete it afterwards. If the skills that the evals run aren't in the checkout's `skills/` folder, no runner can load them: give `human`, and say why. In the verdict comment, give the runner's path and the checkout whose skills it loaded. Read its output yourself. It prints a line `eval: <pass|fail> <skill>/<scenario> <passed>/<runs>` for each scenario, then each failed rubric line with the grader's reason.
+- **For a `type:bug` issue,** the evals must reproduce the bug: run them on the base as well. Make a worktree of the base that the PR started from. Copy the PR's `EVALS_DIR` into it, and a runner as above if the base has none, and run the runner in that worktree. A scenario that passes on the base hasn't reproduced the bug: fail the PR.
+- **Human checks.** Don't try to pass one. List each in the verdict comment, with what the owner does and what they must see.
+
+Then the verdict, with `none` as its lock:
+
+- **fail** when a scenario fails any run. Give a finding for each failed rubric line, with the grader's reason.
+- **fail** when you found a weak eval, or a file that the PR may not change.
+- **fail** when the runner exits 2 because of a scenario, such as a `setup.sh` that fails. If the cause is your own environment, such as a machine where the runner refuses to start, fix it, or give `human` and say why.
+- **human** when every eval passes in every run, and the issue has human checks.
+- **pass** when every eval passes in every run, and the issue has no human check.
