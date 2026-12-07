@@ -66,7 +66,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are evals and human checks, and it has no locked tests (ADR 0032). An eval names a scenario and what an agent that follows the skill must do in it. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are evals and human checks, and it has no locked tests. An eval names a scenario and what an agent that follows the skill must do in it. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
 1. **Write the evals first.** Write each scenario that the issue's criteria name, before you change any prose. A scenario is a folder `<EVALS_DIR>/<skill>/<scenario>/`. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The folder holds:
    - `prompt.md`: the first message to the agent, such as a slash command and the owner's request.

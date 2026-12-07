@@ -14,7 +14,7 @@
 #
 # The rules in .factory/rules/ run first. Each is an executable that the check calls as <rule> <checkout>. It
 # prints one line for each finding and exits 1 if it found anything. The check puts the rule's name before each
-# line, and writes "fail rule:<name>" for a rule that doesn't exit 0. See ADR 0023.
+# line, and writes "fail rule:<name>" for a rule that doesn't exit 0.
 set -u
 results="${FACTORY_RESULTS:-}"
 case "$results" in "" | /*) ;; *) results="$PWD/$results" ;; esac

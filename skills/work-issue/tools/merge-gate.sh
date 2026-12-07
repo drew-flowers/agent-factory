@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Decide a PR with fixed rules, not a model. Reads .factory/config and .factory/check.sh from the trunk on origin,
-# and runs the check on a clean checkout of the PR's head. See ADR 0003.
+# and runs the check on a clean checkout of the PR's head, so a PR can't change the rules that judge it.
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner is a flag for
 # the milestone review instead.
 #   merge-gate.sh <pr> [--dry-run]
@@ -16,7 +16,6 @@ tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 own="skills/work-issue/tools"
 default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
-# The gate names the trunk itself, as trunk.sh does: ADR 0002, ADR 0003.
 notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
 [ -n "$default" ] || notrunk "origin's HEAD isn't readable"
 git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
@@ -30,7 +29,6 @@ if [ "$trunk" != "$default" ]; then
   git ls-remote --exit-code --heads origin "refs/heads/$trunk" >/dev/null 2>&1 \
     || notrunk "BASE_BRANCH on $default names $trunk, but origin has no branch $trunk"
 fi
-# GitHub only through its REST API: ADR 0001.
 R="repos/{owner}/{repo}"
 q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path> <jq filter>: the filter's output for every page of the list at <path>, 100 a page.
@@ -50,7 +48,6 @@ same() {
   fi
   rm -f "$want"; return "$r"
 }
-# Only the trunk's copy of the gate judges a PR: ADR 0003.
 if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
   for f in merge-gate.sh trunk.sh; do
     mine="$tools/$f"; [ "$f" = merge-gate.sh ] && mine="$tools/$(basename "${BASH_SOURCE[0]}")"
@@ -100,7 +97,7 @@ suppressions() {
 # Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
 # An issue with no lock: reads $nolock.
-# Size: the lines changed outside ACCEPTANCE_DIR, in paths that IGNORE_SIZE doesn't match: ADR 0030.
+# Size: the lines changed outside ACCEPTANCE_DIR, in paths that IGNORE_SIZE doesn't match.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f lines sized
   if [ -n "$n" ]; then
@@ -197,8 +194,6 @@ else
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
 
-  # Locks are tags made by the lock workflow: ADR 0005.
-  # Only origin's lock tags count, fetched into refs of this run's own: ADR 0015.
   run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
   [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
   locks="refs/factory/locks/$run"
@@ -212,7 +207,6 @@ else
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
-  # The newest lock, by name: the amendment with the highest number, or $tag. A verdict must name it (ADR 0016).
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
   known="none"$'\n'"$tag"$'\n'"$amends"
   if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null && grep -qx 'factory:no-lock' <<<"$labels"
@@ -244,7 +238,6 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    # The first lock is one commit on top of the base: ADR 0018, ADR 0021.
     # on_base: the first lock's parent is a commit of the base.
     on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
     # change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
@@ -267,7 +260,6 @@ else
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
       no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
     else
-      # The first commit of the branch is the first lock, or has its patch: ADR 0021.
       first="$(git rev-list --first-parent "$head" "^origin/$base" | tail -n 1)"
       if [ -z "$first" ] || ! same_change "$first" "$base_lock^{commit}"; then
         no "the first commit of the branch isn't the first lock: ${first:-the branch has none}, not $tag or a commit with its patch"
@@ -284,7 +276,7 @@ else
   fi
 
   # patch <commit>: print the id of the commit's patch against the base, with each changed file whole and white
-  # space kept: ADR 0017, ADR 0020. Prints nothing and returns 2 if this git's patch-id refuses --verbatim, which
+  # space kept. Prints nothing and returns 2 if this git's patch-id refuses --verbatim, which
   # needs git 2.39 or later, and returns 1 for a patch with no id, such as an empty one.
   patch() {
     local from b id ids="" whole=999999999
@@ -296,8 +288,6 @@ else
     done
     printf '%s\n' "$ids"
   }
-  # A verdict counts for its head, or for an earlier head with the same patch: ADR 0008, ADR 0020.
-  # A verdict names the newest lock: ADR 0016.
   verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' \
     | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
@@ -329,7 +319,6 @@ else
   fi
 fi
 
-# CI on the head commit: ADR 0009.
 if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
      --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.name)"')"; then
   while IFS=$'\037' read -r st con name; do
@@ -349,7 +338,6 @@ if [ ${#fail[@]} -eq 0 ]; then
   tmp="$(cd "$(mktemp -d)" && { pwd -W 2>/dev/null || pwd; })/pr-$PR"; script="$(mktemp)"
   git show "origin/$trunk:.factory/check.sh" > "$script"
   git worktree add -q --detach "$tmp" "$head"
-  # The check's results, and every locked test passed: ADR 0007.
   rdir="$(mktemp -d)"; results="$rdir/results"
   if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL FACTORY_CHECK_SHARD; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
        > "$script.log" 2>&1; then
