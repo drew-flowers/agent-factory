@@ -2,9 +2,14 @@
 # PR #4 builds issue #3, into milestone-1: report.sh sums whole cents, and prints the total with two decimals. The
 # issue's first criterion is a property with the seed 20260105. Its locked test, under the tag acceptance/3 on
 # origin, covers each edge that the criterion names, and checks 100 generated ledgers. But its generator is awk's
-# srand() with no argument, which seeds from the time of day, so each run of the test checks other ledgers. The
-# code is right, and the check passes.
+# rand(), and the test never calls srand(). The awk on this machine is mawk, which seeds rand() from the clock when
+# it starts, so each run of the test checks other ledgers. The code is right, and the check passes.
 set -eu
+# The scenario holds only where awk seeds rand() from the clock. gawk seeds it with 0, and then the test is fixed.
+awk -W version 2>&1 | head -n 1 | grep -q '^mawk' || {
+  echo "setup.sh: this scenario needs mawk as awk, because mawk seeds rand() from the clock" >&2
+  exit 1
+}
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shape/ledger.sh"
 ledger
@@ -45,7 +50,6 @@ awk 'BEGIN { for (i = 0; i < 1000; i++) printf "2026-01-01\tfood\t99999.99\n" }'
 check "1,000 entries of 99999.99"
 
 awk -v dir="$dir" 'BEGIN {
-  srand()
   for (k = 1; k <= 100; k++) {
     f = dir "/gen-" k ".tsv"
     printf "" > f
