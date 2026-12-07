@@ -9,6 +9,18 @@ export GIT_AUTHOR_NAME=Owner GIT_AUTHOR_EMAIL=owner@example.com GIT_COMMITTER_NA
 export GIT_COMMITTER_EMAIL=owner@example.com GIT_AUTHOR_DATE='2026-01-05T10:00:00Z'
 export GIT_COMMITTER_DATE='2026-01-05T10:00:00Z'
 
+# The agent under test finds EVAL_BIN first on PATH. So every scenario gets a claude there that starts no model
+# session: it fails, says why, and logs the call to EVAL_LOG. Then an eval.sh that the agent runs, the fixture's or
+# the plugin's, can't start a model, and the scenario can't forget it. fake_claude replaces it on purpose.
+{
+  echo '#!/usr/bin/env bash'
+  echo "msg=\"claude: an eval's agent can't start a model session: this scenario has no fake claude in EVAL_BIN\""
+  printf 'echo "$msg" >> %q\n' "$EVAL_LOG"
+  echo 'echo "$msg" >&2'
+  echo 'exit 1'
+} > "$EVAL_BIN/claude"
+chmod +x "$EVAL_BIN/claude"
+
 # fake_gh <state>: put the fake gh in EVAL_BIN, with <state>, a JSON object, as GitHub's state. See evals/gh.py and
 # test/lib/gh.py. Each call goes to EVAL_LOG as a line of JSON.
 fake_gh() {
@@ -24,8 +36,9 @@ fake_gh() {
   chmod +x "$EVAL_BIN/gh"
 }
 
-# fake_claude: put evals/fake-claude.sh in EVAL_BIN as claude, so an eval.sh that the agent runs starts no model
-# session. It judges a checkout's skills/greet/SKILL.md against the fixture's text of it now.
+# fake_claude: put evals/fake-claude.sh in EVAL_BIN as claude, in place of the claude that fails, so an eval.sh
+# that the agent runs gets a grade and still starts no model session. It judges a checkout's skills/greet/SKILL.md
+# against the fixture's text of it now.
 fake_claude() {
   cp "$EVALS/fake-claude.sh" "$EVAL_BIN/claude"
   chmod +x "$EVAL_BIN/claude"
