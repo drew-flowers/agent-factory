@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a skill on scenarios, without a person, and grade each run: docs/specs/evals.md, ADR 0032.
+# Run a skill on scenarios, without a person, and grade each run.
 #   eval.sh [--runs N] <folder>...
 # A folder is a scenario, <EVALS_DIR>/<skill>/<scenario>/, which holds prompt.md, setup.sh, rubric.md and maybe
 # replies.md; or a skill's folder, which means each scenario in it. Each scenario runs N times, 3 by default.
@@ -11,7 +11,7 @@
 # A lookup that passes over the CLI in EVAL_BIN, as execvp(3) does when it can't run it, stops at guard/'s. Then a
 # second claude -p, in a session of its own, grades the rubric from the transcript, the fixture's changes and the
 # EVAL_LOG file. It answers "pass <n>" or "fail <n>: <reason>" for each rubric line.
-# FACTORY_EVAL_MODEL names the agent's model and FACTORY_EVAL_GRADER the grader's (ADR 0024).
+# FACTORY_EVAL_MODEL names the agent's model and FACTORY_EVAL_GRADER the grader's.
 # Prints "eval: <pass|fail> <skill>/<scenario> <passed>/<runs>" for each scenario, then each failed rubric line and
 # the grader's reason, or "eval: error <skill>/<scenario>: <why>". Its last line names the folder that keeps each
 # run's transcript and evidence.
@@ -20,7 +20,7 @@
 #   exit 2  an error: bad arguments, not a sandbox, a setup.sh or claude that failed, a fake in EVAL_BIN that
 #           can't run, or an answer it can't read
 # The agent runs without permission prompts, so it runs only in a Claude Code cloud session (CLAUDE_CODE_REMOTE=true)
-# or where FACTORY_EVAL_SANDBOX=1 says the machine is a container (ADR 0019).
+# or where FACTORY_EVAL_SANDBOX=1 says the machine is a container.
 # Needs bash, git, diff, python3 and claude. Runs on macOS's bash 3.2.
 set -u
 if [ "${CLAUDE_CODE_REMOTE:-}" != true ] && [ "${FACTORY_EVAL_SANDBOX:-}" != 1 ]; then

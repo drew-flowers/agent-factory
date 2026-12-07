@@ -16,6 +16,7 @@ files=(
   .factory/check.sh
   .factory/rules/bans.sh
   .factory/rules/comments.sh
+  .factory/rules/shipped.sh
   .github/workflows/check.yml
   .github/workflows/factory-cleanup.yml
   .github/workflows/factory-lock.yml

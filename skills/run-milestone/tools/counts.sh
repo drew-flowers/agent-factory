@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# counts.sh [--file] <milestone>: print the "## Counts" section of a milestone PR's body (ADR 0026). It holds a table
+# counts.sh [--file] <milestone>: print the "## Counts" section of a milestone PR's body. It holds a table
 # with a row for each issue of the milestone, lowest number first, and a last row of totals:
 #   - fail verdicts: the "factory-verdict: fail" lines in comments on the PRs, open or closed, of the issue's branch,
 #     issue-<N>-<slug>.
@@ -83,7 +83,7 @@ if [ -n "$file" ] && [ -n "$repeated" ]; then
     mark="factory-counts: $cause milestone $M"
     if grep -qxF -- "$mark" <<<"$known"; then continue; fi
     links="$(awk -F '\t' -v c="$cause" '$1 == "C" && $3 == c && !seen[$4]++ {print "- #" $2 ": " $4}' <<<"$facts")"
-    body="Fail verdicts in milestone $M named the cause \`$cause\` in $list. A cause that comes up again can become a rule (ADR 0026).
+    body="Fail verdicts in milestone $M named the cause \`$cause\` in $list. A cause that comes up again can become a rule.
 
 $links
 

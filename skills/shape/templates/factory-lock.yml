@@ -3,7 +3,8 @@
 # It checks that the author has write access, that the commit is on origin, and that the tag is new. It never
 # moves a tag. For a first lock, it also checks that the tests come before the code. A refusal is a reply that
 # starts "factory-lock refused:".
-# A workflow makes the tags, and GitHub runs the default branch's copy of this file: ADR 0005.
+# A workflow makes the tags, because cloud sessions can't push them. GitHub runs the default branch's copy of
+# this file.
 name: factory-lock
 on:
   issue_comment:
@@ -49,7 +50,6 @@ jobs:
             while grep -qxF "acceptance/$n.$k" <<<"$tags"; do k=$((k + 1)); done
             tag="acceptance/$n.$k"
           fi
-          # A first lock is one commit on top of the base, and changes only tests: ADR 0018, ADR 0021.
           if [ "$tag" = "acceptance/$n" ]; then
             conf() {
               (set +u; eval "$(git show "refs/remotes/origin/$1:.factory/config" 2>/dev/null | sed $'s/\r$//')" >/dev/null 2>&1
@@ -59,7 +59,6 @@ jobs:
             get() { git fetch -q $deepen origin "+refs/heads/$1:refs/remotes/origin/$1" 2>/dev/null && deepen=""; }
             default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
             { [ -n "$default" ] && get "$default"; } || refuse "couldn't fetch the default branch. Comment again."
-            # The trunk is the branch that BASE_BRANCH on the default branch names: ADR 0002.
             trunk="$(conf "$default" BASE_BRANCH)"; trunk="${trunk:-$default}"
             m="$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '.milestone.number // empty' 2>/dev/null)" \
               || refuse "couldn't read issue #$n. Comment again."

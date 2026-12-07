@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook: once an issue's acceptance tests are tagged, block writes to them on that branch.
 # Reading and running them stays allowed. Exits 2 to block. Fails open: exits 0 when it can't judge.
-# Early feedback only: merge-gate.sh enforces the lock. ADR 0006.
+# Early feedback only: merge-gate.sh enforces the lock.
 input="$(cat)"
 flat="$(printf '%s' "$input" | sed -E 's#\\+#/#g')"
 cwd="$(printf '%s' "$flat" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)"

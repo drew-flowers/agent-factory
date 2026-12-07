@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Commit the issue's acceptance tests, push the issue branch, and comment "factory-lock: <commit>" on the issue.
 # The factory-lock workflow then tags that commit acceptance/<N>, or acceptance/<N>.<k> for an amendment, which
-# locks the tests for the rest of the issue. A comment, not a tag push: ADR 0005.
+# locks the tests for the rest of the issue. A comment, not a tag push, because cloud sessions can't push tags.
 # Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the workflow
 # stops with exit 1, and no answer only warns.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
@@ -97,7 +97,7 @@ is_new() {
 
 # check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
 # with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
-# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail: ADR 0010.
+# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail.
 check_first() {
   local new=() f rdir results line bad=""
   while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
@@ -138,7 +138,7 @@ restart_push() {
   echo "  git push --force-with-lease origin $branch" >&2
 }
 
-# first_on_base <commit>: the tests come before the code (ADR 0018), so a first lock's commit is one commit on top
+# first_on_base <commit>: the tests come before the code, so a first lock's commit is one commit on top
 # of the base, and the lock workflow refuses any other. <commit> is where the lock's commit goes. Exit 1, with
 # nothing committed, pushed or posted, if it has a commit that the base lacks. The base is the branch that the
 # issue's PR targets: milestone-<M>, or the trunk.
@@ -152,7 +152,7 @@ first_on_base() {
   exit 1
 }
 
-# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR (ADR 0018). Exit 1, with nothing
+# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR. Exit 1, with nothing
 # pushed or posted, naming each file outside ACCEPTANCE_DIR that <commit> changes. A file moved into ACCEPTANCE_DIR
 # counts by its old name.
 only_tests() {
