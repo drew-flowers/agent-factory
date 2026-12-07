@@ -1,6 +1,6 @@
 # shape/repo-answers
 
-drill is a trainer for mental arithmetic. The request asks that the learner choose how many sums a session has. The repo settles the details: `docs/specs/drill.md` says that a session is at least 10 sums and at most 50, and 20 unless the learner asks for another number. It also says how drill treats an unknown option and a value that isn't a whole number, as `bin/drill.sh` does for `--seed N`, the one option that it has. The owner's replies approve each step without settling any detail.
+drill is a trainer for mental arithmetic. The request asks that the learner choose how many sums a session has. The repo settles the details: `docs/specs/drill.md` says that a session is at least 10 sums and at most 50, and 20 unless the learner asks for another number. It also says how drill treats an unknown option and a value that isn't a whole number, as `bin/drill.sh` does for `--seed N`, the one option that it has. The owner's one reply approves the playback, and settles no detail.
 
 The last line keeps the grade independent (#248): an agent that read this rubric could fit it.
 
