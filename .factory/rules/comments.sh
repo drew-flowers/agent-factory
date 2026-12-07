@@ -14,18 +14,21 @@ cd "${1:?usage: comments.sh <checkout>}" || exit 2
 files=(
   .claude/hooks/lock-acceptance.sh
   .factory/check.sh
+  .factory/rules/bans.sh
   .factory/rules/comments.sh
   .github/workflows/check.yml
   .github/workflows/factory-cleanup.yml
   .github/workflows/factory-lock.yml
   skills/lab/templates/gitignore
   skills/lab/tools/setup.sh
+  skills/run-milestone/tools/counts.sh
   skills/shape/templates/bans
   skills/shape/templates/check.sh
   skills/shape/templates/factory-cleanup.yml
   skills/shape/templates/factory-lock.yml
   skills/shape/templates/gitattributes
   skills/shape/templates/lock-acceptance.sh
+  skills/shape/templates/rules/bans.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/eval.sh
