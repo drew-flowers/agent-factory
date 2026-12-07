@@ -96,7 +96,9 @@ The request can be anything from one small change to a whole project or a brain 
    - **Detail the next milestone** only when the owner's request is about setting goals, and only if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Give each issue a `## Docs` section that names the specs and ADRs it builds on, so the builder and the verifier read only those.
    - Each issue should fit a single PR within `MAX_LINES` and leave the product working. Prefer slices a user could notice over technical layers. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1, fill in each issue's **Touches** so independent issues can be built together.
-   - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and risk label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
+   - Give an issue that changes only prose, such as a skill's text, the label `factory:no-lock`. Its criteria are evals and human checks, never tests that find a phrase (see [Acceptance criteria](#acceptance-criteria)), and its builder makes no lock. Its PR may change only Markdown files and files in `EVALS_DIR`, so an issue that also changes code or a script keeps locked tests for that, and its prose criteria are still evals or human checks.
+   - **Look for locked tests that the change breaks.** Before you show the changeset, read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test (ADR 0027). So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR. Don't change the test in the issue's work.
+   - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria, its risk label and any `factory:no-lock` label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 8. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
@@ -106,7 +108,7 @@ The request can be anything from one small change to a whole project or a brain 
      ```
 
    - If a milestone's branch already exists, merge the trunk into it so it's current: `git switch milestone-<M> && git pull && git merge origin/<trunk> && git push`.
-   - In dependency order, create issues with `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<M> -f 'labels[]=factory:ready' -f 'labels[]=risk:<level>'`. Update with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -F body=@<file>`, then restore `factory:ready` and correct the risk label if it changed.
+   - In dependency order, create issues with `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<M> -f 'labels[]=factory:ready' -f 'labels[]=risk:<level>'`, and `-f 'labels[]=factory:no-lock'` for an issue that changes only prose. Update with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -F body=@<file>`, then restore `factory:ready` and correct the risk label if it changed.
    - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
 
 ## Roadmap
@@ -163,6 +165,9 @@ The specs and ADRs this issue builds on, such as `docs/specs/sign-up.md` and `do
 
 ## Touches
 Only when `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1: the paths or globs this issue will likely change.
+
+## Locked tests
+Only when a locked test expects a behaviour that this issue changes: each test's path, and what the owner must change or retire in it before the issue starts.
 ```
 
 `run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
@@ -176,6 +181,11 @@ An agent will turn each criterion into a test without seeing how the code gets w
 - Too implementation-specific: "`SignupForm.Submit()` calls `EmailValidator.Check()`."
 
 Include failure and boundary cases. If a criterion can't be tested automatically, say how a person would judge it, and label the issue `risk:high`.
+
+A criterion about what prose makes an agent do, such as what a skill's text makes it ask, run or refuse, is an eval or a human check. A test that finds a phrase in the prose proves only that the phrase is there, so no criterion about prose asks whether a file contains a word or a phrase. A text test pins only an interface: text that a tool reads, such as a line prefix or a label name. See ADR 0032.
+
+- **Eval:** "Eval `<skill>/<scenario>`: given <state>, when <the skill runs>, then the agent <does or doesn't do something>." A runner runs the skill on the scenario, without a person, several times, and a second model grades what the agent did. So the result must show in what the agent says, asks, runs or changes. Example: "Eval `deploy/confirms-production`: given a request to deploy to production, when `/deploy` runs, then the agent asks the owner to confirm before it runs the deploy command."
+- **Human check:** "Human check: the owner <does something> and sees <result>." The verifier can't pass it, and lists it for the owner. Use it for what depends on taste or feel, and label the issue `risk:high`.
 
 A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So such a criterion names the inputs it covers, and the rest go under Out of scope. Give a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever.
 

@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
+description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, writing its evals before the prose changes. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
 argument-hint: "[issue-number]"
 ---
 
@@ -21,6 +21,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:ready"
    ```
 
+   An issue labelled `factory:no-lock` changes only prose, and has no locked tests: steps 2 to 4 don't apply. Follow [An issue with no lock](#an-issue-with-no-lock) instead.
 2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says from the outside, not how you plan to build it. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover them: bytes that aren't valid UTF-8, NUL and control characters, surrounding whitespace, signs, leading zeros, decimals, overflow, an unreadable file. The verifier will try them, and each one it finds costs a round. Run `.factory/check.sh .` and confirm the only failures are your new tests' assertions: no build errors, warnings or leaks, because those can't be fixed once the tests are locked. A test that already passes proves nothing.
 
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
@@ -35,7 +36,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, with no plan or reasoning, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, and the evals' results for [an issue with no lock](#an-issue-with-no-lock), with no plan or reasoning, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -57,6 +58,24 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The comment says what happened and what decision is needed. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
    Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
+
+## An issue with no lock
+
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are evals and human checks, and it has no locked tests (ADR 0032). An eval names a scenario and what an agent that follows the skill must do in it. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+
+1. **Write the evals first.** Write each scenario that the issue's criteria name, before you change any prose. A scenario is a folder `<EVALS_DIR>/<skill>/<scenario>/`. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The folder holds:
+   - `prompt.md`: the first message to the agent, such as a slash command and the owner's request.
+   - `setup.sh`: builds the fixture, a git repo and any files the skill reads, in the empty folder it starts in. The agent runs there without permission prompts, so the fixture reaches nothing outside its run folder and no GitHub. If the skill calls GitHub, `setup.sh` writes a fake `gh` into the folder `$EVAL_BIN`, makes it executable, and has it serve what the scenario needs and append each call to the file `$EVAL_LOG`. Reuse the repo's fake `gh`, if it has one.
+   - `rubric.md`: one line for each thing that the agent must do, or must not do, each starting with `- `. Take the lines from the criterion. Each names behaviour that the evidence can show: what the agent said, asked or ran, what it changed, and its calls to `gh`. No line asks whether the agent said a phrase, and an agent that ignored the change must fail at least one line.
+   - `replies.md`, when the skill waits for the owner: the owner's replies, in order, with a line `---` between two replies.
+
+   Commit them.
+2. **Run them once, before the change:** `bash <checkout>/skills/verify-pr/tools/eval.sh <scenario folder>...`, with the default number of runs. The runner gives the agent under test the skills of the checkout it runs from. So run the branch's own runner when the repo holds the skills, as the factory's own repo does. Otherwise run `${CLAUDE_SKILL_DIR}/../verify-pr/tools/eval.sh`. It prints a line `eval: <pass|fail> <skill>/<scenario> <passed>/<runs>` for each scenario: keep these lines for the PR body. An eval that passes before the change proves nothing about the change. Each run costs a model session, so don't run them again to get a different result. If it exits 2 because of a scenario, such as a `setup.sh` that fails, fix the scenario and run it again. If the runner refuses to start on this machine, say so in the PR body and go on: the verifier runs the evals too.
+3. **Change the prose.** Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. The PR may change only Markdown files and files in `EVALS_DIR`, and the gate refuses any other file. If the work needs one, the issue needs locked tests: escalate (step 7). Then run the evals once more on the change, and keep those lines too. A scenario that passes only some of its runs is flaky: report it, and don't run it again for a better result.
+
+Then go on from step 5. In step 6, the PR body lists each scenario below `Closes #<N>`: whether it failed before the change, and how it did after, with the `eval:` lines. It names each one that passed before the change, because that one proves nothing about it.
+
+The verifier checks each eval against its criterion, then runs it, and its verdict names the lock `none`. A wrong eval isn't locked: fix it in place, and the verifier judges it again.
 
 ## Wrong tests
 
