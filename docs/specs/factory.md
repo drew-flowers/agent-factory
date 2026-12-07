@@ -10,7 +10,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
 - The factory keeps changing as models and good practice change, so nothing in it is final.
 - The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
-- The right decisions follow from the overall intent, and from sound technical principles and architecture. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
+- The right decisions follow from the overall intent, and from sound technical principles and architecture. [The principles](../principles.md) name them. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try.
 
 ## Behaviour
@@ -35,6 +35,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 - `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
 - `docs/README.md` indexes the specs and ADRs and defines the terms. Readers read the index, then only the files the work needs.
 - `docs/roadmap.md` holds the milestones already placed, in order.
+- `docs/principles.md` holds the principles that settle a decision when the criteria and the docs leave it open. The owner owns it, and `PROTECTED` matches it. Builders and `/shape` read it from the base branch. The verifier uses only one principle, to find a weak test. See [ADR 0033](../adrs/0033-name-the-principles-that-settle-decisions.md).
 - The folders are settings in `.factory/config`: `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`.
 - `/shape` commits its changes to the docs to the milestone branch. The owner reviews them with the code in the milestone PR.
 - Each issue names the docs it builds on, in a `## Docs` section. The builder and the verifier read those. The verifier reads them from the milestone branch, so a PR can't change the spec that judges it.
@@ -56,7 +57,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ### Escalations
 
-- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and sound technical principles don't settle it. It posts a comment on the issue that starts with `factory-escalation:`, adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
+- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and [the principles](../principles.md) don't settle it. It posts a comment on the issue that starts with `factory-escalation:`. The comment has a `factory-considered:` line, which names the principles that the builder considered and says why none settles the question. It adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
 - The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.
@@ -70,6 +71,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
   - `code`: a plain fault in the code.
   - `tooling`: CI or the environment.
 - When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
+- The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and a `## ` heading in the base branch's `docs/principles.md`.
 - A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md).
 
 ### Settings

@@ -98,6 +98,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - `land.sh` runs the wait for CI, the verifier and the gate. Scripts make the GitHub calls of `shape` and `bug`.
    - One review rubric, `REVIEW.md`, for the verifier and for `/code-review`.
    - Each queue issue records its source. Each rule that compensates for a model records its reason. A harness builds closed issues again without the rule, and measures whether the rule still earns its place.
+   - Principles that settle decisions, in `docs/principles.md`: the owner's guiding principle and seven more. Builders and `/shape` read them, decide by them, and cite one where it changed a choice. An escalation lists the principles that it considered. The milestone PR counts the citations, and the escalations that a principle would have settled. See [ADR 0033](adrs/0033-name-the-principles-that-settle-decisions.md).
    - `bug` quotes the line of the Core that a bug breaks. `lab` takes a derived number that depends on feel or on human limits.
    Before it starts:
    - The owner retires the tests that pin a skill's wording. See [ADR 0027](adrs/0027-wording-pins-expire.md).
@@ -108,6 +109,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
     - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
     - The verifier runs on a different model from the builder. (#99)
+    - The principles are measured, and they grow and shrink. A decision of the owner's that recurs, and that no principle covers, becomes a candidate principle. Each principle has an eval in which it changes what the agent does, and a result from the harness with and without the file. A principle that earns nothing is removed. This repo adds principles drawn from its ADRs. (#240)
 11. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
 12. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
