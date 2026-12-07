@@ -100,8 +100,14 @@ suppressions() {
 # Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
 # An issue with no lock: reads $nolock.
+# A regex setting that grep -E can't read: PROTECTED, SUPPRESSIONS or IGNORE_SIZE, when it isn't empty.
 owner_rules() {
-  local hit="" docs="" sups="" mds="" f lines
+  local hit="" docs="" sups="" mds="" f lines s rc
+  for s in PROTECTED SUPPRESSIONS IGNORE_SIZE; do
+    [ -n "${!s:-}" ] || continue
+    rc=0; grep -qE -- "${!s}" < /dev/null 2> /dev/null || rc=$?
+    [ "$rc" != 2 ] || ask "$s in .factory/config isn't a regex that grep -E can read: ${!s}"
+  done
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
