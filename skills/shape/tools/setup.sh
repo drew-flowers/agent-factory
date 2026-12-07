@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, test lock
-# hook, the lock and clean-up workflows, the docs folders, labels.
+# hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
@@ -20,6 +20,7 @@ put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
 # The lock and clean-up workflows: ADR 0005.
 put factory-lock.yml .github/workflows/factory-lock.yml
 put factory-cleanup.yml .github/workflows/factory-cleanup.yml
+put REVIEW.md REVIEW.md
 unset DOCS_DIR SPECS_DIR ADRS_DIR
 eval "$(sed $'s/\r$//' .factory/config)"
 DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
@@ -58,4 +59,4 @@ label factory:no-lock BFD4F2 "Changes only prose: no locked tests, so the gate s
 label type:bug D73A4A "Breaks behaviour the owner approved"
 label risk:low C2E0C6 "Tests can prove it and mistakes are cheap"
 label risk:high B60205 "Always needs the owner"
-echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github, the docs and CLAUDE.md."
+echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github, REVIEW.md, the docs and CLAUDE.md."
