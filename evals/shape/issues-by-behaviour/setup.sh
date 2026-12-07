@@ -62,7 +62,8 @@ git push -q origin milestone-1
 git switch -q master
 git fetch -q origin
 
-body="$(cat <<'EOF'
+# A file, not a heredoc in $( ): macOS's bash 3.2 can't parse an apostrophe in a heredoc there.
+cat > "$EVAL_BIN/body.md" <<'EOF'
 ## Purpose chain
 
 - Purpose: a household sees that it went over what it meant to spend on a category while the month can still change. (owner)
@@ -92,14 +93,14 @@ entries.
 
 - Purpose: should a budget carry over? Answer: no, each month starts again.
 EOF
-)"
-BODY="$body" python3 - > "$EVAL_BIN/state.in" <<'EOF'
+BODY="$EVAL_BIN/body.md" python3 - > "$EVAL_BIN/state.in" <<'EOF'
 import json, os
+body = open(os.environ["BODY"]).read().rstrip("\n")
 ms = {"number": 1, "title": "Budgets", "state": "open", "description": "Done when a household can set a monthly budget for a category, and sees when it goes over, in the report and as it adds an entry."}
 print(json.dumps({"milestones": [ms], "pulls": {}, "comments": {}, "labels": {},
-                  "issues": {"5": {"number": 5, "title": "Design: budgets", "body": os.environ["BODY"],
+                  "issues": {"5": {"number": 5, "title": "Design: budgets", "body": body,
                                    "state": "closed", "state_reason": "completed",
                                    "labels": [{"name": "factory:needs-refinement"}], "milestone": None}}}))
 EOF
 fake_gh "$(cat "$EVAL_BIN/state.in")"
-rm "$EVAL_BIN/state.in"
+rm "$EVAL_BIN/state.in" "$EVAL_BIN/body.md"
