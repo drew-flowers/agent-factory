@@ -36,12 +36,14 @@ pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"'
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
 
-# One line a fact, tab-separated: "F <issue> <fail verdict lines>", "A <issue> <amendments>",
-# "E <issue> <escalations>", and "C <issue> <cause> <verdict comment's URL>" for each factory-cause line.
-facts=""
-for n in $issues; do
+# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "F <issue> <fail verdict lines>" for each
+# comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
+# factory-cause line in one, then "E <issue> <escalations>" and "A <issue> <amendments>". It reads pulls and tags.
+# On a failed call, it returns 2.
+issue_facts() {
+  local n="$1" pr out
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
-    out="$(get "$R/issues/$pr/comments?per_page=100" '.[]
+    get "$R/issues/$pr/comments?per_page=100" '.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
       | ([$l[] | select(test("^factory-verdict: fail( |$)"))] | length) as $f
       | select($f > 0)
@@ -49,24 +51,29 @@ for n in $issues; do
       | "F\t'"$n"'\t\($f)",
         ($l[] | select(startswith("factory-cause:")) | sub("^factory-cause:"; "") | gsub("^[ \t]+|[ \t]+$"; "")
          | (if . == "criterion" or . == "test" or . == "check" or . == "code" or . == "tooling" then . else "other" end)
-         | "C\t'"$n"'\t\(.)\t\($u)")')" || exit 2
-    facts="$facts$out
-"
+         | "C\t'"$n"'\t\(.)\t\($u)")' || return 2
   done
   out="$(get "$R/issues/$n/comments?per_page=100" '[.[] | select((.body // "") | startswith("factory-escalation:"))] | length')" \
-    || exit 2
-  facts="$facts$(awk -v n="$n" '{s += $1} END {printf "E\t%s\t%d", n, s}' <<<"$out")
-"
-  facts="$facts$(awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d", n, s}' <<<"$tags")
+    || return 2
+  awk -v n="$n" '{s += $1} END {printf "E\t%s\t%d\n", n, s}' <<<"$out"
+  awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
+}
+
+# shared_causes: from the facts on stdin, print one line for each cause other than code or other that two or more
+# issues share: "<cause> <issues>", tab-separated, with the issues as "#12, #13".
+shared_causes() {
+  awk -F '\t' '$1 == "C" && $3 != "code" && $3 != "other" && !seen[$3 FS $2]++ {
+      k[$3]++; list[$3] = list[$3] (k[$3] > 1 ? ", " : "") "#" $2 }
+    END { split("criterion test check tooling", c, " "); for (i = 1; i <= 4; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }'
+}
+
+facts=""
+for n in $issues; do
+  out="$(issue_facts "$n")" || exit 2
+  facts="$facts$out
 "
 done
-
-# repeated: one line for each cause other than code or other that two or more issues share: "<cause> <issues>",
-# with the issues as "#12, #13".
-repeated="$(awk -F '\t' '$1 == "C" && $3 != "code" && $3 != "other" && !seen[$3 FS $2]++ {
-    k[$3]++; list[$3] = list[$3] (k[$3] > 1 ? ", " : "") "#" $2 }
-  END { split("criterion test check tooling", c, " "); for (i = 1; i <= 4; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }' \
-  <<<"$facts")"
+repeated="$(shared_causes <<<"$facts")"
 
 queue=""
 if [ -n "$file" ] && [ -n "$repeated" ]; then
