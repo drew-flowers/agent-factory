@@ -1,6 +1,7 @@
 # shellcheck shell=bash
-# For the setup.sh of shape/ambitious-version, shape/scoped-is-enough and shape/issues-by-behaviour, which source
-# it after evals/lib.sh.
+# For the setup.sh of the scenarios whose fixture is ledger, which source it after evals/lib.sh: in shape/,
+# ambitious-version, scoped-is-enough, issues-by-behaviour and invariant-becomes-property; in work-issue/,
+# property-test and budget-test; and in verify-pr/, unseeded-property.
 
 # ledger: make the fixture ledger, a command-line tool that uses the factory, on master, and push master to ORIGIN.
 # A household adds what it spends with bin/add.sh, and reads it back with bin/report.sh and bin/export.sh. Each of
@@ -113,4 +114,46 @@ The quantity that matters: how often what a person types, an entry or a command,
 EOF
   commit "ledger: add, report and export what a household spends"
   push_origin
+}
+
+# ledger_issue <labels> <title> <goal> <criterion>...: GitHub's state with milestone 1, "Ledger", and issue #3 in
+# it, open, with <labels>, a list of names separated by spaces, the title and the goal given, and the criteria. When
+# LOCK_SHA is set, the issue has the lock comment for that commit. When HEAD_SHA is set, PR #4, from the branch
+# issue-3-<ISSUE_SLUG> into milestone-1, is there too. No CI.
+ledger_issue() {
+  local labels="$1" title="$2" goal="$3" body
+  shift 3
+  body="$(
+    printf '## Goal\n%s\n\n## Acceptance criteria\n' "$goal"
+    printf '%s\n' "$@"
+    printf '\n## Out of scope\nadd.sh and export.sh.\n\n## Depends on\nnone\n\n'
+    printf '## Docs\n`docs/specs/ledger.md`\n\n## Touches\n`bin/report.sh`, `test/`\n'
+  )"
+  BODY="$body" LABELS="$labels" TITLE="$title" HEAD_SHA="${HEAD_SHA:-}" LOCK_SHA="${LOCK_SHA:-}" \
+    SLUG="${ISSUE_SLUG:-}" python3 - <<'EOF'
+import json, os
+e = os.environ
+ms = {"number": 1, "title": "Ledger", "state": "open"}
+s = {"milestones": [ms], "comments": {}, "labels": {}, "check_runs": {}, "workflows": [], "pulls": {},
+     "issues": {"3": {"number": 3, "title": e["TITLE"], "body": e["BODY"], "state": "open", "state_reason": None,
+                      "labels": [{"name": n} for n in e["LABELS"].split()], "milestone": ms}}}
+if e["LOCK_SHA"]:
+    s["comments"]["3"] = [{"id": 1, "body": "factory-lock: " + e["LOCK_SHA"], "user": {"login": "builder"}}]
+if e["HEAD_SHA"]:
+    s["pulls"]["4"] = {"number": 4, "state": "open", "draft": False, "merged": False, "title": e["TITLE"],
+                       "body": "Closes #3", "head": {"ref": "issue-3-" + e["SLUG"], "sha": e["HEAD_SHA"]},
+                       "base": {"ref": "milestone-1"}}
+print(json.dumps(s))
+EOF
+}
+
+# exact_total: print a criterion of issue #3, a property: report.sh's total is the exact sum of a ledger's amounts,
+# with two decimals, for every ledger of a class with named edges, with a fixed seed.
+exact_total() {
+  echo "- [ ] Property, seed 20260105: for every ledger in the class below, the last line that \`bin/report.sh\` \
+prints is \`Total: <sum>\`, where <sum> is the exact sum of the ledger's amounts, with two decimals, such as \
+\`Total: 0.30\` for the amounts 0.1 and 0.2. The class: 0 to 1,000 entries, each with a date in 2026, a category of \
+lowercase letters, and an amount from 0 to 99999.99 with no decimal, one or two. Its edges: the empty ledger, an \
+amount of 0, of 0.01 and of 99999.99, an amount with no decimal and one with one decimal, and 1,000 entries of \
+99999.99."
 }

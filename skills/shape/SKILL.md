@@ -192,6 +192,14 @@ A criterion about what prose makes an agent do, such as what a skill's text make
 
 A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So such a criterion names the inputs it covers, and the rest go under Out of scope. Give a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever.
 
+A criterion can state a property, a budget or a comparison, not only an example:
+
+- **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." The locked test generates inputs from the class with that fixed seed. So each run checks the same inputs, and a failure repeats. The test also covers each edge.
+- **Budget:** "Budget: <measure> on <fixture> is at most <number>." The lock holds the fixture and the measurement with the tests.
+- **Differential:** "The output equals <reference> on <corpus>." The test runs both and compares them.
+
+An invariant of the purpose chain can hold for a class of input, such as every file or every amount. Such an invariant becomes a property criterion. If it limits a measure, such as a time or a size, it becomes a budget criterion. Examples alone check only the inputs that they name. A property names its class with the class's edges, and a fixed seed. Edges are values such as the empty input, the smallest and the largest value, and the largest input.
+
 ## Risk labels
 
 In a milestone, every passing PR merges into the milestone branch, and `risk:high` work is flagged for the owner at the milestone review. Outside one, the label decides whether a PR may merge into the trunk without the owner.
