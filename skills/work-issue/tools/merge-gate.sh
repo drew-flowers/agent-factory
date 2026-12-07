@@ -351,7 +351,7 @@ if [ ${#fail[@]} -eq 0 ]; then
   git worktree add -q --detach "$tmp" "$head"
   # The check's results, and every locked test passed: ADR 0007.
   rdir="$(mktemp -d)"; results="$rdir/results"
-  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
+  if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL FACTORY_CHECK_SHARD; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
        > "$script.log" 2>&1; then
     echo "check: pass"
     if [ ! -s "$results" ]; then
