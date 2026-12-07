@@ -1,0 +1,1 @@
+/agent-factory:shape When greet.sh gets no name, it should ask for one on standard input, and then greet the person by it, instead of saying "Hello, there!". Nobody who runs it wants to be called "there".
