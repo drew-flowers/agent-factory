@@ -116,7 +116,7 @@ owner_rules() {
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   while IFS= read -r -d '' f; do
-    ! grep -qE "$PROTECTED" <<<"$f" || hit="$hit$f "
+    ! grep -qE -- "$PROTECTED" <<<"$f" || hit="$hit$f "
     case "$f" in
       "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${DOCS_DIR%/}/README.md" | "${DOCS_DIR%/}/roadmap.md") docs="$docs$f " ;;
     esac
@@ -126,14 +126,14 @@ owner_rules() {
   [ -z "$docs" ] || ask "touches the docs: $docs"
   [ -z "$sups" ] || ask "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
   while IFS= read -r -d '' f; do
-    ! grep -qE "$PROTECTED" <<<"$f" || continue
+    ! grep -qE -- "$PROTECTED" <<<"$f" || continue
     case "$f" in
       "${DOCS_DIR%/}"/* | "${SPECS_DIR%/}"/* | "${ADRS_DIR%/}"/* | "${EVALS_DIR%/}"/*) ;;
       *.md) mds="$mds$f " ;;
     esac
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
   [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
-  lines="$(git diff --numstat "origin/$base...$head" | grep -vE "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
+  lines="$(git diff --numstat "origin/$base...$head" | grep -vE -- "$IGNORE_SIZE" | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
   [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
 
