@@ -77,10 +77,11 @@ When you can't prove a criterion, the answer is `human`, never `pass`. The gate 
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Run it from the root of the PR's checkout, so it reads the PR's text and cases. Take the changed parts from the diff. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Take the changed parts from the diff. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
 
-- Each finding that the PR body doesn't quote is a fail finding, with the cause `code`, because the skill's text is the product.
-- For each finding that the PR body quotes with a reason, read the quoted words against the standard that the finding names. If the reason doesn't hold, the finding is a fail finding, with the cause `code`. If it holds, the comment lists the finding and the reason for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
+- Judge each finding of your run. Read the words that it quotes against the standard that it names, and against the builder's reason if the PR body quotes the finding. The finding stands when the words break the standard as the finding says.
+- Each finding that stands is a fail finding, with the cause `code`, because the skill's text is the product.
+- For each finding that you judge false, the comment quotes the finding and gives your reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
 - A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
 - When `audit.sh` exits 2, post no verdict. Return that `audit.sh` exited 2, and the reason that it printed: the issue waits.
 
