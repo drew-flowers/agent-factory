@@ -185,6 +185,19 @@ if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
 if not lines:
     die("claude gave an empty answer")
 
+MARKS = "[*_`]*"
+
+
+def marked(words):
+    """A pattern for the quoted words that also matches the text with Markdown marks, runs of *, _ and `, at the
+    edges of each word and next to its punctuation, but never between two letters or digits of a word."""
+    out = []
+    for w in words.split():
+        pieces = re.findall(r"[^\W_]+|[\W_]", w)
+        out.append(MARKS + MARKS.join(re.escape(p) for p in pieces) + MARKS)
+    return r"\s+".join(out)
+
+
 texts = [(name, lo, text.decode("utf-8", "surrogateescape")) for name, lo, hi, text in parts]
 found = []
 for l in lines:
@@ -192,12 +205,14 @@ for l in lines:
     words = m.group(1).strip() if m else ""
     if not words:
         die("can't read this line of claude's answer: " + l)
-    pattern = r"\s+".join(re.escape(w) for w in words.split())
     where = None
-    for name, lo, text in texts:
-        hit = re.search(pattern, text)
-        if hit:
-            where = (name, lo + text.count("\n", 0, hit.start()))
+    for pattern in (r"\s+".join(re.escape(w) for w in words.split()), marked(words)):
+        for name, lo, text in texts:
+            hit = re.search(pattern, text)
+            if hit:
+                where = (name, lo + text.count("\n", 0, hit.start()))
+                break
+        if where is not None:
             break
     if where is None:
         die("a finding quotes words that aren't in the text that was sent: " + l)
