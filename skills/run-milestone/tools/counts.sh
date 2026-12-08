@@ -18,7 +18,7 @@
 # and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
 # issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
 # second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
-# Then the principles (ADR 0035). A principle is a skill whose SKILL.md opens with front matter, between "---" lines,
+# Then the principles. A principle is a skill whose SKILL.md opens with front matter, between "---" lines,
 # whose description starts with "Principle:", in quotes or not: a skill of the plugin, beside run-milestone, or of the
 # project, in .claude/skills/ at the top of the clone. Its name is its folder's name.
 #   - A table with a row for each principle, by name, and a last row of totals: its citations, the
@@ -103,15 +103,23 @@ milestone_issues() {
     .[] | select(.pull_request | not) | "\(.number)\t\(.body | criteria)"'
 }
 
+# cited: print a jq function, cited, that reads a body and prints the name in each of its
+# "factory-principle: <name>: ..." lines. Backticks or asterisks around the name are dropped.
+cited() {
+  printf '%s' 'def cited: (. // "") | split("\n")[] | sub("\r$"; "") | select(startswith("factory-principle:"))
+    | sub("^factory-principle:[ \t]*[`*]*"; "") | capture("^(?<n>[A-Za-z0-9._-]+)") | .n; '
+}
+
+# pull_citations: print "<head ref> <name>", tab-separated, for each citation in the body of a PR. On a failed call,
+# it returns 2.
+pull_citations() {
+  get "$R/pulls?state=all&per_page=100" "$(cited)"'.[] | .head.ref as $r | .body | cited | "\($r)\t\(.)"'
+}
+
 issues="$(milestone_issues)" || exit 2
 issues="$(printf '%s\n' "$issues" | grep -E $'^[0-9]+\t[0-9]+$' | sort -n -u)"
 pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref) \(.merged_at != null)"')" || exit 2
-# CITED: a jq function that reads a body and prints the name in each of its "factory-principle: <name>: ..." lines.
-# Backticks or asterisks around the name are dropped.
-CITED='def cited: (. // "") | split("\n")[] | sub("\r$"; "") | select(startswith("factory-principle:"))
-  | sub("^factory-principle:[ \t]*[`*]*"; "") | capture("^(?<n>[A-Za-z0-9._-]+)") | .n;'
-# cites: "<head ref> <name>", tab-separated, for each citation in the body of a PR.
-cites="$(get "$R/pulls?state=all&per_page=100" "$CITED"' .[] | .head.ref as $r | .body | cited | "\($r)\t\(.)"')" || exit 2
+cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
 
@@ -120,10 +128,12 @@ tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
 # factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
 # then "E <issue> <escalations>", "S <issue> 1" if a principle would have settled an escalation, and
 # "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed call, it returns 2.
+# Of the issue's comments, it reads each escalation as an "x" line, and each line of a decision as a "d" line, with
+# its tabs as spaces.
 issue_facts() {
   local n="$1" pr out rows
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
-    get "$R/issues/$pr/comments?per_page=100" "$CITED"' .[]
+    get "$R/issues/$pr/comments?per_page=100" "$(cited)"'.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
       | ([$l[] | select(test("^factory-verdict: fail( |$)"))] | length) as $f
       | (.html_url // "#'"$pr"'") as $u
@@ -135,7 +145,6 @@ issue_facts() {
         (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
   done
   awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "P\t%s\t%s\n", n, $2}' <<<"$cites"
-  # Each escalation is an "x" line, and each line of a decision is a "d" line, with its tabs as spaces.
   out="$(get "$R/issues/$n/comments?per_page=100" '.[] | (.body // "")
     | if startswith("factory-escalation:") then "x"
       elif startswith("factory-decision:") then
