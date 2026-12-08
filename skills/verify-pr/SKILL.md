@@ -86,7 +86,7 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 ## An issue with no lock
 
-A lazy reading names a case, a file `<EVALS_DIR>/<skill>/<case>.md`. Nothing locks the cases, so you judge them, as you judge an amended test.
+A lazy reading names a case, as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Nothing locks the cases, so you judge them, as step 5 judges an amended test.
 
 - **The files.** The PR may change only Markdown files and files in `EVALS_DIR`, and none in `ACCEPTANCE_DIR`. Any other file is a fail finding: the issue needs locked tests.
 - **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case.
