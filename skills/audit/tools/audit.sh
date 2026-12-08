@@ -185,6 +185,35 @@ if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
 if not lines:
     die("claude gave an empty answer")
 
+def unmarked(s):
+    """s without the Markdown marks *, _ and ` at the edges of its words, and for each character that stays, its
+    index in s. A mark stays when the nearest characters before and after it that aren't marks are both letters or
+    digits, as in snake_case or a*b."""
+    n = len(s)
+    prev, nxt = [""] * n, [""] * n
+    last = ""
+    for i in range(n):
+        prev[i] = last
+        if s[i] not in "*_`":
+            last = s[i]
+    last = ""
+    for i in range(n - 1, -1, -1):
+        nxt[i] = last
+        if s[i] not in "*_`":
+            last = s[i]
+    out, where = [], []
+    for i, c in enumerate(s):
+        if c in "*_`" and not (prev[i].isalnum() and nxt[i].isalnum()):
+            continue
+        out.append(c)
+        where.append(i)
+    return "".join(out), where
+
+
+def words_pattern(words):
+    return r"\s+".join(re.escape(w) for w in words.split())
+
+
 texts = [(name, lo, text.decode("utf-8", "surrogateescape")) for name, lo, hi, text in parts]
 found = []
 for l in lines:
@@ -192,13 +221,19 @@ for l in lines:
     words = m.group(1).strip() if m else ""
     if not words:
         die("can't read this line of claude's answer: " + l)
-    pattern = r"\s+".join(re.escape(w) for w in words.split())
     where = None
     for name, lo, text in texts:
-        hit = re.search(pattern, text)
+        hit = re.search(words_pattern(words), text)
         if hit:
             where = (name, lo + text.count("\n", 0, hit.start()))
             break
+    if where is None and unmarked(words)[0].strip():
+        for name, lo, text in texts:
+            bare, index = unmarked(text)
+            hit = re.search(words_pattern(unmarked(words)[0]), bare)
+            if hit:
+                where = (name, lo + text.count("\n", 0, index[hit.start()]))
+                break
     if where is None:
         die("a finding quotes words that aren't in the text that was sent: " + l)
     found.append('audit: finding %s:%d: "%s": %s' % (where[0], where[1], words, m.group(2).strip()))
