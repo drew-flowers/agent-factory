@@ -23,6 +23,10 @@ files=(
   skills/lab/templates/gitignore
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/counts.sh
+  skills/shape/tools/gh-lib.sh
+  skills/shape/tools/issue.sh
+  skills/shape/tools/milestone.sh
+  skills/shape/tools/queue.sh
   skills/shape/templates/bans
   skills/shape/templates/check.sh
   skills/shape/templates/factory-cleanup.yml
