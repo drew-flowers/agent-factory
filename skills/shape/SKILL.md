@@ -63,19 +63,22 @@ The request can be anything from one small change to a whole project or a brain 
    The queue issue's body holds the chain and, from step 4, the working design. Then a later session can continue from it, even a cloud session that starts from a fresh clone. The owner can also read it in the GitHub app. If the request named no queue issue, create one, unless it's a small, clear change with no question. Give it no milestone and no `factory:ready` label, so no builder takes it:
 
    ```bash
-   gh api "repos/{owner}/{repo}/labels" -f name=factory:needs-refinement -f color=5319E7 -f description="Waiting for /shape: not for builders" >/dev/null 2>&1 || true
-   gh api "repos/{owner}/{repo}/issues" -f title="Design: <topic>" -f 'labels[]=factory:needs-refinement' -F body=@- --jq .number <<'EOF'
+   bash ${CLAUDE_SKILL_DIR}/tools/queue.sh new --source owner "Design: <topic>" <<'EOF'
    <design>
    EOF
    ```
+
+   It makes the label if the repo lacks it, adds the body's last line `factory-source: owner`, and prints the issue's number.
 
    Each time the chain or the design changes, replace the body. The body comes from standard input, so no file lands in the clone:
 
    ```bash
-   gh api -X PATCH "repos/{owner}/{repo}/issues/<queue issue number>" -F body=@- >/dev/null <<'EOF'
+   bash ${CLAUDE_SKILL_DIR}/tools/queue.sh update <queue issue number> <<'EOF'
    <design>
    EOF
    ```
+
+   `update` sets the body exactly as it gets it, so end the design with the issue's `factory-source:` line, as `new` wrote it.
 4. **Design with the owner** whatever changes behaviour, from the chain down. Keep the working design in the queue issue's body, below the chain. Ideas that only add a line to a planned milestone's scope need no design yet: list them as assumptions.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For taste or intent, ask as step 3 says. For anything cheap to change, decide and list it as an assumption the owner can veto. Look up anything the repo can answer.
@@ -94,7 +97,7 @@ The request can be anything from one small change to a whole project or a brain 
 
    Commit the docs to `milestone-<M>`, the branch of the milestone the design goes into. `<M>` is the GitHub milestone's number. A milestone that this design places or details may have no GitHub milestone yet. Then create it now, with the roadmap entry's exact title (the command is in step 8). If its branch doesn't exist yet, create it from the trunk: `git push origin origin/<trunk>:refs/heads/milestone-<M>`. If the design's issues won't be in a milestone, push the docs to a branch `docs-<queue issue number>` instead. Cut it from the trunk, and open a PR into the trunk for the owner. Never push to the trunk. The owner reviews the docs with the code in the milestone PR, and only that PR brings them to the trunk.
 
-   If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Close the queue issue with `gh api -X PATCH "repos/{owner}/{repo}/issues/<queue issue number>" -f state=closed -f state_reason=completed >/dev/null`.
+   If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Close the queue issue with `bash ${CLAUDE_SKILL_DIR}/tools/queue.sh close <queue issue number>`.
 7. **Split into issues and agree the changeset (gate 2).**
    - **Detail the next milestone** only when the owner's request is about setting goals, and only if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
    - Give each issue a `## Docs` section that names the specs and ADRs it builds on, so the builder and the verifier read only those.
@@ -103,15 +106,17 @@ The request can be anything from one small change to a whole project or a brain 
    - **Look for locked tests that the change breaks.** Before you show the changeset, read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria, its risk label and any `factory:no-lock` label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
 8. **Apply it.**
-   - Close any GitHub milestone whose branch has merged into the trunk (`gh api -X PATCH "repos/{owner}/{repo}/milestones/<M>" -f state=closed`).
+   - Close any GitHub milestone whose branch has merged into the trunk (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
 
      ```bash
-     gh api "repos/{owner}/{repo}/milestones" -f title="<title>" -f description="<done when>" --jq .number
+     bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh new "<title>" "<done when>"
      ```
 
+     It prints the milestone's number.
+
    - If a milestone's branch already exists, merge the trunk into it so it's current: `git switch milestone-<M> && git pull && git merge origin/<trunk> && git push`.
-   - In dependency order, create issues with `gh api "repos/{owner}/{repo}/issues" -f title="<issue title>" -F body=@<file> -F milestone=<M> -f 'labels[]=factory:ready' -f 'labels[]=risk:<level>'`, and `-f 'labels[]=factory:no-lock'` for an issue that changes only prose. Update with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -F body=@<file>`, then restore `factory:ready` and correct the risk label if it changed.
+   - In dependency order, create issues with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh new --milestone <M> --risk <low|high> "<issue title>" < <file>`, which prints the issue's number. It gives the labels `factory:ready` and `risk:<level>`. Add `--no-lock` for an issue that changes only prose, which also gives it the label `factory:no-lock`. Update with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh edit <N> --risk <low|high> < <file>`, which also restores `factory:ready` and corrects the risk label.
    - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
 
 ## Roadmap
@@ -132,7 +137,7 @@ An entry is linked to its GitHub milestone by its exact title. Its status comes 
 Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has a lock tag (`git ls-remote origin "refs/tags/acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
-- **Not started, but split, merged or dropped:** create any replacements first, comment `gh api "repos/{owner}/{repo}/issues/<N>/comments" -f body="Replaced by #<M>"` and close it with `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed`, and fix the issues that depend on it.
+- **Not started, but split, merged or dropped:** create any replacements first, run `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh replace <N> <M>`, which comments "Replaced by #<M>" and closes it, and fix the issues that depend on it.
 - **Started:** change nothing, and ask the owner. They can let it finish and add a follow-up issue, or abandon it: close the PR and the issue, and create a replacement. Reusing the number won't work, because the tests are locked to it. Editing the criteria won't either, because the verifier would judge the PR against criteria it wasn't built to.
 - **Closed:** leave it. Any change is a new issue.
 
