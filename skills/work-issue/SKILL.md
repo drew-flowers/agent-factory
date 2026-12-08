@@ -32,7 +32,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It runs the check first. While anything fails but the new tests, such as a shellcheck warning in a test, it refuses: fix that, then run it again. Then it commits them, pushes the branch, and posts a lock comment, `factory-lock: <commit>`, on the issue. The factory-lock workflow then creates the lock tag `acceptance/<N>` at that commit. A first lock is one commit on top of the base, and it changes only files in `ACCEPTANCE_DIR`, so the tests come before any code. The script waits for the tag. If the script or the workflow refuses, the script prints the refusal and exits 1. A refusal that says to start the branch again from the base is yours to fix. Start the branch again from the base, with the tests not yet committed. Then push it with `git push --force-with-lease origin <branch>`, as the script prints, and run `lock-tests.sh` again. Any other refusal is an escalation (step 7). If no tag appears in time, it only warns, and the gate refuses the PR until the tag exists. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
 4. **Implement** what the criteria require, with the design that you would want to maintain, not the smallest change that passes. When the criteria give examples of a class, build the class. Write one rule that covers each member, wherever the class reaches, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The criteria still fix what you build, so stay inside the issue. Add any lower-level tests that the code needs outside `ACCEPTANCE_DIR`, such as for members of the class that the locked tests don't check. Commit as you go.
-5. **Run `.factory/check.sh .`** until it passes. If the branch changes a Markdown file under `skills/`, audit the changed text as [Skill text](#skill-text) says. Then rebase on `origin/<base>` so the branch is current.
+5. **Run `.factory/check.sh .`** until it passes. If `git diff --name-only origin/<base>...HEAD -- 'skills/*.md'` prints a file, audit the changed text as [Skill text](#skill-text) says. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
 
    ```bash
@@ -75,7 +75,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are lazy readings and human checks, and it has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are lazy readings and human checks, and it has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
 1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
 2. **Change the prose.** Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. The PR may change only Markdown files and files in `EVALS_DIR`, and the gate refuses any other file. If the work needs one, the issue needs locked tests: escalate (step 7).
@@ -88,7 +88,7 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 1. Answer each finding in one of two ways. Fix the text for it, or quote it in the PR body with the reason why the text doesn't break the standard that it names. A quoted finding goes to the verifier and to the owner, and the PR can't pass without their judgement of it.
 2. After a fix, run each audit again on the changed text.
-3. The PR body lists each `audit:` line of the last run of the audit, and of the last run with each case.
+3. The PR body lists each `audit:` line of each run, with and without a case.
 
 When `audit.sh` exits 2, escalate (step 7), and open no PR.
 
