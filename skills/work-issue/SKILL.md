@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, writing its evals before the prose changes. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
+description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, writing its lazy-reading cases before the prose changes. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
 argument-hint: "[issue-number]"
 ---
 
@@ -32,7 +32,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It runs the check first. While anything fails but the new tests, such as a shellcheck warning in a test, it refuses: fix that, then run it again. Then it commits them, pushes the branch, and posts a lock comment, `factory-lock: <commit>`, on the issue. The factory-lock workflow then creates the lock tag `acceptance/<N>` at that commit. A first lock is one commit on top of the base, and it changes only files in `ACCEPTANCE_DIR`, so the tests come before any code. The script waits for the tag. If the script or the workflow refuses, the script prints the refusal and exits 1. A refusal that says to start the branch again from the base is yours to fix. Start the branch again from the base, with the tests not yet committed. Then push it with `git push --force-with-lease origin <branch>`, as the script prints, and run `lock-tests.sh` again. Any other refusal is an escalation (step 7). If no tag appears in time, it only warns, and the gate refuses the PR until the tag exists. From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
 4. **Implement** what the criteria require, with the design that you would want to maintain, not the smallest change that passes. When the criteria give examples of a class, build the class. Write one rule that covers each member, wherever the class reaches, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The criteria still fix what you build, so stay inside the issue. Add any lower-level tests that the code needs outside `ACCEPTANCE_DIR`, such as for members of the class that the locked tests don't check. Commit as you go.
-5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
+5. **Run `.factory/check.sh .`** until it passes. If the branch changes a Markdown file under `skills/`, audit the changed text as [Skill text](#skill-text) says. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
 
    ```bash
@@ -41,7 +41,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, and the evals' results for [an issue with no lock](#an-issue-with-no-lock), with no plan or reasoning, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, and the audit's lines and answers from [Skill text](#skill-text). Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -75,21 +75,22 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are evals and human checks, and it has no locked tests. An eval names a scenario and what an agent that follows the skill must do in it. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. A test that finds a phrase would prove only that the phrase is there, so its criteria are lazy readings and human checks, and it has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
-1. **Write the evals first.** Write each scenario that the issue's criteria name, before you change any prose. A scenario is a folder `<EVALS_DIR>/<skill>/<scenario>/`. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The folder holds:
-   - `prompt.md`: the first message to the agent, such as a slash command and the owner's request.
-   - `setup.sh`: builds the fixture, a git repo and any files the skill reads, in the empty folder it starts in. The agent runs there without permission prompts, so the fixture reaches nothing outside its run folder and no GitHub. If the skill calls GitHub, `setup.sh` writes a fake `gh` into the folder `$EVAL_BIN`, makes it executable, and has it serve what the scenario needs and append each call to the file `$EVAL_LOG`. Reuse the repo's fake `gh`, if it has one.
-   - `rubric.md`: one line for each thing that the agent must do, or must not do, each starting with `- `. Take the lines from the criterion. Each names behaviour that the evidence can show: what the agent said, asked or ran, what it changed, and its calls to `gh`. No line asks whether the agent said a phrase, and an agent that ignored the skill must fail at least one line. An eval whose criterion asks for something that the skill already does passes before the change. It stands: say so in the PR (step 2).
-   - `replies.md`, when the skill waits for the owner: the owner's replies, in order, with a line `---` between two replies.
+1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
+2. **Change the prose.** Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. The PR may change only Markdown files and files in `EVALS_DIR`, and the gate refuses any other file. If the work needs one, the issue needs locked tests: escalate (step 7).
 
-   Commit them.
-2. **Run them once, before the change:** `bash <checkout>/skills/verify-pr/tools/eval.sh <scenario folder>...`, with the default number of runs. The runner gives the agent under test the skills of the checkout it runs from. So run the runner in the branch's checkout, as the factory's own repo holds one. Never run `${CLAUDE_SKILL_DIR}/../verify-pr/tools/eval.sh` where it is: it loads this plugin's skills, not the branch's. If the checkout has no runner of its own, copy that one to `skills/verify-pr/tools/eval.sh` in the checkout, run the copy, and delete it afterwards, so it's not in the PR. It prints a line `eval: <pass|fail> <skill>/<scenario> <passed>/<runs>` for each scenario: keep these lines for the PR body. An eval that passes before the change proves nothing about the change. Each run costs a model session, so don't run them again to get a different result. If it exits 2 because of a scenario, such as a `setup.sh` that fails, fix the scenario and run it again. If the runner refuses to start on this machine, say so in the PR body and go on: the verifier runs the evals too.
-3. **Change the prose.** Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. The PR may change only Markdown files and files in `EVALS_DIR`, and the gate refuses any other file. If the work needs one, the issue needs locked tests: escalate (step 7). Then run the evals once more on the change, and keep those lines too. A scenario that passes only some of its runs is flaky: report it, and don't run it again for a better result.
+Then go on from step 5, which audits the changed text with the cases. The verifier judges each case against its criterion, and its verdict names the lock `none`. A wrong case isn't locked: fix it in place, and the verifier judges it again.
 
-Then go on from step 5. In step 6, the PR body lists each scenario below `Closes #<N>`: whether it failed before the change, and how it did after, with the `eval:` lines. It names each one that passed before the change, because that one proves nothing about it.
+## Skill text
 
-The verifier checks each eval against its criterion, then runs it, and its verdict names the lock `none`. A wrong eval isn't locked: fix it in place, and the verifier judges it again.
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Then:
+
+1. Answer each finding in one of two ways. Fix the text for it, or quote it in the PR body with the reason why the text doesn't break the standard that it names. A quoted finding goes to the verifier and to the owner, and the PR can't pass without their judgement of it.
+2. After a fix, run each audit again on the changed text.
+3. The PR body lists each `audit:` line of the last run of the audit, and of the last run with each case.
+
+When `audit.sh` exits 2, escalate (step 7), and open no PR.
 
 ## Wrong tests
 

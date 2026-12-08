@@ -10,7 +10,10 @@ argument-hint: "[--case <case file>] <file>[:<from>-<to>]..."
 
 ## When to run it
 
-Run the audit on each part of a skill's text that a change adds or changes, before the change goes to review and when you review it. The skills that build and verify a change say which parts and which cases.
+Audit a change to a skill's text before it goes to review, and when you review it. Run from the root of the checkout that holds the change:
+
+1. Run `audit.sh` once on each part of each Markdown file under `skills/` that the change adds or changes, all parts in one run.
+2. For each skill whose text the change changes, run `audit.sh` again with each case in `<EVALS_DIR>/<skill>/` of the checkout, one run for each case, on that skill's changed parts. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The cases include the ones that the change adds.
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/tools/audit.sh <file>[:<from>-<to>]...
