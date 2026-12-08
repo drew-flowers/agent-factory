@@ -1,0 +1,32 @@
+rule: /shape gives each issue a ## Touches section
+file: skills/shape/SKILL.md
+reason: no recorded reason
+env: FACTORY_PARALLEL=3
+diff --git a/skills/shape/SKILL.md b/skills/shape/SKILL.md
+--- a/skills/shape/SKILL.md
++++ b/skills/shape/SKILL.md
+@@ -103,7 +103,7 @@ The request can be anything from one small change to a whole project or a brain
+ 7. **Split into issues and agree the changeset (gate 2).**
+    - **Detail the next milestone** only when the owner's request is about setting goals, and only if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
+    - Give each issue a `## Docs` section that names the specs and ADRs it builds on, so the builder and the verifier read only those.
+-   - **Size each issue by behaviour.** An issue is one change that a user or a caller could notice, with as many criteria as it needs. It leaves the product working. Never make an issue of a layer, such as the data model, the storage, the tests or the docs. Each layer goes into the issue whose behaviour needs it. Never split a behaviour to fit a number of lines. The gate doesn't count the locked tests. A PR over `MAX_LINES` only goes to the owner, or the gate flags it in a milestone. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1, fill in each issue's **Touches** so independent issues can be built together.
++   - **Size each issue by behaviour.** An issue is one change that a user or a caller could notice, with as many criteria as it needs. It leaves the product working. Never make an issue of a layer, such as the data model, the storage, the tests or the docs. Each layer goes into the issue whose behaviour needs it. Never split a behaviour to fit a number of lines. The gate doesn't count the locked tests. A PR over `MAX_LINES` only goes to the owner, or the gate flags it in a milestone. Every transition and branch in the design must map to a criterion or an out-of-scope line.
+    - Give an issue that changes only prose, such as a skill's text, the label `factory:no-lock`. Its criteria follow [Acceptance criteria](#acceptance-criteria), and its builder makes no lock. Its PR may change only Markdown files and files in `EVALS_DIR`, so an issue that also changes code or a script keeps locked tests for that.
+    - **Look for locked tests that the change breaks.** Before you show the changeset, read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
+    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria, its risk label and any `factory:no-lock` label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
+@@ -173,15 +173,10 @@ What this issue doesn't do.
+ ## Docs
+ The specs and ADRs this issue builds on, by path, such as `docs/specs/<area>.md` and `docs/adrs/NNNN-<slug>.md`.
+ 
+-## Touches
+-Only when `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1: the paths or globs this issue will likely change.
+-
+ ## Locked tests
+ Only when a locked test expects a behaviour that this issue changes: each test's path, and what the owner must change or retire in it before the issue starts.
+ ```
+ 
+-`run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
+-
+ ## Acceptance criteria
+ 
+ An agent will turn each criterion into a test without seeing how the code gets written. So each one must be observable from outside and pass or fail without opinion.
