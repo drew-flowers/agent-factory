@@ -20,11 +20,13 @@ run_bench --repo o/bench --variant t --runs 1 --milestone 2
 expect_status 0
 [ "$(calls)" = 3 ] || fail "the builder ran $(calls) times, not 3"
 k=0
-for n in 4 9 12; do
+# Each issue, with the word in its body. No case statement in $( ): bash 3.2 can't parse its patterns there.
+for issue in 4:four 9:nine 12:twelve; do
+  n="${issue%%:*}"; word="${issue#*:}"
   k=$((k + 1))
   new="$(tail -n 1 "$CALLS/$k/args")"; new="${new#/work-issue }"
   body="$(jq -r --arg new "$new" '.[$new].body' "$CALLS/$k/issues.json")"
-  [ "$body" = "Body $(case $n in 4) echo four ;; 9) echo nine ;; 12) echo twelve ;; esac)." ] \
+  [ "$body" = "Body $word." ] \
     || fail "run $k built '$body', not issue $n"
   [ "$(call_file $k parent)" = "$(cat "$FX/base-$n")" ] || fail "run $k didn't build on issue $n's base"
 done
