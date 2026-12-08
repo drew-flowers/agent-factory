@@ -11,7 +11,7 @@ A question that an experiment can answer, such as how a tool behaves or which op
 
 ## Rule
 
-Write a throwaway script or a prototype, run it, and use the result. Don't ask the owner, and don't guess. Only questions of taste and intent go to the owner. When the owner has to judge the result of an experiment by taste, `/shape` opens a `/lab` topic with the owner for it.
+Write a throwaway script or a prototype, run it, and use the result. Don't guess. The section "Principles" of `work-issue` says which questions go to the owner, and `/shape` says when a question goes to a `/lab` topic.
 
 ## Why
 

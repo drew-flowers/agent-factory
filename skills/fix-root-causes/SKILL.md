@@ -11,7 +11,7 @@ A `type:bug` issue, or a finding of a fail verdict.
 
 ## Rule
 
-Find the first wrong decision that causes the fault, and fix it there, not where the symptom shows. If that decision is in a locked test, amend the test as the section "Wrong tests" of `work-issue` says. If it is in a criterion or the docs, which the builder doesn't change, escalate. If the same wrong decision causes faults outside the issue's criteria, file each one as a queue issue with the source `run`, and don't fix it in the PR.
+Find the first wrong decision that causes the fault, and fix it there, not where the symptom shows. If that decision is in a locked test, a criterion or the docs, or it also causes faults outside the issue's criteria, `work-issue` says what to do: in its sections "Wrong tests", "Requests during the work" and "Problems you notice", and in its step 7.
 
 ## Why
 

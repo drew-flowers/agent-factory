@@ -1,6 +1,6 @@
 ---
 name: model-the-domain
-description: "Principle: give each concept of the domain one place in the code, and build the class of input that a criterion names, not one branch for each example. Use when implementing the code that an issue's criteria require."
+description: "Principle: give each concept of the domain one place in the code, and model the concept that a chain of special cases stands for. Use when implementing the code that an issue's criteria require."
 ---
 
 # model-the-domain
@@ -11,11 +11,11 @@ Implementing the code that the criteria require.
 
 ## Rule
 
-Give each concept of the domain one place in the code. If a new case adds a branch to a chain of special cases, model the concept that the chain stands for. Implement the class of input that the issue names, not one branch for each example.
+Give each concept of the domain one place in the code. If a new case adds a branch to a chain of special cases, model the concept that the chain stands for. For a criterion that gives examples of a class, step 4 of `work-issue` says what to build.
 
 ## Why
 
-The criteria give examples, but the owner asked for the class. A branch for each example misses the members that no example names. One model of the concept covers them, and a later change extends one rule more easily than a list of cases.
+When a concept has copies in many places, a change to it must find each copy, and a later session that misses one leaves a fault. A chain of special cases covers only the cases that someone wrote down. One model of the concept covers the cases that nobody wrote down.
 
 ## Who uses it
 
