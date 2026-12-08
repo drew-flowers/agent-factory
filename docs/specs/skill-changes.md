@@ -50,19 +50,19 @@ A change to a skill passes when the changed text survives a lazy reading. A lazy
 
 A criterion about what a skill's text makes an agent do is a lazy reading or a human check. A test that finds a phrase in a skill proves only that the phrase is there. A text test pins only an interface: text that a tool reads, such as a line prefix or a label name.
 
-- **Lazy reading:** "Lazy reading `<skill>/<case>`: given <state>, a reader that keeps only to the letter of the changed text <does or doesn't do something>." The builder writes each case as a file, and runs `audit.sh --case` on it with the changed text.
+- **Lazy reading:** "Lazy reading `<skill>/<case>`: given <state>, a reader that keeps only to the letter of the changed text <does or doesn't do something>." The builder writes each case as a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section and a `## Criterion` section. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The gate already lets an issue with no lock change files in that folder. A case stays in the repo after its issue merges, so a later change to the skill is read against it again.
 - **Human check:** "Human check: the owner <does something> and sees <result>." The verifier lists it for the owner, and can't pass it.
 
 ### The builder
 
-- Before the PR, the builder runs `audit.sh` on each part of `skills/**/*.md` that the PR changes, and with each lazy-reading case of the issue. It fixes each finding and runs the audit again.
+- Before the PR, the builder runs `audit.sh` on each part of `skills/**/*.md` that the PR changes. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
 - If the builder judges a finding false, it doesn't change the text for it. The PR body quotes the finding and gives the reason.
 - When `audit.sh` exits 2, the builder escalates. It opens no PR without an audit.
 - The PR body lists each `audit:` line.
 
 ### The verifier
 
-The verifier runs `audit.sh` on each part of `skills/**/*.md` that the PR changes, whatever the issue's labels, and with each lazy-reading case of the issue.
+The verifier runs `audit.sh` on each part of `skills/**/*.md` that the PR changes, whatever the issue's labels. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included.
 
 - **fail** when a finding stands. Each finding has the cause `code`, because the skill's text is the product. The verifier also fails a lazy-reading case whose file doesn't set up the state that the criterion gives, with the cause `test`.
 - **human** when no finding stands and the issue has human checks. The verdict is also `human`, never `pass`, when the builder answered a finding as false and the verifier agrees. The verdict lists that finding for the owner.
@@ -78,4 +78,3 @@ See [ADR 0036](../adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 - Running an agent under test on a scenario. The factory has no eval runner.
 - Running the audit in `.factory/check.sh`, CI or the gate.
 - A lint that finds the traps by their words. In the lab, a phrase scan found 6 lines in the milestone's skill changes, and none was a trap.
-- Removing `EVALS_DIR` from the gate. That is a change to the trunk's gate, and waits in the queue.

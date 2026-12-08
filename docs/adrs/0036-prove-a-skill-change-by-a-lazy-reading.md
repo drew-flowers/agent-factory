@@ -31,7 +31,8 @@ The owner made these decisions in the lab topic, and chose the lazy reading of a
 - `eval.sh`, `evals/` and the eval steps of `work-issue`, `verify-pr` and `shape` go. The owner retires the locked tests of `eval.sh`.
 - A false finding reaches the owner as a human check, so the owner judges what the standards mean at the milestone review.
 - The audit reads only the text that it is given. A fault that shows only when an agent acts across several steps is outside it, and a human check covers it.
-- The gate keeps its rule for an issue with no lock. Its `EVALS_DIR` part has no use, and waits in the queue.
+- The gate keeps its rule for an issue with no lock, with no change. The lazy-reading cases live in `EVALS_DIR`, which that rule already allows.
+- Each case stays in the repo. A later change to the skill is read against every case of that skill, at about $0.001 for each.
 
 ## Status
 
