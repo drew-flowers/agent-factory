@@ -5,6 +5,8 @@ the skills make and gh_base.py doesn't answer:
   GET repos/<o>/<r>                  {"full_name", "default_branch": "master"}
   GET repos/<o>/<r>/milestones       state["milestones"], filtered by ?state= (open, closed or all)
   POST repos/<o>/<r>/milestones      makes one: {"number", "title", "description", "state": "open"}
+  GET  repos/<o>/<r>/pulls/<n>       as GitHub does, a PR's head is the commit of its branch in FAKE_GH_ORIGIN now: the
+                                     answer and refs/pull/<n>/head there move to it when the branch moved
   POST repos/<o>/<r>/pulls           makes a PR from the fields base, head, title and body. Its head.sha is the
                                      commit of refs/heads/<head> in FAKE_GH_ORIGIN; a head that isn't there is 422.
 
@@ -57,6 +59,17 @@ def handle(s, method, path, fields, page_no):
               "head": {"ref": head, "sha": r.stdout.strip()}, "base": {"ref": fields.get("base", "")}}
         s["pulls"][str(n)] = pr
         return pr, False
+    m = re.fullmatch(r"repos/[^/]+/[^/]+/pulls/(\d+)", p)
+    pr = s["pulls"].get(m.group(1)) if m and method == "GET" else None
+    if pr and not pr.get("merged"):
+        origin = os.environ.get("FAKE_GH_ORIGIN", "")
+        r = subprocess.run(["git", "-C", origin, "rev-parse", "--verify", "-q", f"refs/heads/{pr['head']['ref']}^{{commit}}"],
+                           capture_output=True, text=True)
+        if not r.returncode and r.stdout.strip() != pr["head"]["sha"]:
+            pr["head"]["sha"] = r.stdout.strip()
+            subprocess.run(["git", "-C", origin, "update-ref", f"refs/pull/{m.group(1)}/head", pr["head"]["sha"]],
+                           check=True)
+            G["save"](s)
     return base_handle(s, method, path, fields, page_no)
 
 
