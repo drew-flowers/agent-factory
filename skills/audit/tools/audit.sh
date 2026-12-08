@@ -185,17 +185,33 @@ if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
 if not lines:
     die("claude gave an empty answer")
 
-MARKS = "[*_`]*"
+def unmarked(s):
+    """s without the Markdown marks *, _ and ` at the edges of its words, and for each character that stays, its
+    index in s. A mark stays when the nearest characters before and after it that aren't marks are both letters or
+    digits, as in snake_case or a*b."""
+    n = len(s)
+    prev, nxt = [""] * n, [""] * n
+    last = ""
+    for i in range(n):
+        prev[i] = last
+        if s[i] not in "*_`":
+            last = s[i]
+    last = ""
+    for i in range(n - 1, -1, -1):
+        nxt[i] = last
+        if s[i] not in "*_`":
+            last = s[i]
+    out, where = [], []
+    for i, c in enumerate(s):
+        if c in "*_`" and not (prev[i].isalnum() and nxt[i].isalnum()):
+            continue
+        out.append(c)
+        where.append(i)
+    return "".join(out), where
 
 
-def marked(words):
-    """A pattern for the quoted words that also matches the text with Markdown marks, runs of *, _ and `, at the
-    edges of each word and next to its punctuation, but never between two letters or digits of a word."""
-    out = []
-    for w in words.split():
-        pieces = re.findall(r"[^\W_]+|[\W_]", w)
-        out.append(MARKS + MARKS.join(re.escape(p) for p in pieces) + MARKS)
-    return r"\s+".join(out)
+def words_pattern(words):
+    return r"\s+".join(re.escape(w) for w in words.split())
 
 
 texts = [(name, lo, text.decode("utf-8", "surrogateescape")) for name, lo, hi, text in parts]
@@ -206,14 +222,18 @@ for l in lines:
     if not words:
         die("can't read this line of claude's answer: " + l)
     where = None
-    for pattern in (r"\s+".join(re.escape(w) for w in words.split()), marked(words)):
-        for name, lo, text in texts:
-            hit = re.search(pattern, text)
-            if hit:
-                where = (name, lo + text.count("\n", 0, hit.start()))
-                break
-        if where is not None:
+    for name, lo, text in texts:
+        hit = re.search(words_pattern(words), text)
+        if hit:
+            where = (name, lo + text.count("\n", 0, hit.start()))
             break
+    if where is None and unmarked(words)[0].strip():
+        for name, lo, text in texts:
+            bare, index = unmarked(text)
+            hit = re.search(words_pattern(unmarked(words)[0]), bare)
+            if hit:
+                where = (name, lo + text.count("\n", 0, index[hit.start()]))
+                break
     if where is None:
         die("a finding quotes words that aren't in the text that was sent: " + l)
     found.append('audit: finding %s:%d: "%s": %s' % (where[0], where[1], words, m.group(2).strip()))
