@@ -61,7 +61,7 @@ Never write to a builder's branch except to rebase it as above, and never fix co
 
 ## Problems you notice
 
-File a problem you notice as an issue labelled `factory:needs-refinement`, without asking the owner. `/shape` designs it later, so it never goes in the milestone PR. Create it with `gh api "repos/{owner}/{repo}/issues" -f title="<the problem>" -f body="<what you saw, and where>" -f 'labels[]=factory:needs-refinement'`.
+File a problem you notice as a queue issue, as [work-issue's Problems you notice](../work-issue/SKILL.md#problems-you-notice) says. `/shape` designs it later, so it never goes in the milestone PR.
 
 ## When nothing is left to pick
 

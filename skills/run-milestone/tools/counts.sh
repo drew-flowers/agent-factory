@@ -10,8 +10,9 @@
 # A line counts only from its first byte, and a CR at its end is dropped.
 # Below the table, a line for each cause other than code or other that two or more issues share. With --file, each
 # such cause gets a queue issue, labelled factory:needs-refinement, whose title names the cause and the milestone
-# and whose body links each fail verdict comment with that cause. A cause that already has one, open or closed,
-# from an earlier run, gets no second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
+# and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
+# issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
+# second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
 #   exit 0  it printed the section
 #   exit 1  bad arguments
 #   exit 2  a call to GitHub, or git ls-remote of origin, failed; it names the call and prints no section
@@ -87,6 +88,7 @@ if [ -n "$file" ] && [ -n "$repeated" ]; then
 
 $links
 
+factory-source: run
 $mark"
     path="$R/issues"
     num="$(gh api "$path" -f title="The cause $cause came up in more than one issue of milestone $M" -f body="$body" \
