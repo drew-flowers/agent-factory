@@ -29,6 +29,8 @@ State:
   labels["x"]   {"name", "color", "description"}   the repo's labels
   check_runs["<sha>"]  [{"name", "status", "conclusion"}]   check runs on a commit. GET commits/<sha>/check-runs
                 answers {"total_count", "check_runs": [...]}, paged as GitHub pages it.
+  milestones["3"]  {"number", "title", "description", "state": "open" | "closed"}   POST milestones makes one,
+                PATCH milestones/<n> changes its state, title or description.
   workflows     [{"id", "name", "path", "state"}]   the repo's GitHub Actions workflows; state is "active" or
                 disabled_manually, disabled_inactivity or disabled_fork. GET actions/workflows answers
                 {"total_count", "workflows": [...]}, paged. Missing: none, as in a repo with no CI.
@@ -296,6 +298,18 @@ def handle(s, method, path, fields, page_no):
             lst.append(c)
             run_actions(s, n, c)
             return c, False
+    if rest == "milestones" and method == "POST":
+        ms = s.setdefault("milestones", {})
+        n = 1 + max([int(k) for k in ms] or [0])
+        ms[str(n)] = {"number": n, "title": fields.get("title", ""), "description": fields.get("description", ""),
+                      "state": "open"}
+        return ms[str(n)], False
+    if (mm := re.fullmatch(r"milestones/(\d+)", rest)) and method == "PATCH":
+        m = s.get("milestones", {}).get(mm.group(1)) or _404(rest)
+        for k in ("state", "title", "description"):
+            if k in fields:
+                m[k] = fields[k]
+        return m, False
     if rest == "labels":
         if method == "GET":
             return list(s["labels"].values()), True
