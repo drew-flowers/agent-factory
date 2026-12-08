@@ -112,7 +112,15 @@ An issue is atomic: its criteria don't change once work starts. When the owner a
 
 ## Problems you notice
 
-File a problem you notice outside the issue's criteria as an issue labelled `factory:needs-refinement`, without asking the owner. That label marks the queue that `/shape` designs from. Create it with `gh api "repos/{owner}/{repo}/issues" -f title="<the problem>" -f body="<what you saw, and where>" -f 'labels[]=factory:needs-refinement'`. Don't fix it in this issue, and don't add it to the PR body.
+File a problem you notice outside the issue's criteria as a queue issue, without asking the owner. The queue is the open issues labelled `factory:needs-refinement`, which `/shape` designs from. Give it the source `run`:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source run "<the problem>" <<'EOF'
+<what you saw, and where>
+EOF
+```
+
+Don't fix it in this issue, and don't add it to the PR body.
 
 ## Commits
 
