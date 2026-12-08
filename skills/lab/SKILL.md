@@ -84,6 +84,7 @@ Write the handoff in the journal, and invoke the `ste` skill on it, because `/sh
 ```markdown
 ### E3: Does exponential backoff prevent a retry storm after an outage?
 - **Question:** one question, answerable by this experiment alone.
+- **Derivation:** each number that the card tests, with the line of a spec's `### Derived from the core` section that states the number and the line of that spec's `### Core` that it serves, both quoted with the spec's path, and how the number follows from the Core. Find the lines by searching the `### Derived from the core` section of each spec in the docs for the number. For a number that no spec states, write its derivation, marked `(agent)`, from the line of a spec's Core that it serves, or from the Intent in `LAB.md` when no spec has a Core.
 - **Expect:** if the idea holds, we'll see …; if not, we'll see ….
 - **Model:** what's in, what's faked, what's left out.
 - **Variants:** what's compared side by side, if anything.

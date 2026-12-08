@@ -15,7 +15,7 @@ Report: $ARGUMENTS
 
 1. **Read** `CLAUDE.md` and `.factory/config`. If there's no `.factory/config`, the factory isn't set up: tell the owner to run `/shape` and stop. Then read the docs index (`DOCS_DIR/README.md`, `docs/README.md` by default) on the trunk and on each open milestone branch. Read the specs and ADRs that bear on the report there too. A milestone's docs reach the trunk only when the owner merges its PR. `gh api "repos/{owner}/{repo}/milestones?state=open" --jq '.[].number'` lists the open milestones. The branch of milestone M is `milestone-<M>`, and `git show origin/<branch>:<path>` reads a file there. Skip a milestone whose branch doesn't exist yet: it has no docs of its own.
 2. **Reproduce it** on the trunk (`bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints its name), or on the milestone branch if the report came from a milestone review, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a screenshot. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
-3. **Find what it breaks.** Search closed issues' criteria (`gh api --paginate "repos/{owner}/{repo}/issues?state=closed&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, body, milestone: .milestone.number}'`) and those docs for the behaviour, and quote the line with its source.
+3. **Find what it breaks.** A bug breaks a purpose, and a spec's `### Core` states the purpose. Read the `### Core` and `### Derived from the core` sections of each spec that step 1 read, and find the line that the behaviour breaks: a line of the Core, or else a derived line. When no spec's Core or derived line covers the behaviour, find the line of a spec or an ADR that it breaks. Then search closed issues' criteria (`gh api --paginate "repos/{owner}/{repo}/issues?state=closed&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, body, milestone: .milestone.number}'`) for each criterion that the behaviour breaks. Quote the line and each criterion with its source: the doc's path, or the issue's number.
    - **Nothing covers it, or the line could be read either way:** it's a gap in the design, not a bug. Tell the owner, quote what comes closest, and suggest `/shape <the report>`. Stop.
    - **The issue it breaks is still open:** its PR hasn't merged, so the verifier will judge that criterion. Tell the owner, comment the reproduction on that issue, and stop.
    - **An older acceptance test passes while the behaviour is wrong:** that test misreads its criterion. File the bug as below, and say so in the issue, because the fix may need the owner (`work-issue` can't change another issue's tests).
@@ -23,7 +23,7 @@ Report: $ARGUMENTS
 
    ```markdown
    ## Goal
-   Fix: <the symptom, in the owner's words>. It breaks #<N>: "<quoted criterion>" (or <spec or ADR path>: "<quoted line>").
+   Fix: <the symptom, in the owner's words>. It breaks <spec or ADR path>: "<the quoted line from step 3>". It breaks #<N>: "<quoted criterion>", for each criterion from step 3.
 
    ## Acceptance criteria
    - [ ] Given <the reproduction>, when <action>, then <what the quoted line requires>.
