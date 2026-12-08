@@ -33,4 +33,4 @@ The owner agreed that phrase tests don't prove a skill's behaviour. The agent de
 
 ## Status
 
-Accepted.
+Superseded by 0036.

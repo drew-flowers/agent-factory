@@ -12,7 +12,7 @@ The rules of judgment that settle a decision when the criteria and the docs leav
 - **The verifier.** The verifier judges correctness, not the principles. It uses only `test-behavior-not-implementation`, to find a weak test (the cause `test`). It never fails or passes a PR because of a principle.
 - **Steer by name.** The owner can answer with a principle's name, such as `factory-decision: test-behavior-not-implementation. Assert the exit code, not the message.`
 
-Each entry has a name, when it applies, the rule, and what enforces it. "Judgment" means that only an agent's reading enforces it, and no eval or rule yet.
+Each entry has a name, when it applies, the rule, and what enforces it. "Judgment" means that only an agent's reading enforces it, and no rule yet.
 
 ## downstream-from-intent
 
@@ -44,7 +44,7 @@ From: pstack's fix-root-causes.
 
 ## test-behavior-not-implementation
 
-When: writing a locked test, an amendment or an eval's rubric.
+When: writing a locked test, an amendment or a lazy-reading case.
 Rule: Imagine two edits. The first breaks the behaviour: the test must fail. The second changes only the internals and keeps the behaviour: the test must pass. A lock makes a test permanent, so a test that is pinned to internals costs the owner a change by hand later.
 Enforced by: judgment.
 From: pstack's test-behavior-not-implementation. ADR 0027 shows the cost.

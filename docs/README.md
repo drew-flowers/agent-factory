@@ -12,7 +12,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
-- [Evals](specs/evals.md): An eval runs a skill on a scenario, without a person, and grades what the agent did.
+- [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
 
 ## ADRs
 
@@ -47,20 +47,22 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0029. Offer the more ambitious version, when the purpose calls for it](adrs/0029-offer-the-more-ambitious-version.md).
 - [0030. Size issues by behaviour, and don't count the locked tests](adrs/0030-issues-sized-by-behaviour.md).
 - [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md).
-- [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
+- [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md). Superseded.
 - [0033. Name the principles that settle decisions](adrs/0033-name-the-principles-that-settle-decisions.md). Superseded.
 - [0034. Shipped files name nothing outside the plugin](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
 - [0035. Make each principle a skill](adrs/0035-principles-are-skills.md).
+- [0036. Prove a skill change by a lazy reading, not by evals](adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 
 ## Lab findings
 
 - [TLA+ and Lean on the factory](lab/formal-methods/README.md): eight faults that the two tools found in the gate and the skills. Milestones 5 and 7 fix them.
+- [Verify skill changes](lab/verify-skill-changes/README.md): one cheap call with no tools finds an escape hatch in skill text. Milestone 9 replaces evals with it.
 
 ## Terms
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
-- **Eval:** a scenario, and what an agent that follows a skill must do in it. A runner runs the skill on the scenario, and a model grades each run.
+- **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, and a change to a skill passes when it survives one.
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.

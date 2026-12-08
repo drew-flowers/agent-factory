@@ -19,8 +19,8 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner.
-- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes evals in place of the tests, and makes no lock. See [evals](evals.md).
-- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the issue's evals, and lists its human checks for the owner.
+- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
+- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
 

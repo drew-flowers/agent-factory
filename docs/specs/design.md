@@ -67,10 +67,10 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 | Property | For every input in <a class with named edges>, <rule> holds. | It generates inputs from the class, with a fixed seed. |
 | Budget | <measure> on <fixture> is at most <number>. | It runs a measurement, locked with the tests. |
 | Differential | The output equals <reference> on <corpus>. | It runs both and compares them. |
-| Eval | In <scenario>, the agent <does or doesn't do something>. | No locked test. The verifier runs the scenario with [the eval runner](evals.md). |
+| Lazy reading | Given <state>, a reader that keeps only to the letter of the changed text <does or doesn't do something>. | No locked test. The builder and the verifier run [the audit](skill-changes.md#the-audit) on the case. |
 | Human check | The owner <does something> and sees <result>. | No locked test. The verifier lists it for the owner. |
 
-A criterion about what prose makes an agent do is an eval or a human check. A test that finds a phrase in a skill proves only that the phrase is there. A text test pins only an interface: text that a tool reads, such as a line prefix or a label name. See [ADR 0032](../adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
+A criterion about what prose makes an agent do is a lazy reading or a human check. See [skill changes](skill-changes.md#criteria).
 
 A criterion still names the inputs that it covers. A generator over a named class is one way to name them. An invariant of the chain becomes a property or a budget criterion.
 
@@ -78,7 +78,7 @@ A criterion still names the inputs that it covers. A generator over a named clas
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
 - The builder implements what the criteria require, with the design that it would want to maintain.
-- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are evals and human checks. An issue that changes code and prose keeps locked tests for the code.
+- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are lazy readings and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.

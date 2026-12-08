@@ -35,7 +35,7 @@
 
 ### An issue with no lock
 
-An issue that changes only prose has no locked tests. Its criteria are evals and human checks. See [ADR 0032](../adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md).
+An issue that changes only prose has no locked tests. Its criteria are lazy readings and human checks. See [skill changes](skill-changes.md).
 
 - The gate accepts a PR with no lock only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
 - Every file that the PR changes, adds or removes must be a Markdown file or a file in `EVALS_DIR`. The gate reads `EVALS_DIR` from the trunk's `.factory/config`, as it reads the other settings. No file may be in `ACCEPTANCE_DIR`. Any other file makes the gate refuse, and the reason names the file and says that the issue needs locked tests. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default.
