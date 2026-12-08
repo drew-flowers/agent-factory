@@ -18,6 +18,15 @@
 # and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
 # issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
 # second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
+# Then the principles (ADR 0035). A principle is a skill whose SKILL.md opens with front matter, between "---" lines,
+# whose description starts with "Principle:", in quotes or not: a skill of the plugin, beside run-milestone, or of the
+# project, in .claude/skills/ at the top of the clone. Its name is its folder's name.
+#   - A table with a row for each principle, by name, and a last row of totals: its citations, the
+#     "factory-principle: <name>: ..." lines in the bodies and the comments of the PRs, open or closed, of the
+#     issues' branches. A line that names no principle doesn't count.
+#   - A line "Escalations that a principle would have settled: <N>": the issues with an escalation and a comment
+#     whose body starts with "factory-decision:" and holds a principle's name as a whole word, which no letter, digit,
+#     "_" or "-" joins at either end. The decision's "factory-considered:" lines don't count.
 #   exit 0  it printed the section
 #   exit 1  bad arguments, an unreadable .factory/config, or an IGNORE_SIZE that grep -E can't read
 #   exit 2  a call to GitHub, or git ls-remote of origin, failed; it names the call and prints no section
@@ -52,6 +61,27 @@ if [ -n "$ignore" ]; then
   [ "$rc" != 2 ] || { echo "counts.sh: IGNORE_SIZE in .factory/config isn't a regex that grep -E can read: $ignore" >&2; exit 1; }
 fi
 
+# principles <skills folder>...: print the name of each principle skill in the folders, one a line, sorted, each
+# once. A name is a run of letters, digits, ".", "_" and "-", as a citation can name it.
+principles() {
+  local dir f name
+  for dir in "$@"; do
+    [ -d "$dir" ] || continue
+    for f in "$dir"/*/SKILL.md; do
+      [ -f "$f" ] || continue
+      name="$(basename "$(dirname "$f")")"
+      [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || continue
+      awk '{ sub(/\r$/, "") }
+        NR == 1 { if ($0 !~ /^---[ \t]*$/) exit; next }
+        /^---[ \t]*$/ { exit }
+        /^description:/ { d = $0; sub(/^description:[ \t]*/, "", d); sub(/^["'\'']/, "", d); p = (index(d, "Principle:") == 1); exit }
+        END { exit !p }' "$f" && echo "$name"
+    done
+  done | LC_ALL=C sort -u
+}
+plugin_skills="$(cd "$(dirname "$0")/../.." && pwd)"
+names="$(principles "$plugin_skills" ${top:+"$top/.claude/skills"})"
+
 # get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call and returns 2.
 get() {
   gh api --paginate "$1" --jq "$2" || { echo "counts.sh: GitHub call failed: GET $1" >&2; return 2; }
@@ -76,29 +106,43 @@ milestone_issues() {
 issues="$(milestone_issues)" || exit 2
 issues="$(printf '%s\n' "$issues" | grep -E $'^[0-9]+\t[0-9]+$' | sort -n -u)"
 pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref) \(.merged_at != null)"')" || exit 2
+# CITED: a jq function that reads a body and prints the name in each of its "factory-principle: <name>: ..." lines.
+# Backticks or asterisks around the name are dropped.
+CITED='def cited: (. // "") | split("\n")[] | sub("\r$"; "") | select(startswith("factory-principle:"))
+  | sub("^factory-principle:[ \t]*[`*]*"; "") | capture("^(?<n>[A-Za-z0-9._-]+)") | .n;'
+# cites: "<head ref> <name>", tab-separated, for each citation in the body of a PR.
+cites="$(get "$R/pulls?state=all&per_page=100" "$CITED"' .[] | .head.ref as $r | .body | cited | "\($r)\t\(.)"')" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
 
 # issue_facts <issue>: print the issue's facts, one a line, tab-separated: "F <issue> <fail verdict lines>" for each
 # comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
-# factory-cause line in one, then "E <issue> <escalations>" and "A <issue> <amendments>". It reads pulls and tags.
-# On a failed call, it returns 2.
+# factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
+# then "E <issue> <escalations>", "S <issue> 1" if a principle would have settled an escalation, and
+# "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed call, it returns 2.
 issue_facts() {
   local n="$1" pr out rows
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
-    get "$R/issues/$pr/comments?per_page=100" '.[]
+    get "$R/issues/$pr/comments?per_page=100" "$CITED"' .[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
       | ([$l[] | select(test("^factory-verdict: fail( |$)"))] | length) as $f
-      | select($f > 0)
       | (.html_url // "#'"$pr"'") as $u
-      | "F\t'"$n"'\t\($f)",
-        ($l[] | select(startswith("factory-cause:")) | sub("^factory-cause:"; "") | gsub("^[ \t]+|[ \t]+$"; "")
-         | (if . == "criterion" or . == "test" or . == "check" or . == "code" or . == "tooling" then . else "other" end)
-         | "C\t'"$n"'\t\(.)\t\($u)")' || return 2
+      | (select($f > 0)
+         | "F\t'"$n"'\t\($f)",
+           ($l[] | select(startswith("factory-cause:")) | sub("^factory-cause:"; "") | gsub("^[ \t]+|[ \t]+$"; "")
+            | (if . == "criterion" or . == "test" or . == "check" or . == "code" or . == "tooling" then . else "other" end)
+            | "C\t'"$n"'\t\(.)\t\($u)")),
+        (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
   done
-  out="$(get "$R/issues/$n/comments?per_page=100" '[.[] | select((.body // "") | startswith("factory-escalation:"))] | length')" \
-    || return 2
-  awk -v n="$n" '{s += $1} END {printf "E\t%s\t%d\n", n, s}' <<<"$out"
+  awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "P\t%s\t%s\n", n, $2}' <<<"$cites"
+  # Each escalation is an "x" line, and each line of a decision is a "d" line, with its tabs as spaces.
+  out="$(get "$R/issues/$n/comments?per_page=100" '.[] | (.body // "")
+    | if startswith("factory-escalation:") then "x"
+      elif startswith("factory-decision:") then
+        split("\n")[] | sub("\r$"; "") | select(startswith("factory-considered:") | not) | "d\t\(gsub("\t"; " "))"
+      else empty end')" || return 2
+  awk -v n="$n" '$0 == "x" {s++} END {printf "E\t%s\t%d\n", n, s}' <<<"$out"
+  if grep -qx x <<<"$out" && settled "$out"; then printf 'S\t%s\t1\n' "$n"; fi
   awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
   rows=""
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 && $3 == "true" {print $1}' <<<"$pulls"); do
@@ -108,6 +152,26 @@ issue_facts() {
 "
   done
   printf 'L\t%s\t%s\n' "$n" "$(product_lines "$rows")"
+}
+
+# settled <lines>: whether a "d" line of <lines> holds the name of a principle, one of $names, as a whole word: no
+# letter, digit, "_" or "-" joins it at either end.
+settled() {
+  [ -n "$names" ] || return 1
+  NAMES="$names" awk -F '\t' '
+    BEGIN { k = split(ENVIRON["NAMES"], w, "\n") }
+    function whole(s, name,   i, at, before, after) {
+      at = 0
+      while ((i = index(substr(s, at + 1), name)) > 0) {
+        at += i
+        before = at > 1 ? substr(s, at - 1, 1) : ""
+        after = substr(s, at + length(name), 1)
+        if (before !~ /[A-Za-z0-9_-]/ && after !~ /[A-Za-z0-9_-]/) return 1
+      }
+      return 0
+    }
+    $1 == "d" { line = substr($0, 3); for (j = 1; j <= k; j++) if (w[j] != "" && whole(line, w[j])) { found = 1; exit } }
+    END { exit !found }' <<<"$1"
 }
 
 # product_lines <rows>: the sum of the lines in <rows>, one "<lines changed> <path>" a row, tab-separated, over the
@@ -199,3 +263,16 @@ if [ -n "$repeated" ]; then
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi
+echo
+NAMES="$names" awk -F '\t' '
+  BEGIN { k = split(ENVIRON["NAMES"], w, "\n"); for (j = 1; j <= k; j++) if (w[j] != "") known[w[j]] = 1 }
+  $1 == "P" && ($3 in known) { c[$3]++; t++ }
+  $1 == "S" { s++ }
+  END {
+    print "| Principle | Citations |"
+    print "|---|---|"
+    for (j = 1; j <= k; j++) if (w[j] != "") printf "| %s | %d |\n", w[j], c[w[j]]
+    printf "| Total | %d |\n", t
+    print ""
+    printf "Escalations that a principle would have settled: %d\n", s
+  }' <<<"$facts"
