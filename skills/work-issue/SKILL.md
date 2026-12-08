@@ -86,8 +86,8 @@ Then go on from step 5, which audits the changed text with the cases. The verifi
 
 A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Then:
 
-1. Answer each finding in one of two ways. Fix the text for it, or quote it in the PR body with the reason why the text doesn't break the standard that it names. A quoted finding goes to the verifier and to the owner, and the PR can't pass without their judgement of it.
-2. After a fix, run each audit again on the changed text.
+1. For each finding that you judge false, change no text for it. Quote it in the PR body with the reason why the quoted words don't break the standard that it names. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
+2. Fix the text for each other finding, then run each audit again on the changed text.
 3. The PR body lists each `audit:` line of each run, with and without a case.
 
 When `audit.sh` exits 2, escalate (step 7), and open no PR.
