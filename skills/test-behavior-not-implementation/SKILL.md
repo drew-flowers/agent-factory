@@ -23,8 +23,4 @@ The builder (`work-issue`), `/shape` and the verifier (`verify-pr`). The verifie
 
 ## How to cite it
 
-When it changed a choice, write a line of its own in the PR body:
-
-`factory-principle: test-behavior-not-implementation: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `test-behavior-not-implementation`, as the section "Principles" of `work-issue` says.

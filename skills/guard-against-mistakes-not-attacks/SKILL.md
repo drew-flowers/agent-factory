@@ -11,7 +11,7 @@ Designing or changing a gate, a lock, a check or a guard.
 
 ## Rule
 
-Guard against the mistakes that an agent or a person makes in good faith. Don't guard against someone who sets out to beat the guard. Leave a hole open when closing it costs the right workflow more than the hole costs.
+Build each guard that a criterion requires. For each other guard, guard against the mistakes that an agent or a person makes in good faith, and don't guard against someone who sets out to beat the guard. So leave a hole open when only a deliberate attack uses it, and closing it adds a step, a file or a refusal to each correct run.
 
 ## Why
 
@@ -23,8 +23,4 @@ The builder (`work-issue`) and `/shape`.
 
 ## How to cite it
 
-When it changed a choice, write a line of its own where the choice shows, such as the PR body:
-
-`factory-principle: guard-against-mistakes-not-attacks: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `guard-against-mistakes-not-attacks`, as the section "Principles" of `work-issue` says.

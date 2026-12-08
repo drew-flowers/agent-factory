@@ -11,7 +11,7 @@ A question that an experiment can answer, such as how a tool behaves or which op
 
 ## Rule
 
-Write a throwaway script or a prototype, run it, and use the result. Don't ask the owner, and don't guess. `/shape` can also open a `/lab` topic with the owner for a larger experiment. Only questions of taste and intent go to the owner.
+Write a throwaway script or a prototype, run it, and use the result. Don't ask the owner, and don't guess. Only questions of taste and intent go to the owner. When the owner has to judge the result of an experiment by taste, `/shape` opens a `/lab` topic with the owner for it.
 
 ## Why
 
@@ -23,8 +23,4 @@ The builder (`work-issue`) and `/shape`.
 
 ## How to cite it
 
-When the result changed a choice, write a line of its own where the choice shows, such as the PR body:
-
-`factory-principle: settle-it-by-running: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `settle-it-by-running`, as the section "Principles" of `work-issue` says.

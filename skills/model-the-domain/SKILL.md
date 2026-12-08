@@ -11,7 +11,7 @@ Implementing the code that the criteria require.
 
 ## Rule
 
-Give each concept of the domain one place in the code. If a new case adds a branch to a chain of special cases, model the concept that the chain stands for. Implement the class of input that a criterion names, not one branch for each example.
+Give each concept of the domain one place in the code. If a new case adds a branch to a chain of special cases, model the concept that the chain stands for. Implement the class of input that the issue names, not one branch for each example.
 
 ## Why
 
@@ -23,8 +23,4 @@ The builder (`work-issue`).
 
 ## How to cite it
 
-When it changed the design, write a line of its own in the PR body:
-
-`factory-principle: model-the-domain: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `model-the-domain`, as the section "Principles" of `work-issue` says.

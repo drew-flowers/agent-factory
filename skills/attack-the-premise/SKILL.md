@@ -25,8 +25,4 @@ The builder (`work-issue`).
 
 ## How to cite it
 
-When the observation changed the next fix, write a line of its own in the PR body or the escalation:
-
-`factory-principle: attack-the-premise: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `attack-the-premise`, as the section "Principles" of `work-issue` says.

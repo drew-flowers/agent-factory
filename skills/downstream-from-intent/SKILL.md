@@ -11,7 +11,7 @@ A decision that the criteria and the docs leave open.
 
 ## Rule
 
-Look downstream from the intent of the work. Bring in good practice. Choose the option that serves the purpose of the work, not the option that only meets the letter of a criterion. When two options both serve it, choose the design that the next session can read and extend.
+Look downstream from the intent of the work. Bring in good practice. Among the options that meet every criterion, choose the one that serves the purpose of the work, not the one that only meets the letter of a criterion. When two options both serve it, choose the design that the next session can read and extend.
 
 ## Why
 
@@ -23,8 +23,4 @@ The builder (`work-issue`) and `/shape`.
 
 ## How to cite it
 
-Cite it only when no narrower principle changed the choice. Write a line of its own where the choice shows, such as the PR body:
-
-`factory-principle: downstream-from-intent: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `downstream-from-intent`, as the section "Principles" of `work-issue` says.

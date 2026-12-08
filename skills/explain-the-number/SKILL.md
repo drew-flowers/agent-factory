@@ -23,8 +23,4 @@ The builder (`work-issue`) and `/shape`.
 
 ## How to cite it
 
-When it changed a choice, write a line of its own where the choice shows, such as the PR body:
-
-`factory-principle: explain-the-number: <the choice it changed, and the option it rejected>`
-
-The section "Principles" of `work-issue` holds the precedence of the principles and the rules for citations.
+Cite it by its name, `explain-the-number`, as the section "Principles" of `work-issue` says.

@@ -66,8 +66,8 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do.
 
-   When a finding from an earlier round comes back, or your fix for it didn't resolve it, invoke the `attack-the-premise` skill before you make the next fix and before you escalate: write the premise that your fixes shared, and make the observation that tests it. If the result shows the cause, fix that cause and verify again. Go to step 7 when:
-   - a finding comes back after you attacked its premise, or the observation didn't show its cause,
+   When a finding from an earlier round comes back, or your fix for it didn't resolve it, invoke the `attack-the-premise` skill, and do what it says before you make the next fix and before you escalate. Go to step 7 when:
+   - a finding comes back after you attacked its premise,
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
 
@@ -82,7 +82,7 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 - **Precedence.** First the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:` on the issue. Then the specs and the ADRs, then the steps of this skill and `REVIEW.md`. Then the principle skills, and last your own taste. A principle never changes what a criterion means.
 - **Decide by them.** When a principle skill settles a choice, make that choice, and don't ask the owner or escalate. Ask the owner only about intent: what the work is for, which features belong, and how ambitious it is.
 - **Cite only a changed choice.** When a principle changed a choice, write a line of its own in the PR body: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. Cite `downstream-from-intent` only when no narrower principle changed the choice. Write no `factory-principle:` line for a principle that changed no choice. A PR with no citation is correct when no principle changed a choice.
-- **Escalate with them.** An escalation's `factory-considered:` line names each principle skill that you considered, and says why none of them settles the question. A considered principle changed nothing, so it gets no `factory-principle:` line.
+- **Escalate with them.** An escalation's `factory-considered:` line names at least one principle skill that you considered, and says why none of them settles the question. A considered principle changed nothing, so it gets no `factory-principle:` line.
 
 ## An issue with no lock
 
