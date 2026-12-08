@@ -1,0 +1,26 @@
+---
+name: model-the-domain
+description: "Principle: give each concept of the domain one place in the code, and model the concept that a chain of special cases stands for. Use when implementing the code that an issue's criteria require."
+---
+
+# model-the-domain
+
+## When
+
+Implementing the code that the criteria require.
+
+## Rule
+
+Give each concept of the domain one place in the code. If a new case adds a branch to a chain of special cases, model the concept that the chain stands for. For a criterion that gives examples of a class, step 4 of `work-issue` says what to build.
+
+## Why
+
+When a concept has copies in many places, a change to it must find each copy, and a later session that misses one leaves a fault. A chain of special cases covers only the cases that someone wrote down. One model of the concept covers the cases that nobody wrote down.
+
+## Who uses it
+
+The builder (`work-issue`).
+
+## How to cite it
+
+Cite it by its name, `model-the-domain`, as the section "Principles" of `work-issue` says.
