@@ -21,6 +21,7 @@
 #   Then it adds a JSON line to bench/results.jsonl: variant, issue, run, gate (the last "GATE:" line of the builder's
 #   result, or "none"), fail_verdicts, amendments, escalations and product_lines (counts.sh's row for the new issue
 #   in milestone K, or null when counts.sh fails), and tokens and seconds (from the builder's JSON output, or null).
+#   A value that isn't a finite number, such as infinity or NaN, is null.
 # Settings from the environment:
 #   BENCH_BUILDER  the builder command, split on white space: "claude -p --output-format json" if unset or empty.
 #   BENCH_PROMPT   the prompt, as above. A variant's env: line can set it, and BENCH_BUILDER.
@@ -34,6 +35,8 @@ usage() {
   echo "usage: bench/run.sh --repo <owner/name> --variant <name> [--runs <N>] (<issue>... | --milestone <M>)" >&2
   exit 1
 }
+# die <status> <message>: print the message and exit. Call it only in the main shell: inside $( ) or ( ) it ends
+# only that subshell, and the script would carry on.
 die() { echo "bench/run.sh: $2" >&2; exit "$1"; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COUNTS="$here/../skills/run-milestone/tools/counts.sh"
@@ -103,20 +106,22 @@ tail -n +$((keys + 1)) "$vfile" > "$tmp/patch"
 patched=""; [ -z "$(tr -d ' \t\r\n' < "$tmp/patch")" ] || patched=1
 
 R="repos/{owner}/{repo}"
-# get <path> <jq>: every page of GET <path> in this repo, through <jq>. On failure, it names the call and exits 2.
-get() { gh api --paginate "$1" --jq "$2" || die 2 "GitHub call failed: GET $1"; }
+# get <path> <jq> <file>: every page of GET <path> in this repo, through <jq>, into <file>. On failure, it names the
+# call and exits 2. It writes a file, not its standard output, so that it runs in the main shell, where die exits.
+get() { gh api --paginate "$1" --jq "$2" > "$3" || die 2 "GitHub call failed: GET $1"; }
 
 if [ -n "$milestone" ]; then
-  list="$(get "$R/issues?milestone=$milestone&state=all&per_page=100" '.[] | select(.pull_request | not) | .number')"
-  while IFS= read -r n; do [ -z "$n" ] || issues+=("$n"); done < <(printf '%s\n' "$list" | sort -n -u)
+  get "$R/issues?milestone=$milestone&state=all&per_page=100" '.[] | select(.pull_request | not) | .number' "$tmp/list"
+  while IFS= read -r n; do [ -z "$n" ] || issues+=("$n"); done < <(sort -n -u "$tmp/list")
   [ ${#issues[@]} -gt 0 ] || die 1 "milestone $milestone has no issues"
 fi
 
 # Each issue's base, checked against the patch before anything runs.
-pulls="$(get "$R/pulls?state=closed&per_page=100" '.[] | select(.merged_at != null) | "\(.number) \(.head.ref) \(.merge_commit_sha)"')"
+get "$R/pulls?state=closed&per_page=100" '.[] | select(.merged_at != null) | "\(.number) \(.head.ref) \(.merge_commit_sha)"' \
+  "$tmp/pulls"
 bases=()
 for n in "${issues[@]}"; do
-  merge="$(awk -v b="issue-$n-" 'index($2, b) == 1 && length($2) > length(b) {print $1, $3}' <<<"$pulls" | sort -n | head -n 1)"
+  merge="$(awk -v b="issue-$n-" 'index($2, b) == 1 && length($2) > length(b) {print $1, $3}' "$tmp/pulls" | sort -n | head -n 1)"
   merge="${merge#* }"
   matches "$merge" '^[0-9a-f]{40}$' || die 1 "issue $n has no merged PR from a branch issue-$n-<slug>"
   git -C "$top" cat-file -e "$merge^{commit}" 2>/dev/null || git -C "$top" fetch -q origin "$merge" \
@@ -142,8 +147,16 @@ mkdir -p "$top/bench" || die 2 "can't make $top/bench"
 #   result <variant> <issue> <run> <builder output> <counts>   the results line; <counts> holds
 #                                    "<fail verdicts> <amendments> <escalations> <product lines>", or nothing
 PY='
-import json, re, sys
+import json, math, re, sys
 mode, a = sys.argv[1], sys.argv[2:]
+def num(x):
+    # x if it is a finite number that a float can hold; None for a bool, infinity, NaN or an int too big for a float.
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return None
+    try:
+        return x if math.isfinite(x) else None
+    except OverflowError:
+        return None
 def load(p):
     with open(p, encoding="utf-8", errors="replace") as f:
         return f.read()
@@ -166,24 +179,24 @@ elif mode == "result":
         out = None
     text = out.get("result") if out and isinstance(out.get("result"), str) else raw
     gates = [l.rstrip() for l in text.splitlines() if l.startswith("GATE:")]
-    def num(x):
-        return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
     tokens = seconds = None
     if out:
         u = out.get("usage") if isinstance(out.get("usage"), dict) else {}
         parts = [num(u.get(k)) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens",
                                          "cache_read_input_tokens")]
         if any(p is not None for p in parts):
-            tokens = sum(p or 0 for p in parts)
-        if num(out.get("duration_ms")) is not None:
-            seconds = out["duration_ms"] / 1000
+            tokens = num(sum(p or 0 for p in parts))
+        ms = num(out.get("duration_ms"))
+        if ms is not None:
+            seconds = ms / 1000
             seconds = int(seconds) if seconds == int(seconds) else seconds
-    counts = [int(c) for c in load(a[4]).split()]
+    # counts.sh prints whole numbers: any other cell is null.
+    counts = [int(c) if re.fullmatch(r"[0-9]{1,15}", c) else None for c in load(a[4]).split()]
     counts = counts if len(counts) == 4 else [None] * 4
     print(json.dumps({"variant": a[0], "issue": int(a[1]), "run": int(a[2]),
                       "gate": gates[-1] if gates else "none",
                       "fail_verdicts": counts[0], "amendments": counts[1], "escalations": counts[2],
-                      "product_lines": counts[3], "tokens": tokens, "seconds": seconds}))
+                      "product_lines": counts[3], "tokens": tokens, "seconds": seconds}, allow_nan=False))
 '
 py() { python3 -c "$PY" "$@"; }
 
