@@ -20,6 +20,7 @@ files=(
   .github/workflows/check.yml
   .github/workflows/factory-cleanup.yml
   .github/workflows/factory-lock.yml
+  skills/audit/tools/audit.sh
   skills/lab/templates/gitignore
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/counts.sh
@@ -36,7 +37,6 @@ files=(
   skills/shape/templates/rules/bans.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
-  skills/verify-pr/tools/eval.sh
   skills/verify-pr/tools/review.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
