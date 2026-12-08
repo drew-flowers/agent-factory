@@ -16,7 +16,8 @@ ACCEPTANCE_DIR=test/acceptance
 # ACCEPTANCE_TESTS='\.test\.sh$'
 
 # An issue that changes only prose has the label factory:no-lock and no locked tests. Its PR may change only
-# Markdown files and files in EVALS_DIR, which holds the evals. This is the default.
+# Markdown files and files in EVALS_DIR, which holds the lazy-reading cases: one file <EVALS_DIR>/<skill>/<case>.md
+# for each case, with a "## State" section and a "## Criterion" section. This is the default.
 # EVALS_DIR=evals
 
 # Larger PRs need the owner. Files in ACCEPTANCE_DIR and paths matching IGNORE_SIZE don't count towards the limit.
