@@ -53,7 +53,16 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    A `human` verdict goes to the gate, as a pass does: the gate sends the PR to the owner, or flags it in a milestone.
 
-   **On a pass or a `human` verdict**, run `ci-wait.sh <PR>`, then `bash ${CLAUDE_SKILL_DIR}/tools/merge-gate.sh <PR>` straight away, and report its result. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. Don't push first: a new commit changes the verified patch, and the pass no longer counts. Only a rebase that leaves the patch unchanged keeps it. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
+   **On a pass or a `human` verdict**, run `bash ${CLAUDE_SKILL_DIR}/tools/land.sh <PR>` straight away, and report its last line. It waits for CI, runs the trunk's copy of the gate, and waits and runs the gate again while the gate says `CI still running`. Its last line says what to do next:
+   - `LAND: MERGED`: report the merge.
+   - `LAND: CI STILL RUNNING`: run `land.sh` again.
+   - `LAND: CI FAILED`: fix the failed run as for exit 1 above, or re-run one that GitHub cancelled before it started, then run `land.sh` again. After a push, verify again.
+   - `LAND: BEHIND`: rebase the branch on `origin/<base>` and push it with `git push --force-with-lease`, then run `land.sh` again. A rebase that leaves the patch unchanged keeps the verdict; the gate says so. If the rebase changed the patch, `land.sh` says `LAND: NEEDS VERDICT`. If it conflicts, abort it and escalate (step 7).
+   - `LAND: NEEDS VERDICT`: the PR has no verdict that counts, such as after a push. Invoke the `verify-pr` skill with the PR number, then run `land.sh` again.
+   - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
+   - `LAND: REFUSED`: read the reasons above it and fix them within the issue, or escalate (step 7).
+
+   Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
    **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
    - a finding from an earlier round comes back, or your fix for it didn't resolve it,
