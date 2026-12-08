@@ -41,7 +41,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, and the audit's lines and answers from [Skill text](#skill-text). Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), and the audit's lines and answers from [Skill text](#skill-text). Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -64,14 +64,25 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
-   **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do. Go to step 7 when:
-   - a finding from an earlier round comes back, or your fix for it didn't resolve it,
+   **On a fail**, fix the findings, push, wait for CI as above, and verify again, as long as the work is converging: each failed round raises a new finding, and the criteria say what the fix must do.
+
+   When a finding from an earlier round comes back, or your fix for it didn't resolve it, invoke the `attack-the-premise` skill before you make the next fix and before you escalate: write the premise that your fixes shared, and make the observation that tests it. If the result shows the cause, fix that cause and verify again. Go to step 7 when:
+   - a finding comes back after you attacked its premise, or the observation didn't show its cause,
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
 
-7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The comment says what happened and what decision is needed. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The comment says what happened and what decision is needed. It has a line `factory-considered: <name>, <name>: <why none of them settles the question>`, which names the principle skills that you considered, as [Principles](#principles) says. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
-   Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
+   Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code, the verifier's finding or a principle skill already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For example, when a criterion says a non-numeric setting counts as missing, a number followed by a NUL byte is non-numeric; don't ask. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
+
+## Principles
+
+A principle skill is a skill whose description starts with `Principle:`: one of the plugin's, or one in the project's `.claude/skills/`. It settles a decision that the criteria and the docs leave open, and it triggers in the situation that its description names.
+
+- **Precedence.** First the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:` on the issue. Then the specs and the ADRs, then the steps of this skill and `REVIEW.md`. Then the principle skills, and last your own taste. A principle never changes what a criterion means.
+- **Decide by them.** When a principle skill settles a choice, make that choice, and don't ask the owner or escalate. Ask the owner only about intent: what the work is for, which features belong, and how ambitious it is.
+- **Cite only a changed choice.** When a principle changed a choice, write a line of its own in the PR body: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. Cite `downstream-from-intent` only when no narrower principle changed the choice. Write no `factory-principle:` line for a principle that changed no choice. A PR with no citation is correct when no principle changed a choice.
+- **Escalate with them.** An escalation's `factory-considered:` line names each principle skill that you considered, and says why none of them settles the question. A considered principle changed nothing, so it gets no `factory-principle:` line.
 
 ## An issue with no lock
 
