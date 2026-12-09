@@ -79,7 +79,7 @@ The request can be anything from one small change to a whole project or a brain 
    EOF
    ```
 
-   End each body that you send with the issue's `factory-source:` line.
+   End each body that you send with the issue's `factory-source:` line, the last line of its body.
 4. **Design with the owner** whatever changes behaviour, from the chain down. Keep the working design in the queue issue's body, below the chain. An idea that step 2 places in a planned milestone, as a line of its scope, needs no design yet: list it as an assumption.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For intent, ask as step 3 says. Decide each other open decision as step 3 says, and list it as an assumption that the owner can veto. Look up anything the repo can answer.
@@ -189,7 +189,7 @@ An agent will turn each criterion into a test without seeing how the code gets w
 - Too vague: "The form handles bad input properly."
 - Too implementation-specific: "`SignupForm.Submit()` calls `EmailValidator.Check()`."
 
-Include failure and boundary cases. A criterion that depends on taste or feel is a human check (below).
+Include failure and boundary cases. A criterion that no test and no lazy reading can check, such as one that depends on taste or feel, is a human check (below).
 
 A criterion about what prose makes an agent do, such as what a skill's text makes it ask, run or refuse, is a lazy reading or a human check. A test that finds a phrase in the prose proves only that the phrase is there, so no criterion about prose asks whether a file contains a word or a phrase. A text test pins only an interface: text that a tool reads, such as a line prefix or a label name.
 

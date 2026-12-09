@@ -24,6 +24,6 @@ An experiment is only as good as what the owner can see from it. Evidence makes 
 
 ## Making images
 
-Write images straight from the experiment runner, with whatever small image library the stack already has, or as raw pixels in a simple format converted afterwards. Label each tile of a contact sheet with its seed and variant.
+Write images straight from the experiment runner, with whatever small image library the stack already has, or as raw pixels in a simple format converted afterwards. In a chart, give each variant one colour. Label each tile of a contact sheet with its seed and variant.
 
 When a question is about feel and needs interaction, build a thin viewer over the same model in the product's UI stack: a small separate project that references the sandbox as a library, kept out of the product build like the rest of the lab.

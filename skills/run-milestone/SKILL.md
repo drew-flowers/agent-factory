@@ -45,15 +45,15 @@ Builders work in parallel, each in its own checkout. You verify and gate one PR 
 
 1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
 2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Then invoke `verify-pr` with it, in this session. If CI failed, give the PR back to a fresh builder instead, as for a fail.
-   - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says, but act on these lines as follows, because you never fix the work yourself:
+   - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says. Do the rebase and the push of `LAND: BEHIND` in the branch's worktree. Because you never fix the work yourself, act on these cases as follows instead:
      - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line.
-     - `LAND: BEHIND`: rebase the branch in its worktree. If the rebase conflicts, abort it and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
+     - `LAND: BEHIND`, and the rebase conflicts: abort the rebase, and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
      - `LAND: NEEDS OWNER`: the issue waits for the owner, as for an escalation.
    - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. Step 6 of `work-issue` says when the rounds stop.
    - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
 3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
 
-Never write to a builder's branch except to rebase it as above, and never fix code yourself: the builder and the verifier stay separate.
+Never write to a builder's branch except to rebase it and push it on `LAND: BEHIND`, as above, and never fix code yourself: the builder and the verifier stay separate.
 
 ## Problems you notice
 
