@@ -90,6 +90,6 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 A lazy reading names a case, as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Nothing locks the cases, so you judge them, as step 5 judges an amended test.
 
 - **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case.
-- **Human checks.** Never pass one. List each in the verdict comment, with what the owner does and what they must see.
+- **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
 
 Then record the verdict as step 8 says, with `none` as its lock.
