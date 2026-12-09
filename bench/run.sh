@@ -21,7 +21,9 @@
 #   Then it adds a JSON line to bench/results.jsonl: variant, issue, run, gate (the last "GATE:" line of the builder's
 #   result, or "none"), fail_verdicts, amendments, escalations and product_lines (counts.sh's row for the new issue
 #   in milestone K, or null when counts.sh fails), and tokens and seconds (from the builder's JSON output, or null).
-#   A value that isn't a finite number, such as infinity or NaN, is null.
+#   A value that isn't a finite number, such as infinity or NaN, is null. Output that fails to parse as JSON, for any
+#   reason, such as nesting too deep for the parser, isn't JSON: the gate comes from it as text, and the run's line
+#   is written.
 # Settings from the environment:
 #   BENCH_BUILDER  the builder command, split on white space: "claude -p --output-format json" if unset or empty.
 #   BENCH_PROMPT   the prompt, as above. A variant's env: line can set it, and BENCH_BUILDER.
@@ -160,6 +162,13 @@ def num(x):
 def load(p):
     with open(p, encoding="utf-8", errors="replace") as f:
         return f.read()
+def parse(text):
+    # The JSON value that text is, or None when it isn'"'"'t JSON. Text that fails to parse for any reason isn'"'"'t JSON:
+    # the parser fails in more ways than one kind of exception names, such as RecursionError for deep nesting.
+    try:
+        return json.loads(text)
+    except Exception:
+        return None
 if mode == "issue":
     i = json.loads(load(a[0]))
     print(json.dumps({"title": i.get("title") or "", "body": i.get("body") or "",
@@ -170,14 +179,12 @@ elif mode == "prompt":
     sys.stdout.write(re.sub(r"\{(number|title|body)\}", lambda m: v[m.group(1)], a[0]))
 elif mode == "result":
     raw = load(a[3])
-    out = None
-    try:
-        out = json.loads(raw)
-    except ValueError:
-        pass
+    out = parse(raw)
     if not isinstance(out, dict):
         out = None
     text = out.get("result") if out and isinstance(out.get("result"), str) else raw
+    # A JSON string can hold a lone surrogate, such as from "\ud800", which other JSON readers refuse: make it "?".
+    text = text.encode("utf-8", "replace").decode("utf-8")
     gates = [l.rstrip() for l in text.splitlines() if l.startswith("GATE:")]
     tokens = seconds = None
     if out:

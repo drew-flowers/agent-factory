@@ -15,6 +15,8 @@ results="$top/bench/results.jsonl"
 exec python3 -c '
 import json, math, sys
 from fractions import Fraction
+# A JSON string can hold what UTF-8 can'"'"'t encode, such as a lone surrogate from "\ud800": print it escaped.
+sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 def isnum(x):
     # Whether x is a finite number that a float can hold: not a bool, infinity, NaN or an int too big for a float.
     if not isinstance(x, (int, float)) or isinstance(x, bool):
@@ -28,9 +30,10 @@ with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
     for k, line in enumerate(f, 1):
         if not line.strip():
             continue
+        # A line that fails to parse for any reason, such as nesting too deep for the parser, isn'"'"'t JSON.
         try:
             r = json.loads(line)
-        except ValueError:
+        except Exception:
             r = None
         if not isinstance(r, dict) or not isinstance(r.get("variant"), str):
             sys.exit(f"bench/report.sh: line {k} of bench/results.jsonl isn'"'"'t a JSON object with a variant")
