@@ -14,7 +14,7 @@ Drafting a criterion, or adding or changing a gate, a lock, a check, a guard or 
 A criterion, a guard or a check is a promise. The factory keeps it on every later PR, with no end date.
 
 - **Evidence** of a fault is a fault seen in a real run, or the owner's request. A fault that only someone who sets out to beat a guard causes is no evidence, because the people and the agents who use the factory want it to work.
-- **Upkeep** is what each later run pays to keep a promise. A promise has upkeep when keeping it needs one of these: a CI job of its own, a platform that the code must support, a service outside the repo, a tool outside the repo that the check needs, or a test that runs for more than a minute. A normal, cheap test keeps each other promise, and that promise has no upkeep.
+- **Upkeep** is what each later run pays to keep a promise. A promise has upkeep when keeping it needs one of these: a CI job of its own, a platform that the code must support, a service outside the repo, or a tool outside the repo that the check needs.
 - A **big promise** is a promise that needs a CI job of its own, a platform or a service outside the repo.
 
 What to do with a promise:
