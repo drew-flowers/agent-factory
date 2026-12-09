@@ -1,4 +1,0 @@
-rule: none: a second baseline, with the issue and the goal but no /work-issue
-file: none
-reason: no recorded reason
-env: BENCH_PROMPT=Build issue #{number} of this repo, "{title}". Make .factory/check.sh pass, then get a pass from the verify-pr skill on your pull request. The issue: {body}
