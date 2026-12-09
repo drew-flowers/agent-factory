@@ -23,6 +23,13 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 - It reads `.factory/config` and `.factory/check.sh` from the trunk. Settings in the caller's shell don't count.
 - It runs the check without the Git Bash settings that it sets for its own `git` calls.
 
+### The PR's shape
+
+- The gate refuses a PR that isn't open, or is a draft.
+- It refuses when the head that it fetched isn't GitHub's head of the PR. It tries again for a short time first, because GitHub's API can lag just after a push.
+- It refuses when the branch is behind its base. The builder rebases.
+- It refuses a branch that isn't named `issue-<N>-...`, and a PR whose body doesn't close issue #N. It refuses a PR whose base isn't the issue's branch: `milestone-<M>` for an issue in milestone M, or else the trunk.
+
 ### Proof of a pass
 
 - The gate gives the check a file path in `FACTORY_RESULTS`, outside the checkout. The check writes one line per test file: `pass <path>` or `fail <path>`. A `fail` line beats a `pass` line. See [ADR 0007](../adrs/0007-check-reports-each-test.md).
@@ -36,7 +43,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 
 - The gate reads the lock tags from origin each time it runs. A tag that only the clone has isn't a lock, and a tag that the clone has at another commit doesn't count. See [ADR 0015](../adrs/0015-gate-reads-locks-from-origin.md).
 - The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit.
-- The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) says. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock.
+- The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) says. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock. It refuses a PR that changes a test in `ACCEPTANCE_DIR` that its issue's locks don't hold.
 - The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. The first commit of the PR's branch must be that commit, or a commit with the same patch, compared as for a verdict below. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
 
 ### An issue with no lock
@@ -59,8 +66,12 @@ An issue that changes only prose has no locked tests. Its criteria are lazy read
 
 ### CI
 
-- The gate reads the check runs on the head commit. A run that ended any way but success, neutral or skipped makes it refuse. A run still queued or in progress makes it refuse with "CI still running". A repo with no CI passes this rule. See [ADR 0009](../adrs/0009-builder-waits-for-ci.md).
+- The gate reads the check runs on the head commit. A run that ended any way but success, neutral or skipped makes it refuse. A run still queued or in progress makes it refuse with "CI still running". See [ADR 0009](../adrs/0009-builder-waits-for-ci.md).
+- A head with no runs passes this rule only when no earlier head of the PR had runs, as in a repo with no CI. If an earlier head had runs, the gate refuses with "no CI ran on the head", and the builder pushes again.
 - The gate never waits. The builder waits with `ci-wait.sh`, then runs the gate again.
+- `ci-wait.sh <pr>` waits while CI runs on the PR's head, then says how it ended. It exits 0 when every run ended success, neutral or skipped. It also exits 0 when the repo has no active workflow and the head has no runs. It exits 1 when a run ended any other way. It names each such run with its link, so the builder can open it or run it again. It exits 2 when runs were still going after `FACTORY_CI_WAIT` seconds. It exits 3 when a setting isn't a whole number of seconds.
+- `ci-wait.sh` reports no pass while it waits for runs to start. When no run starts within `FACTORY_CI_START` seconds and an earlier head of the PR had runs, it says that CI didn't start and exits 1.
+- `land.sh <pr>` takes a PR from CI to the merge. It waits with `ci-wait.sh`, runs the trunk's copy of the gate, and runs both again while the gate says "CI still running". Its last line names the result and the builder's next step. The results are: merged, refused, CI failed, CI still running, needs the owner, behind its base, and needs a verdict. It never pushes, rebases or verifies.
 
 ### What goes to the owner
 
@@ -70,10 +81,11 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The issue isn't `risk:low`, or is `risk:high`.
 - The PR touches a path that matches `PROTECTED`.
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
-- The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE` or files in `ACCEPTANCE_DIR`. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
 - The PR adds a line that matches `SUPPRESSIONS`, a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. An empty `SUPPRESSIONS` turns this rule off. See [rules](rules.md).
 - The PR adds a Markdown file outside `DOCS_DIR` and `EVALS_DIR`. A changed Markdown file doesn't count.
 - The PR's issue has no locked tests. See [An issue with no lock](#an-issue-with-no-lock).
+- The verdict is `human`: the verifier says that a person must judge the PR.
+- `PROTECTED` or `SUPPRESSIONS` in `.factory/config` isn't a regex that `grep -E` can read.
 
 ### After the merge
 

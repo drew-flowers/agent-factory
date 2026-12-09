@@ -27,4 +27,4 @@ The owner decided to keep the measurement and the process. ADR 0019 records the 
 
 ## Status
 
-Accepted.
+Superseded by [0038](0038-real-runs-decide-whether-a-rule-stays.md).

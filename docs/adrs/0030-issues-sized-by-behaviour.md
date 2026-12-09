@@ -25,4 +25,4 @@ The owner decided that milestones are ambitious and that issues are sized by beh
 
 ## Status
 
-Accepted.
+Accepted. Its decision on `MAX_LINES` is superseded by [0041](0041-drop-max-lines-from-the-gate.md).

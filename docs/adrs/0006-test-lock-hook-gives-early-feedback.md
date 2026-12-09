@@ -19,4 +19,4 @@ The test-lock hook stops edits to locked test files, with a tool or with a shell
 
 ## Status
 
-Accepted.
+Superseded by [0040](0040-the-test-lock-hook-judges-only-tools.md).

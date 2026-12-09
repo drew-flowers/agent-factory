@@ -21,7 +21,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0003. Run the gate from the trunk's copy](adrs/0003-gate-runs-from-the-trunk.md).
 - [0004. Leave the shared test helpers unlocked](adrs/0004-shared-test-helpers-are-not-locked.md).
 - [0005. Lock tests with tags that a workflow creates](adrs/0005-locks-are-tags-made-by-a-workflow.md).
-- [0006. Use the test-lock hook for early feedback only](adrs/0006-test-lock-hook-gives-early-feedback.md).
+- [0006. Use the test-lock hook for early feedback only](adrs/0006-test-lock-hook-gives-early-feedback.md). Superseded.
 - [0007. Have the check report each test's result](adrs/0007-check-reports-each-test.md).
 - [0008. Trust any verdict on the PR's head](adrs/0008-gate-trusts-any-verdict.md).
 - [0009. Refuse on CI in the gate, and wait for it in the builder](adrs/0009-builder-waits-for-ci.md).
@@ -46,13 +46,18 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0028. Start every design from its purpose](adrs/0028-designs-start-from-purpose.md).
 - [0029. Offer the more ambitious version, when the purpose calls for it](adrs/0029-offer-the-more-ambitious-version.md).
 - [0030. Size issues by behaviour, and don't count the locked tests](adrs/0030-issues-sized-by-behaviour.md).
-- [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md).
+- [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md). Superseded.
 - [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md). Superseded.
 - [0033. Name the principles that settle decisions](adrs/0033-name-the-principles-that-settle-decisions.md). Superseded.
 - [0034. Shipped files name nothing outside the plugin](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
 - [0035. Make each principle a skill](adrs/0035-principles-are-skills.md).
 - [0036. Prove a skill change by a lazy reading, not by evals](adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 - [0037. Mark each promise with its upkeep and its evidence](adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
+- [0038. Let real runs decide whether a rule stays](adrs/0038-real-runs-decide-whether-a-rule-stays.md).
+- [0039. Retire the milestone "A pass that is measured"](adrs/0039-retire-a-pass-that-is-measured.md).
+- [0040. Let the test-lock hook judge only the Write and Edit tools](adrs/0040-the-test-lock-hook-judges-only-tools.md).
+- [0041. Drop MAX_LINES from the gate](adrs/0041-drop-max-lines-from-the-gate.md).
+- [0042. Make this repo's tests cheap, and keep the factory's rules for tests](adrs/0042-cheap-tests-not-weaker-tests.md).
 
 ## Lab findings
 
