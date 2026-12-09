@@ -21,6 +21,12 @@ The principle skill `effort-in-proportion-to-evidence` states the rule that this
 - **Mark only the criteria with no evidence.** A promise with evidence can still cost more than it saves. The owner judges the cost only if each promise with upkeep shows it.
 - **Mark every criterion.** A normal, cheap test costs almost nothing to keep. Marks on each one hide the few promises that cost something.
 
+## Consequences
+
+- The changeset shows the owner each promise that costs something on later runs, with its evidence. A criterion that a normal, cheap test keeps carries no mark.
+- `/shape` researches a big promise that the owner didn't name, before the changeset, and asks about it on its own. So the owner judges such a promise with the facts in front of them.
+- The principle skill `effort-in-proportion-to-evidence` states the rule for each agent. It replaces `guard-against-mistakes-not-attacks`. ADR 0019 stays, as the gate's case of the rule.
+
 ## Status
 
 Accepted.
