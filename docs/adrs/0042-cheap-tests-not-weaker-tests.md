@@ -24,7 +24,7 @@ The owner decided to keep the factory's rules for tests, to make this repo's tes
 
 ## Consequences
 
-- One PR changes many locked tests. The owner merges it round the gate, as ADR 0027 did for tests that pin wording.
+- Pull requests that change many locked tests come first: one that removes tests, then one for each family of tests. An agent prepares them, and the owner merges each one round the gate, as ADR 0027 did for tests that pin wording.
 - Some gate rules become table tests, so the gate's decisions move apart from its calls to git and GitHub where a table needs it.
 - Rules that have tests but no spec bullet get bullets: `ci-wait.sh`, `land.sh`, the refusals of a PR's shape, and `lock-tests.sh --amend`.
 - A local run with the filter proves less than CI. The check says so in its output.
