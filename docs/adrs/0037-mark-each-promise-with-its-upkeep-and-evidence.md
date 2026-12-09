@@ -6,7 +6,7 @@ A criterion is a promise. Once the builder locks its test, the gate keeps the pr
 
 ## Decision
 
-`/shape` drafts each criterion that the owner's intent asks for. Upkeep is what each later run pays to keep a criterion, beyond a normal, cheap test. In the changeset, each criterion with upkeep carries two things:
+`/shape` drafts each criterion that the owner's intent asks for. Upkeep is what each later run pays to keep a criterion. In the changeset, each criterion with upkeep carries two things:
 
 - **Its upkeep:** what each later run pays to keep it.
 - **Its evidence:** a fault seen in a real run, or the owner's request. A criterion with no evidence says so.
@@ -23,7 +23,7 @@ The principle skill `effort-in-proportion-to-evidence` states the rule that this
 
 ## Consequences
 
-- The changeset shows the owner each promise that costs something on later runs, with its evidence. A criterion that a normal, cheap test keeps carries no mark.
+- The changeset shows the owner each promise that costs something on later runs, with its evidence.
 - `/shape` researches a big promise that the owner didn't name, before the changeset, and asks about it on its own. So the owner judges such a promise with the facts in front of them.
 - The principle skill `effort-in-proportion-to-evidence` states the rule for each agent. It replaces `guard-against-mistakes-not-attacks`. ADR 0019 stays, as the gate's case of the rule.
 

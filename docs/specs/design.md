@@ -13,7 +13,7 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - Every design starts from its purpose, from a one-line fix to a new product. A request names details. The purpose is the reason for the details, so `/shape` finds the purpose first.
 - `/shape` researches before it asks. The owner rarely gives the full details of what they want, and the code, the docs and the history answer many questions. So a question that the repo answers costs the owner time and adds nothing.
 - A parameter with no derivation is a question. A feature that serves no purpose is a candidate to cut.
-- A criterion is a promise that the gate keeps on every later PR. So `/shape` gives each criterion thought in proportion to its upkeep: what each later run pays to keep it, beyond a normal, cheap test. Effort on a guard follows the evidence of its fault. The principle skill `effort-in-proportion-to-evidence` names this.
+- A criterion is a promise that the gate keeps on every later PR. So `/shape` gives each criterion thought in proportion to its upkeep: what each later run pays to keep it. Effort on a guard follows the evidence of its fault. The principle skill `effort-in-proportion-to-evidence` names this.
 - The right decisions follow from the overall intent, the repo, and sound technical principles and architecture, which the principle skills name. So a question or an escalation that these settle is a fault.
 - Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. The principle skill `downstream-from-intent` names it, other principle skills name narrower ones, and an agent cites one where it changed a choice. See [ADR 0035](../adrs/0035-principles-are-skills.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
@@ -76,7 +76,7 @@ A criterion about what prose makes an agent do is a lazy reading or a human chec
 
 ### Promises
 
-- Upkeep is what each later run pays to keep a promise, beyond a normal, cheap test. Examples are a CI job on a runner of its own, a platform and a service outside the repo. Others are a tool that the check needs, and a slow test. A criterion that a normal, cheap test keeps has no upkeep.
+- Upkeep is what each later run pays to keep a promise. Examples are a CI job on a runner of its own, a platform, a service outside the repo, and a tool that the check needs.
 - In the changeset, each criterion with upkeep carries its upkeep and its evidence. Evidence is a fault seen in a real run, or the owner's request. A criterion with no evidence says so. The owner keeps it or cuts it at gate 2. See [ADR 0037](../adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
 - A big promise that the owner didn't ask for by name is a sign that the design needs more research. Before the changeset, `/shape` researches it: the evidence for its fault, and a way to keep the intent with less upkeep. Then it asks the owner a question of its own, with what it found.
 
