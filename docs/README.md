@@ -52,6 +52,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0034. Shipped files name nothing outside the plugin](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
 - [0035. Make each principle a skill](adrs/0035-principles-are-skills.md).
 - [0036. Prove a skill change by a lazy reading, not by evals](adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
+- [0037. Mark each promise with its upkeep and its evidence](adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
 
 ## Lab findings
 
