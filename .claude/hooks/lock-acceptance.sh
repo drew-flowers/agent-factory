@@ -38,6 +38,7 @@ cwd="$(field cwd)"
 
 cd "${cwd:-${CLAUDE_PROJECT_DIR:-.}}" 2>/dev/null || exit 0
 prefix="$(git rev-parse --show-prefix 2>/dev/null)"
+here="${PWD%/}"; ltop="${here%"/${prefix%/}"}"
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 top="$PWD"
 [ -f .factory/config ] || exit 0
@@ -50,30 +51,30 @@ n="${BASH_REMATCH[1]}"; tag="acceptance/$n"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || exit 0
 [ -e "$(git rev-parse --git-path "factory-amend-$n")" ] && exit 0
 
-# rel <path>: print <path> relative to the top of the checkout, or fail if it's outside it. A path in another
-# checkout counts from its ACCEPTANCE_DIR.
+# rel <path>: print <path> relative to the top of the checkout, or fail if it's outside it. The top may be named
+# with or without its symbolic links resolved. A path in another checkout counts from its ACCEPTANCE_DIR.
 rel() {
-  local p="$1" seg out=() segs=() i
-  case "$p" in
-    "$top") p="" ;;
-    "$top"/*) p="${p#"$top"/}" ;;
-    /*|~*|[A-Za-z]:/*)
-      case "$p" in
-        */"$dir"|*/"$dir"/*) p="$dir${p##*/"$dir"}" ;;
-        *) return 1 ;;
-      esac ;;
-    *) p="$prefix$p" ;;
-  esac
+  local p="$1" seg out=() segs=() i abs=""
+  case "$p" in /*|~*|[A-Za-z]:/*) abs=1 ;; *) p="$prefix$p" ;; esac
   IFS=/ read -r -a segs <<<"$p"
   for seg in ${segs[@]+"${segs[@]}"}; do
     case "$seg" in
       ""|.) ;;
-      ..) [ ${#out[@]} -gt 0 ] || return 1; unset "out[$((${#out[@]} - 1))]" ;;
+      ..) if [ ${#out[@]} -gt 0 ]; then unset "out[$((${#out[@]} - 1))]"; elif [ -z "$abs" ]; then return 1; fi ;;
       *) out+=("$seg") ;;
     esac
   done
   p=""; for i in ${out[@]+"${out[@]}"}; do p="$p/$i"; done
-  printf '%s' "${p#/}"
+  if [ -z "$abs" ]; then printf '%s' "${p#/}"; return 0; fi
+  case "$1" in /*) ;; *) p="${p#/}" ;; esac
+  case "$p" in
+    "$top"|"$ltop") p="" ;;
+    "$top"/*) p="${p#"$top"/}" ;;
+    "$ltop"/*) p="${p#"$ltop"/}" ;;
+    */"$dir"|*/"$dir"/*) p="$dir${p##*/"$dir"}" ;;
+    *) return 1 ;;
+  esac
+  printf '%s' "$p"
 }
 
 file="$(rel "$path")" || exit 0
