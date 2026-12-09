@@ -2,12 +2,14 @@
 # The project's one verification command. $1 is the checkout to verify. Exit 0 only if it's good.
 # If FACTORY_RESULTS names a file, write one line per test file to it: "pass <path>" or "fail <path>", with the
 # path relative to the checkout root. The gate reads it to see that every locked test ran and passed. A step that
-# isn't a test writes "fail <step>" when it fails: syntax, shellcheck or ste-lint. lock-tests.sh reads those.
+# isn't a test writes "fail <step>" when it fails: syntax, syntax-bash3.2, shellcheck or ste-lint. lock-tests.sh
+# reads those.
 # Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
 # FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 # FACTORY_CHECK_SHARD=<k>/<n>, whole numbers with k from 1 to n, runs share k of n: of the tests in sorted order, the
 # k-th, then every n-th after it. Only share 1 runs the steps that aren't tests. Unset or empty, it runs everything.
-# Needs bash, git, python3 and shellcheck (pip install shellcheck-py).
+# Needs bash, git, python3 and shellcheck (pip install shellcheck-py). With a bash 3.2 on PATH as bash3.2, it also
+# parses each script with it. Without one, it skips that parse and says so.
 set -u
 results="${FACTORY_RESULTS:-}"
 case "$results" in "" | /*) ;; *) results="$PWD/$results" ;; esac
@@ -24,6 +26,16 @@ digits() {
   case "$1" in "" | *[!0123456789]*) return ;; esac
   local d="${1#"${1%%[!0]*}"}"
   echo "${d:-0}"
+}
+
+# on_path <name>: print the first executable file named <name> in a folder of PATH, or nothing if there's none.
+on_path() {
+  local dirs d
+  IFS=: read -r -a dirs <<< "$PATH"
+  for d in ${dirs[@]+"${dirs[@]}"}; do
+    d="${d:-.}/$1"
+    if [ -f "$d" ] && [ -x "$d" ]; then echo "$d"; return; fi
+  done
 }
 
 shard="${FACTORY_CHECK_SHARD:-}"; share=1; shares=1
@@ -48,6 +60,18 @@ if [ "$share" = 1 ]; then
   bad=0
   for f in ${scripts[@]+"${scripts[@]}"}; do bash -n "$f" || { failed+=("syntax: $f"); bad=1; }; done
   [ "$bad" = 0 ] || step_failed syntax
+
+  bash32="$(on_path bash3.2)"
+  if [ -n "$bash32" ]; then
+    echo "== syntax with bash 3.2 (${#scripts[@]} scripts)"
+    bad=0
+    for f in ${scripts[@]+"${scripts[@]}"}; do
+      "$bash32" -n "$f" || { echo "bash 3.2 can't parse $f"; failed+=("syntax with bash 3.2: $f"); bad=1; }
+    done
+    [ "$bad" = 0 ] || step_failed syntax-bash3.2
+  else
+    echo "== syntax with bash 3.2: skipped, because no bash3.2 is on PATH"
+  fi
 
   echo "== shellcheck"
   if ! command -v shellcheck >/dev/null; then
