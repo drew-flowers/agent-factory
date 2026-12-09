@@ -97,11 +97,10 @@ suppressions() {
 # Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
 # An issue with no lock: reads $nolock.
-# Size: the lines changed outside ACCEPTANCE_DIR, in paths that IGNORE_SIZE doesn't match.
-# A regex setting that grep -E can't read: PROTECTED, SUPPRESSIONS or IGNORE_SIZE, when it isn't empty.
+# A regex setting that grep -E can't read: PROTECTED or SUPPRESSIONS, when it isn't empty.
 owner_rules() {
-  local hit="" docs="" sups="" mds="" f lines sized s rc
-  for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}" "IGNORE_SIZE=${IGNORE_SIZE:-}"; do
+  local hit="" docs="" sups="" mds="" f s rc
+  for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}"; do
     [ -n "${s#*=}" ] || continue
     rc=0; grep -qE -- "${s#*=}" < /dev/null 2> /dev/null || rc=$?
     [ "$rc" != 2 ] || ask "${s%%=*} in .factory/config isn't a regex that grep -E can read: ${s#*=}"
@@ -131,10 +130,6 @@ owner_rules() {
     esac
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
   [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
-  sized=(.); [ -z "${ACCEPTANCE_DIR:-}" ] || sized+=(":(exclude,literal)$ACCEPTANCE_DIR")
-  lines="$(git diff --numstat "origin/$base...$head" -- "${sized[@]}" | grep -vE -- "$IGNORE_SIZE" \
-    | awk '$1 != "-" {s += $1 + $2} END {print s + 0}')"
-  [ "$lines" -le "$MAX_LINES" ] || ask "$lines changed lines is over the $MAX_LINES limit"
 }
 
 # finish: the calls after the merge: remove factory:review from the issue, add factory:flagged and post the

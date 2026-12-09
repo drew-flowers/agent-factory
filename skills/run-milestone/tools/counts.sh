@@ -3,9 +3,6 @@
 # with a row for each issue of the milestone, lowest number first, and a last row of totals:
 #   - criteria: the checklist lines, such as "- [ ] ..." or "- [x] ...", in the issue's "## Acceptance criteria"
 #     section. The section ends at the next heading of level 1 or 2. Lines in a fenced code block don't count.
-#   - product lines: the lines changed, added or deleted, outside ACCEPTANCE_DIR and the paths that match IGNORE_SIZE,
-#     summed over the merged PRs of the issue's branch, issue-<N>-<slug>. Both settings come from .factory/config
-#     at the top of the clone. An empty or missing setting leaves out nothing.
 #   - fail verdicts: the "factory-verdict: fail" lines in comments on the PRs, open or closed, of the issue's branch,
 #     issue-<N>-<slug>.
 #   - amendments: the acceptance/<N>.<k> tags on origin.
@@ -28,7 +25,7 @@
 #     whose body starts with "factory-decision:" and holds a principle's name as a whole word, which no letter, digit,
 #     "_" or "-" joins at either end. The decision's "factory-considered:" lines don't count.
 #   exit 0  it printed the section
-#   exit 1  bad arguments, an unreadable .factory/config, or an IGNORE_SIZE that grep -E can't read
+#   exit 1  bad arguments
 #   exit 2  a call to GitHub, or git ls-remote of origin, failed; it names the call and prints no section
 # Run it in the repo's clone. Runs on macOS's bash 3.2.
 set -u
@@ -38,28 +35,7 @@ M="${1:-}"
 [ $# = 1 ] && [[ "$M" =~ ^[1-9][0-9]*$ ]] || { echo "usage: counts.sh [--file] <milestone number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 CAUSES="criterion test check code tooling other"
-
-# settings <config>: print ACCEPTANCE_DIR and IGNORE_SIZE as the config sets them, each followed by a NUL. The config
-# runs in a subshell, so its other names can't change this script's.
-settings() {
-  (
-    unset ACCEPTANCE_DIR IGNORE_SIZE
-    eval "$1" > /dev/null 2>&1
-    printf '%s\0%s\0' "${ACCEPTANCE_DIR-}" "${IGNORE_SIZE-}"
-  )
-}
-acc=""; ignore=""
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
-if [ -n "$top" ] && { [ -e "$top/.factory/config" ] || [ -L "$top/.factory/config" ]; }; then
-  config="$(sed $'s/\r$//' "$top/.factory/config")" || { echo "counts.sh: can't read .factory/config" >&2; exit 1; }
-  { IFS= read -r -d '' acc; IFS= read -r -d '' ignore; } < <(settings "$config")
-fi
-while [ "${acc%/}" != "$acc" ]; do acc="${acc%/}"; done
-while [ "${acc#./}" != "$acc" ]; do acc="${acc#./}"; done
-if [ -n "$ignore" ]; then
-  rc=0; grep -qE -- "$ignore" < /dev/null 2> /dev/null || rc=$?
-  [ "$rc" != 2 ] || { echo "counts.sh: IGNORE_SIZE in .factory/config isn't a regex that grep -E can read: $ignore" >&2; exit 1; }
-fi
 
 # principles <skills folder>...: print the name of each principle skill in the folders, one a line, sorted, each
 # once. A name is a run of letters, digits, ".", "_" and "-", as a citation can name it.
@@ -118,7 +94,7 @@ pull_citations() {
 
 issues="$(milestone_issues)" || exit 2
 issues="$(printf '%s\n' "$issues" | grep -E $'^[0-9]+\t[0-9]+$' | sort -n -u)"
-pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref) \(.merged_at != null)"')" || exit 2
+pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"')" || exit 2
 cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
@@ -131,7 +107,7 @@ tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
 # Of the issue's comments, it reads each escalation as an "x" line, and each line of a decision as a "d" line, with
 # its tabs as spaces.
 issue_facts() {
-  local n="$1" pr out rows
+  local n="$1" pr out
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
     get "$R/issues/$pr/comments?per_page=100" "$(cited)"'.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
@@ -153,14 +129,6 @@ issue_facts() {
   awk -v n="$n" '$0 == "x" {s++} END {printf "E\t%s\t%d\n", n, s}' <<<"$out"
   if grep -qx x <<<"$out" && settled "$out"; then printf 'S\t%s\t1\n' "$n"; fi
   awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
-  rows=""
-  for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 && $3 == "true" {print $1}' <<<"$pulls"); do
-    out="$(get "$R/pulls/$pr/files?per_page=100" \
-      '.[] | "\((.additions // 0) + (.deletions // 0))\t\(.filename // "" | gsub("[\n\r]"; " "))"')" || return 2
-    rows="$rows$out
-"
-  done
-  printf 'L\t%s\t%s\n' "$n" "$(product_lines "$rows")"
 }
 
 # settled <lines>: whether a "d" line of <lines> holds the name of a principle, one of $names, as a whole word: no
@@ -181,22 +149,6 @@ settled() {
     }
     $1 == "d" { line = substr($0, 3); for (j = 1; j <= k; j++) if (w[j] != "" && whole(line, w[j])) { found = 1; exit } }
     END { exit !found }' <<<"$1"
-}
-
-# product_lines <rows>: the sum of the lines in <rows>, one "<lines changed> <path>" a row, tab-separated, over the
-# rows whose path is outside ACCEPTANCE_DIR ($acc) and doesn't match IGNORE_SIZE ($ignore).
-product_lines() {
-  local rows ignored=""
-  rows="$(grep -E $'^[0-9]+\t' <<<"$1")"
-  [ -n "$rows" ] || { echo 0; return; }
-  if [ -n "$ignore" ]; then ignored="$(cut -f2- <<<"$rows" | grep -nE -- "$ignore" | cut -d: -f1)"; fi
-  ACC="$acc" IGNORED="$ignored" awk '
-    BEGIN { a = ENVIRON["ACC"]; k = split(ENVIRON["IGNORED"], x, "\n"); for (i = 1; i <= k; i++) skip[x[i]] = 1 }
-    NR in skip { next }
-    { t = index($0, "\t"); p = substr($0, t + 1) }
-    a != "" && (p == a || index(p, a "/") == 1) { next }
-    { s += substr($0, 1, t - 1) }
-    END { print s + 0 }' <<<"$rows"
 }
 
 # shared_causes: from the facts on stdin, print one line for each cause other than code or other that two or more
@@ -245,23 +197,23 @@ fi
 echo "## Counts"
 echo
 awk -F '\t' -v causes="$CAUSES" -v issues="$numbers" '
-  $1 == "K" || $1 == "L" || $1 == "F" || $1 == "A" || $1 == "E" { v[$2, $1] += $3; t[$1] += $3 }
+  $1 == "K" || $1 == "F" || $1 == "A" || $1 == "E" { v[$2, $1] += $3; t[$1] += $3 }
   $1 == "C" { v[$2, $3]++; t[$3]++ }
   END {
     nc = split(causes, c, " ")
     ni = split(issues, is, " ")
-    printf "| Issue | Criteria | Product lines | Fail verdicts | Amendments | Escalations |"
+    printf "| Issue | Criteria | Fail verdicts | Amendments | Escalations |"
     for (j = 1; j <= nc; j++) printf " %s |", c[j]
-    printf "\n|---|---|---|---|---|---|"
+    printf "\n|---|---|---|---|---|"
     for (j = 1; j <= nc; j++) printf "---|"
     printf "\n"
     for (i = 1; i <= ni; i++) {
       n = is[i]
-      printf "| #%s | %d | %d | %d | %d | %d |", n, v[n, "K"], v[n, "L"], v[n, "F"], v[n, "A"], v[n, "E"]
+      printf "| #%s | %d | %d | %d | %d |", n, v[n, "K"], v[n, "F"], v[n, "A"], v[n, "E"]
       for (j = 1; j <= nc; j++) printf " %d |", v[n, c[j]]
       printf "\n"
     }
-    printf "| Total | %d | %d | %d | %d | %d |", t["K"], t["L"], t["F"], t["A"], t["E"]
+    printf "| Total | %d | %d | %d | %d |", t["K"], t["F"], t["A"], t["E"]
     for (j = 1; j <= nc; j++) printf " %d |", t[c[j]]
     printf "\n"
   }' <<<"$facts"
