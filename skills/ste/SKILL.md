@@ -94,7 +94,7 @@ Before you rewrite, look for these habits. You can point at the exact words that
 1. **Synonym rotation.** One thing gets several names ("the user", "the customer", "the client"). Choose one name.
 2. **Hedge stacks.** Qualifiers pile up until the sentence claims nothing: "it is important to note that this may potentially help to improve". State the claim with its one real hedge, or remove the sentence.
 3. **Nominalisation.** An action frozen into a noun: "perform an analysis of", "provides assistance to". Use the verb.
-4. **Quality claims.** Seamless, robust, powerful, effortless. Fix them by the word rule "Measurements, not quality claims".
+4. **Quality claims.** Seamless, robust, powerful, effortless. Remove the word, or give the measurement.
 5. **Run-ons.** Several ideas joined by semicolons, em dashes or "and". One idea per sentence.
 6. **Soft phrasal verbs.** Spin up, reach out, dive into. Use the plain verb: start, contact, read.
 
