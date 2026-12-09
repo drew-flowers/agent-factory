@@ -7,8 +7,8 @@ Notes for experiments where several systems share state and act on each other, s
 - **Separate the model from its presentation.** The model is plain data and rules with no framework, UI or clock in it. Runners, image writers and viewers sit on top. This keeps experiments fast and headless, and it's the shape most simulation-heavy products want anyway.
 - **Advance in fixed ticks, not wall-clock time.** Keep the model deterministic, with a seeded random source passed in rather than a global one, so a seed and a tick count reproduce any result.
 - **Update from a snapshot.** Read the old state and write a new one (double buffering). Updating in place makes results depend on update order, which shows up as a bias towards whatever updates first.
-- **Use units and keep track of quantities.** Jobs, requests and capacity should be conserved, or change only through named sources and sinks. A total that drifts is a bug. Check it every tick as a sanity check.
-- **Limit rates per tick.** Nothing should transfer more than its source holds in one tick: a queue can't release more jobs than it contains, and a worker can't finish more than its capacity. Breaking this causes oscillation and values going negative. Take smaller steps, or move a fraction of the difference per tick.
+- **Use units and keep track of quantities.** Conserve jobs, requests and capacity, or change them only through named sources and sinks. A total that drifts is a bug. Check it every tick as a sanity check.
+- **Limit rates per tick.** Nothing transfers more than its source holds in one tick: a queue can't release more jobs than it contains, and a worker can't finish more than its capacity. Breaking this causes oscillation and values going negative. Take smaller steps, or move a fraction of the difference per tick.
 - **Start with the fewest systems that answer the question.** Stub everything else as a fixed rule, and say so on the card.
 
 ## Check that systems really interact

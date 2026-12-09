@@ -1,6 +1,6 @@
 # Evidence
 
-An experiment is only as good as what the owner can see from it. Evidence should make the answer obvious at a glance, and make a wrong answer just as obvious.
+An experiment is only as good as what the owner can see from it. Evidence makes the answer obvious at a glance, and makes a wrong answer just as obvious.
 
 ## Rules
 
@@ -9,7 +9,7 @@ An experiment is only as good as what the owner can see from it. Evidence should
 - **Put the control beside the result.** An effect means little without the same run with the feature turned off.
 - **Fix the scales.** Colour ramps and chart axes stay the same across variants and reruns, or the eye compares the wrong thing.
 - **Make it reproducible.** Every image or table records the command, seed and commit that made it. Evidence in `out/` can then be regenerated, and only what decisions rest on is copied into `topics/<slug>/`.
-- **Keep it small enough to Read.** You judge evidence by looking at it too. Prefer one contact sheet over fifty files, and read single images when the sheet is too small to judge.
+- **Keep it small enough to Read.** You judge evidence by looking at it too. Put the images on one contact sheet, and read single images when the sheet is too small to judge.
 
 ## By domain
 
@@ -24,6 +24,6 @@ An experiment is only as good as what the owner can see from it. Evidence should
 
 ## Making images
 
-Write images straight from the experiment runner, with whatever small image library the stack already has, or as raw pixels in a simple format converted afterwards. Charts read best with fixed axes and one colour per variant; heatmaps with a fixed ramp for quantities. Label each tile of a contact sheet with its seed and variant.
+Write images straight from the experiment runner, with whatever small image library the stack already has, or as raw pixels in a simple format converted afterwards. Give charts fixed axes and one colour per variant, and give heatmaps a fixed ramp for quantities. Label each tile of a contact sheet with its seed and variant.
 
 When a question is about feel and needs interaction, build a thin viewer over the same model in the product's UI stack: a small separate project that references the sandbox as a library, kept out of the product build like the rest of the lab.

@@ -34,7 +34,7 @@ Pick the mode from the text and its reader.
 
 A text can mix the two. In a changeset the summary is prose and the criteria are strict, so pick the mode per section. A name still means one thing across the whole text.
 
-Criteria keep the form that `/shape` sets: given a state, when an action, then a result someone can observe.
+Criteria keep the form that `/shape` sets.
 
 Use neither mode on creative or persuasive writing, where voice is the point.
 
@@ -70,7 +70,7 @@ Apply these in both modes. Each one describes the shape of a sentence, so you ca
 
 ### Word rules
 
-Enforce these in strict mode. In prose mode, flag them and use judgment.
+Enforce these in strict mode.
 
 | Rule | Write | Not |
 |---|---|---|
@@ -94,7 +94,7 @@ Before you rewrite, look for these habits. You can point at the exact words that
 1. **Synonym rotation.** One thing gets several names ("the user", "the customer", "the client"). Choose one name.
 2. **Hedge stacks.** Qualifiers pile up until the sentence claims nothing: "it is important to note that this may potentially help to improve". State the claim with its one real hedge, or remove the sentence.
 3. **Nominalisation.** An action frozen into a noun: "perform an analysis of", "provides assistance to". Use the verb.
-4. **Quality claims.** Seamless, robust, powerful, effortless. Remove the word, or give the measurement.
+4. **Quality claims.** Seamless, robust, powerful, effortless. Fix them by the word rule "Measurements, not quality claims".
 5. **Run-ons.** Several ideas joined by semicolons, em dashes or "and". One idea per sentence.
 6. **Soft phrasal verbs.** Spin up, reach out, dive into. Use the plain verb: start, contact, read.
 
@@ -107,7 +107,7 @@ In your own text, fix each of these, because you know what was meant. In text fr
 3. **Code names in place of behaviour.** "`handleRetry` now covers the 429 case" tells the owner nothing they can judge. Say what the product does: "When the server answers 429, the client waits and sends the request again."
 4. **Notes in place of sentences.** Arrows, abbreviations and missing verbs: "3 fails → DLQ, no retry". Write the sentence. Keep notation only in a diagram or a matrix that defines it.
 5. **Promoted guesses.** A choice you made hours ago now reads as agreed. Each statement in a plan is one of three things: the owner decided it, you assumed it, or nobody knows yet. Keep the three apart, and keep `(agent)` on what you invented. This is the modality rule applied to a plan.
-6. **Buried asks.** The decision the owner must make sits in the third paragraph. Put it first, one ask per item. Give the options and what you'll do if they don't answer, where you know them.
+6. **Buried asks.** The decision the owner must make sits in the third paragraph. Put it first, one ask per item. Give the options, and what you'll do if they don't answer.
 7. **Overturned statements.** A sentence written before a later decision changed it. Check each statement against the latest decision, not the first one.
 
 ## Process
@@ -137,7 +137,7 @@ In your own text, fix each of these, because you know what was meant. In text fr
 python3 ${CLAUDE_SKILL_DIR}/tools/ste-lint.py <file>      # or pipe text on stdin
 ```
 
-The linter finds semicolons, sentences over 25 words, quality claims, nominalisations and rotated verbs. It also finds a short list of phrasal verbs, and list items that end on a conjunction. Those findings are hard, and any of them makes it exit 1. It reports passive voice and compound tenses as advice. It skips code blocks and inline code, and it never flags a hedge.
+A hard finding makes it exit 1. It never flags a hedge.
 
 It can't see anything in [What a long session does](#what-a-long-session-does), the 20-word limit for instructions, or noun stacks. It also can't tell your words from the owner's. A finding inside a quote, or in text that tools read, is not yours to fix. So exit 1 is not a failure when every hard finding left is in such text. A clean run means only that the sentence shapes passed. `--baseline <N>` accepts N hard findings, `--disable <rule>` silences a rule, and `--json` gives structured output.
 

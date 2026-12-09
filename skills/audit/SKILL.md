@@ -30,6 +30,6 @@ Run it once on a version of the text, for each case. A second run on the same te
 
 - `audit: none`, exit 0: the reader found no trap.
 - `audit: finding <file>:<line>: "<the exact words>": <why>`, exit 1: one line for each trap. `<line>` counts in the whole file. The words are in the text, so find them there and read the reason.
-- Exit 2: an error, with the reason on standard error, such as a file or a range that doesn't exist, a case file without its sections, no `claude` on `PATH`, a `claude` that failed, or an answer that the script can't read. There is no result. Give the error to the person or the step that asked for the audit.
+- Exit 2: an error, with the reason on standard error. There is no result. Give the error to the person or the step that asked for the audit.
 
 Each finding stands until the standard that it names shows that the quoted words don't break it. Fix the text for each finding that stands. For each finding that you judge false, quote the finding and give the reason where the change is reviewed, so the reviewer judges it too.
