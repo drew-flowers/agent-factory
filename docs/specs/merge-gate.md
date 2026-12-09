@@ -4,6 +4,12 @@
 
 ## Intent
 
+### Core
+
+The gate merges a PR only on a pass that something proved. Every locked test ran and passed, CI passed on the PR's head, and a verdict covers the patch that merges. It decides by fixed rules that the PR can't change. The quantity that matters: PRs that merge on an unproven pass, which must be none. The other measure is good PRs that the gate holds back.
+
+### Derived from the core
+
 - No PR merges on a pass that nobody proved: every locked test ran and passed, and CI passed on the PR's head.
 - A PR can't change the rules that judge it.
 - No PR merges round the lock. Only a lock on origin counts, the tests come before the code, and the verdict covers the tests and the patch that merge.
@@ -80,4 +86,4 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - Telling the verifier's verdict from one that someone else posted.
 - Waiting for CI. The builder does that.
 - Code that a builder wrote before the tests but didn't commit. The gate reads only the history.
-- A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).
+- A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. The factory spends effort on a guard in proportion to the evidence of the fault, as [the factory](factory.md) says. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).

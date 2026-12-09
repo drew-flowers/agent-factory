@@ -4,6 +4,12 @@ A builder writes an issue's acceptance tests from its criteria before any code, 
 
 ## Intent
 
+### Core
+
+Locked tests keep the code in line with the specs. Each one tests a criterion that the owner approved, it comes before the code, and the code can't move it to fit. When a spec changes, the shaping process retires or replaces the locked tests that the old spec needed. The quantity that matters: places where the code and an approved spec disagree, and no locked test fails.
+
+### Derived from the core
+
 - The tests prove the criteria the owner approved, so the code can't move them to fit.
 - The tests come before the code, and the branch's history shows it.
 - The lock uses the tool built for the job, a git tag, rather than a workaround that needs its own protection.

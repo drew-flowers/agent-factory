@@ -4,6 +4,12 @@ A rule is a check that fails and names the fix. The project's check runs every r
 
 ## Intent
 
+### Core
+
+A rule that the owner wants kept is a check that fails and names the fix. A rule needs evidence: the owner asks for it, or its cause came up in two issues. The quantity that matters: faults that a rule exists to stop and that reach a PR again, which must be none. The other measure is rules that fail with no fault behind them.
+
+### Derived from the core
+
 - A rule that the owner wants kept is a check, not a reminder in a comment or a prompt. When the check fails, it says what to do instead.
 - A builder can't silence a rule without the owner. Removing a rule, changing it or suppressing it in the code goes to the owner.
 - The factory bans a method that needs a lot of judgement to use well, and doesn't explain it.

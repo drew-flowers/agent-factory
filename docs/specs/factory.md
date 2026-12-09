@@ -4,6 +4,13 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ## Intent
 
+### Core
+
+The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The other measure is how often the owner must step in between.
+
+### Derived from the core
+
+- A criterion is a promise that the gate enforces on every later PR. So the factory promises only what the owner wants kept for good. It spends effort on a guard in proportion to the evidence of the fault.
 - The owner approves the design and the criteria, and reviews the result. Everything between those two points runs without the owner.
 - The owner can run every step from a phone, in a Claude Code cloud session, given an environment that supports it. A step that needs the owner's own computer is a fault.
 - A guard against a wrong workflow must not make the right workflow harder. When closing a hole would cost the right workflow more than the hole costs, the factory leaves the hole open.

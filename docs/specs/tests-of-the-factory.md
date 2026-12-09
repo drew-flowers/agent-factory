@@ -4,8 +4,14 @@ How this repo tests its own scripts.
 
 ## Intent
 
+### Core
+
+The factory's own tests prove that each way around the gate stays closed. They also prove that the scripts run on the systems that owners use: Linux, and macOS with its own bash 3.2. The quantity that matters: ways around the gate that no test covers, which must be none. The other measure is the time and the trips to the owner that the tests cost.
+
+### Derived from the core
+
 - Each way around the gate has a test, and the test fails if someone removes the rule.
-- The scripts work on the systems owners use: Linux, and macOS with its own bash 3.2.
+- The check keeps the bash 3.2 promise on Linux, with the bans and a parse of each script with bash 3.2. It needs no macOS runner. Queue issues #299 and #302 build this, and until then CI also runs on macOS.
 - A rule that this repo learned is a check, not a comment.
 
 ## Behaviour

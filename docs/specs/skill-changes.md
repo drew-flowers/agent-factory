@@ -6,7 +6,7 @@ How the factory proves that a change to a skill's text landed as intended. A che
 
 ### Core
 
-A change to a skill passes when the changed text survives a lazy reading. A lazy reader keeps to the letter of the text and does nothing more. It must still do what the change is for. The quantity that matters: the traps in skill text that the factory finds before the merge, against the cost of finding them.
+The factory proves that a change to a skill's text does what the change is for, before the merge. The proof is a lazy reading. A reader keeps to the letter of the text and does nothing more, and it must still do what the change is for. The quantity that matters: the traps in skill text that the factory finds before the merge, against the cost of finding them.
 
 ### Derived from the core
 
