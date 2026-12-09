@@ -36,6 +36,9 @@ State:
   workflows     [{"id", "name", "path", "state"}]   the repo's GitHub Actions workflows; state is "active" or
                 disabled_manually, disabled_inactivity or disabled_fork. GET actions/workflows answers
                 {"total_count", "workflows": [...]}, paged. Missing: none, as in a repo with no CI.
+  workflow_runs [{"id", "name", "head_sha", "head_branch", "event", "status", "conclusion"}]   the repo's GitHub
+                Actions workflow runs. GET actions/runs answers {"total_count", "workflow_runs": [...]}, newest (the
+                highest id) first, filtered by ?branch=, ?head_sha=, ?event= and ?status=, and paged. Missing: none.
   permissions["login"]  "admin" | "maintain" | "write" | "triage" | "read" | "none"   a user's permission on
                 the repo, as GET collaborators/<login>/permission reports it; a missing login is "none"
 """
@@ -335,6 +338,12 @@ def handle(s, method, path, fields, page_no):
         return s.get("check_runs", {}).get(mm.group(1), []), "check_runs"
     if rest == "actions/workflows" and method == "GET":
         return s.get("workflows", []), "workflows"
+    if rest == "actions/runs" and method == "GET":
+        runs = sorted(s.get("workflow_runs", []), key=lambda r: -r.get("id", 0))
+        for k, field in (("branch", "head_branch"), ("head_sha", "head_sha"), ("event", "event"), ("status", "status")):
+            if k in query:
+                runs = [r for r in runs if str(r.get(field)) == query[k][0]]
+        return runs, "workflow_runs"
     if (mm := re.fullmatch(r"collaborators/([^/]+)/permission", rest)) and method == "GET":
         login = urllib.parse.unquote(mm.group(1))
         return {"permission": s.get("permissions", {}).get(login, "none"), "user": {"login": login}}, False
@@ -377,8 +386,10 @@ def main():
     try:
         while True:
             resp, is_list = handle(s, method, path, fields, page_no)
-            if is_list in ("check_runs", "workflows"):
+            if is_list in ("check_runs", "workflows", "workflow_runs"):
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+                if method == "GET":
+                    q.update({k: [str(v)] for k, v in fields.items()})
                 runs = page(resp, q, page_no)
                 out.append({"total_count": len(resp), is_list: runs})
                 if not (paginate and runs):

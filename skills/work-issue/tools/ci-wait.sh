@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # ci-wait.sh <pr>: wait while CI runs on the PR's head commit, then say how it ended.
 #   exit 0  every run ended success, neutral or skipped; or the repo has no active GitHub Actions workflow and the
-#           head has no runs; or no run started on the head within FACTORY_CI_START seconds (default 120), which it
-#           says with "no CI ran"
-#   exit 1  a run ended any other way, such as failure or cancelled: a line names each one and its conclusion,
-#           with its details_url if it has one, so a builder can open or re-run it
+#           head has no runs; or no run started on the head within FACTORY_CI_START seconds (default 120) and no
+#           earlier head of the PR had a workflow run, which it says with "no CI ran"
+#   exit 1  a run ended any other way, such as failure or cancelled: a line "CI failed: ..." names each one and its
+#           conclusion, with its details_url if it has one, so a builder can open or re-run it. Or no run started
+#           on the head within FACTORY_CI_START seconds though an earlier head of the PR had a workflow run: a line
+#           "CI didn't start: ..." says so, and the builder pushes again
 #   exit 2  runs were still going after FACTORY_CI_WAIT seconds (default 1800): a line names each one. Or, when
 #           FACTORY_CI_WAIT is the shorter, no run had started yet
 #   exit 3  FACTORY_CI_WAIT, FACTORY_CI_POLL or FACTORY_CI_START isn't a whole number of seconds
 # Each of those settings means 999999999 seconds at most.
+# An earlier head's workflow runs are the ones that GitHub lists for the PR's branch, so a head that a force push
+# replaced counts too. The gate reads them the same way.
 # FACTORY_CI_POLL sets the seconds between looks (default 20). Run it in the repo's clone.
 set -u
 PR="${1:?usage: ci-wait.sh <pr>}"
@@ -24,7 +28,8 @@ R="repos/{owner}/{repo}"
 start=$SECONDS
 has_ci=""
 while :; do
-  head="$(gh api "$R/pulls/$PR" --jq .head.sha)" || { echo "ci-wait: can't read PR #$PR" >&2; exit 1; }
+  pr="$(gh api "$R/pulls/$PR" --jq '"\(.head.sha) \(.head.ref)"')" || { echo "ci-wait: can't read PR #$PR" >&2; exit 1; }
+  head="${pr%% *}"; branch="${pr#* }"
   runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
     --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.details_url // "")\u001f\(.name)"')" \
     || { echo "ci-wait: can't read the CI runs of $head" >&2; exit 1; }
@@ -53,6 +58,14 @@ while :; do
       exit 0
     fi
     if [ $((SECONDS - start)) -ge "$START" ]; then
+      shas="$(gh api -X GET --paginate "$R/actions/runs" -f branch="$branch" -f per_page=100 \
+        --jq '.workflow_runs[].head_sha')" || { echo "ci-wait: can't read the workflow runs of $branch" >&2; exit 1; }
+      earlier="$(grep -vxF -e "$head" -e "" <<<"$shas" | head -n 1)"
+      if [ -n "$earlier" ]; then
+        echo "CI didn't start: no run on $head within FACTORY_CI_START (${START}s), though the earlier head" \
+          "$earlier had CI: push again"
+        exit 1
+      fi
       echo "CI passed on $head: no CI ran within FACTORY_CI_START (${START}s), though the repo has an active workflow"
       exit 0
     fi
