@@ -8,13 +8,13 @@ fx_locked_checkout 5
 other="$FX/other"
 g worktree add -q -b other "$other" origin/main
 
-# hook <CLAUDE_PROJECT_DIR> [cwd]: run the hook from $FX on "rm test/acceptance/5.test.sh". Sets STATUS.
+# hook <CLAUDE_PROJECT_DIR> [cwd]: run the hook from $FX on a Write to test/acceptance/5.test.sh. Sets STATUS.
 hook() {
   local input
   if [ $# -gt 1 ]; then
-    input="$(jq -cn --arg c "$2" '{tool_name: "Bash", tool_input: {command: "rm test/acceptance/5.test.sh"}, cwd: $c}')"
+    input="$(jq -cn --arg c "$2" '{tool_name: "Write", tool_input: {file_path: "test/acceptance/5.test.sh"}, cwd: $c}')"
   else
-    input='{"tool_name":"Bash","tool_input":{"command":"rm test/acceptance/5.test.sh"}}'
+    input='{"tool_name":"Write","tool_input":{"file_path":"test/acceptance/5.test.sh"}}'
   fi
   STATUS=0
   (cd "$FX" && printf '%s' "$input" | env -u ACCEPTANCE_DIR CLAUDE_PROJECT_DIR="$1" bash "$HOOK_SH") > "$OUT" 2>&1 \

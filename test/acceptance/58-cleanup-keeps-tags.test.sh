@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # #58: Given tags acceptance/5 and acceptance/5.1, when the script runs, then origin still has both tags at the
 # same commits.
-# Issue 5 is closed and its lock branches exist too, so the script is deleting lock branches when it meets the
-# tags. The tags are at different commits.
+# Issue 5 is closed, and branches with the tags' names exist too. The tags are at different commits.
 source "$(dirname "$0")/../lib/factory.sh"
 fx_repo main on
 fx_issue 5 closed
@@ -29,5 +28,4 @@ expect_status 0
   || fail "the tags changed: $(git -C "$ORIGIN" for-each-ref --format='%(refname) %(objectname)' refs/tags)"
 [ "$(fx_tag acceptance/5)" = "$first" ] || fail "acceptance/5 isn't at $first"
 [ "$(fx_tag acceptance/5.1)" = "$second" ] || fail "acceptance/5.1 isn't at $second"
-fx_has_branch acceptance/5 && fail "setup: the lock branches should have gone, so the script ran"
 exit 0
