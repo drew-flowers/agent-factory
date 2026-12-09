@@ -138,7 +138,7 @@ An entry is linked to its GitHub milestone by its exact title. Its status comes 
 Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has a lock tag (`git ls-remote origin "refs/tags/acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
-- **Not started, but split, merged or dropped:** create any replacements first, run `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh replace <N> <M>`, which comments "Replaced by #<M>" and closes it, and fix the issues that depend on it.
+- **Not started, but split, merged or dropped:** create any replacements first, close it with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh replace <N> <M>`, and fix the issues that depend on it.
 - **Started:** change nothing, and ask the owner. They can let it finish and add a follow-up issue, or abandon it: close the PR and the issue, and create a replacement. Reusing the number won't work, because the tests are locked to it. Editing the criteria won't either, because the verifier would judge the PR against criteria it wasn't built to.
 - **Closed:** leave it. Any change is a new issue.
 
