@@ -106,6 +106,7 @@ The request can be anything from one small change to a whole project or a brain 
    - Give an issue that changes only prose, such as a skill's text, the label `factory:no-lock`. Its criteria follow [Acceptance criteria](#acceptance-criteria), and its builder makes no lock. Its PR may change only Markdown files and files in `EVALS_DIR`, so an issue that also changes code or a script keeps locked tests for that.
    - **Look for locked tests that the change breaks.** Before you show the changeset, read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
    - Show the owner one changeset: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria, its risk label and any `factory:no-lock` label, and before and after criteria for each edit. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Adjust it. Change nothing until they agree.
+   - **Weigh each promise** in the draft criteria, as [Promises](#promises) says, before you show the changeset. The changeset gives each criterion the marks that that section gives it.
 8. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
@@ -205,6 +206,13 @@ A criterion can state a property, a budget or a comparison, not only an example:
 - **Differential:** "The output equals <reference> on <corpus>." The test runs both and compares them.
 
 An invariant of the purpose chain can hold for a class of input, such as every file or every amount. Such an invariant becomes a property criterion. If it limits a measure, such as a time or a size, it becomes a budget criterion. Examples alone check only the inputs that they name. A property names its class with the class's edges, and a fixed seed. Edges are values such as the empty input, the smallest and the largest value, and the largest input.
+
+## Promises
+
+The principle skill `effort-in-proportion-to-evidence` says which criteria to draft, and what upkeep, evidence and a big promise are. Weigh each criterion of the draft by it:
+
+- **Mark each criterion with upkeep.** In the changeset, give it two lines below it: `Upkeep: <what each later run pays to keep it>`, and `Evidence: <its evidence, with the issue, the run or the owner's words that show it>`. When it has no evidence, write `Evidence: none`.
+- **Research each big promise whose CI job, platform or service the owner's words don't name,** before you show the changeset. Look for the evidence of its fault: in the issues, the CI runs, the docs and the history. Look for a way to keep the intent with less upkeep. Then ask the owner a question about the promise, as step 3 says a question asks. The question names what each later run pays to keep the promise, and what the research found. Put the promise in the changeset only in the form that the owner chose in their answer.
 
 ## Risk labels
 
