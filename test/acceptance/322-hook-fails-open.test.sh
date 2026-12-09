@@ -28,6 +28,18 @@ STATUS=0
   | (cd "$WORK" && env -u ACCEPTANCE_DIR -u CLAUDE_PROJECT_DIR bash "$HOOK_SH") > "$OUT" 2>&1 || STATUS=$?
 [ "$STATUS" = 0 ] || fail "a raw NUL in the JSON: expected exit 0, got $STATUS"
 
+# Input whose brackets balance, but that isn't JSON.
+w="$(call322 Write "$(write322 "$WORK/$locked")")"
+body="${w#\{}"; body="${body%\}}"
+tin="\"tool_input\":{\"file_path\":\"$WORK/$locked\"}"
+for input in "{$body,}" "{$body bogus}" "{$body,\"x\":tru}" "{$body,\"x\":\"\\q\"}" "{$body,\"x\":01}" \
+  "{$body,\"x\":1.}" "{$body,\"x\":nan}" "{$body,\"x\":\"\\u12\"}" "{$body,\"x\":[1,]}" "{$body,\"x\"}" \
+  "{\"tool_name\":\"Write\" $tin \"cwd\":\"$WORK\"}" \
+  "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$WORK/$locked\"],\"cwd\":\"$WORK\"}" \
+  "{tool_name:\"Write\",$tin,\"cwd\":\"$WORK\"}" "{'tool_name':'Write',$tin,\"cwd\":\"$WORK\"}" "$w$w" "$w 1"; do
+  expect322 0 "input that isn't JSON" "$input"
+done
+
 # JSON that isn't an object.
 expect322 0 "a JSON array" "[$good]"
 expect322 0 "a JSON string" "$(jq -cn --arg s "$good" '$s')"

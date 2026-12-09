@@ -23,6 +23,9 @@ for tool in Write Edit; do
   check "$tool" "$WORK/test/./acceptance//5.test.sh"
   # A path relative to a cwd in a subfolder of the checkout.
   check "$tool" "acceptance/5.test.sh" "$WORK/test"
+  # A relative path that leaves the checkout and comes back to it.
+  check "$tool" "../$(basename "$WORK")/$locked"
+  check "$tool" "../../$(basename "$WORK")/$locked" "$WORK/src"
 done
 
 # The JSON may escape a slash.

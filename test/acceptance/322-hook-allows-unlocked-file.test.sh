@@ -16,6 +16,15 @@ for path in a.sh "$WORK/a.sh" "$WORK/src/b.sh" "$WORK/src/new.sh" "$WORK/test/ac
   expect322 0 "Edit on $path" "$(call322 Edit "$(edit322 "$path")")"
 done
 
+# A file outside the checkout, whose path holds test/acceptance/, in another repository or in no repository.
+other="$FX/other"
+git init -q "$other" && mkdir -p "$other/test/acceptance"
+for path in "$other/test/acceptance/new.test.sh" "$other/test/acceptance/5.test.sh" "/elsewhere/test/acceptance/5.test.sh" \
+  "../other/test/acceptance/5.test.sh"; do
+  expect322 0 "Write on $path" "$(call322 Write "$(write322 "$path")")"
+  expect322 0 "Edit on $path" "$(call322 Edit "$(edit322 "$path")")"
+done
+
 expect322 0 "Write on a.sh, with content that names the locked test" "$(call322 Write "$(write322 "$WORK/a.sh" "$body")")"
 expect322 0 "Edit on a.sh, with strings that name the locked test" \
   "$(call322 Edit "$(edit322 "$WORK/a.sh" "$body" "$body")")"
