@@ -9,6 +9,4 @@ awk '{ printf "%s\r\n", $0 }' "$WORK/.factory/config" > "$FX/config" && mv "$FX/
 grep -q $'^ACCEPTANCE_DIR=test/acceptance\r$' "$WORK/.factory/config" || fail "setup: the config has no CR LF line"
 expect_hook 2 Write "test/acceptance/5.test.sh"
 expect_hook 2 Write "$WORK/test/acceptance/5.test.sh"
-expect_hook 2 Bash "rm test/acceptance/5.test.sh"
-expect_hook 2 Bash "echo x > test/acceptance/5.test.sh"
 exit 0

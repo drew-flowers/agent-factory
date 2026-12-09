@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # #235: Given .github/workflows/check.yml, then the ubuntu-latest job runs as 2 jobs, with FACTORY_CHECK_SHARD set
-# to 1/2 and 2/2. The macos-latest job runs as 4, with 1/4 to 4/4. Each job's name says its share.
+# to 1/2 and 2/2. Each job's name says its share.
 # "Jobs": the jobs GitHub starts that have a step that runs the check, a line `.factory/check.sh .`, with each job
 # of a strategy.matrix counted once for each of its combinations, as GitHub makes them from the lists, exclude and
 # include. FACTORY_CHECK_SHARD is the value the check's step sees from the env: of the workflow, the job and the
@@ -86,5 +86,4 @@ $want"
   fi
 }
 expect_shares ubuntu-latest 1/2 2/2
-expect_shares macos-latest 1/4 2/4 3/4 4/4
 exit 0

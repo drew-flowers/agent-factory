@@ -1,13 +1,13 @@
 ---
 name: explain-the-number
-description: "Principle: before you act on a measurement, state how many runs it comes from and how much it varies. Use when acting on a number, such as a budget criterion, a count or a result from a harness."
+description: "Principle: before you act on a measurement, state how many runs it comes from and how much it varies. Use when acting on a number, such as a budget criterion or a count."
 ---
 
 # explain-the-number
 
 ## When
 
-Acting on a measurement, such as a budget criterion, a count or a result from a harness.
+Acting on a measurement, such as a budget criterion or a count.
 
 ## Rule
 

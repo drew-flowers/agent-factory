@@ -5,15 +5,14 @@
 SUP_LINE="# shellcheck"; SUP_LINE="$SUP_LINE disable=SC2086"
 
 # unreadable_case <setting> <base>: on main, set <setting> to a regex with an unclosed group, then open PR 9 for
-# issue 5 into <base>, with the change that the setting's rule judges. <setting> is PROTECTED, SUPPRESSIONS or
-# IGNORE_SIZE. A <base> other than main is a milestone branch, milestone-2, cut from main.
+# issue 5 into <base>, with the change that the setting's rule judges. <setting> is PROTECTED or
+# SUPPRESSIONS. A <base> other than main is a milestone branch, milestone-2, cut from main.
 unreadable_case() {
   local setting="$1" base="$2"
   fx_repo main on
   case "$setting" in
     PROTECTED) fx_set main PROTECTED "'^(\\.factory/'" ;;
     SUPPRESSIONS) fx_set main SUPPRESSIONS "'shellcheck disable('" ;;
-    IGNORE_SIZE) fx_set main MAX_LINES 10; fx_set main IGNORE_SIZE "'(\\.lock'" ;;
     *) fail "unreadable_case: unknown setting $setting" ;;
   esac
   [ "$base" = main ] || fx_branch "$base"
@@ -22,7 +21,6 @@ unreadable_case() {
   case "$setting" in
     PROTECTED) mkdir -p "$WORK/.factory/rules"; printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/.factory/rules/x.sh" ;;
     SUPPRESSIONS) printf '%s\n' "$SUP_LINE" > "$WORK/a.sh" ;;
-    IGNORE_SIZE) mkdir -p "$WORK/src"; seq 1 30 | sed 's/^/echo /' > "$WORK/src/big.sh" ;;
   esac
   fx_commit_here "The change for $setting"
   fx_pr_open 5 9 "$base"

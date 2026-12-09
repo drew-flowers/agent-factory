@@ -38,11 +38,4 @@ jobs:
             fi
             git push -q origin --delete "refs/heads/$head" && echo "deleted $head" || echo "couldn't delete $head"
           fi
-          git ls-remote --heads origin 'refs/heads/acceptance/*' | awk '{print $2}' | sed 's#^refs/heads/##' |
-            while read -r b; do
-              [[ "$b" =~ ^acceptance/([0-9]+)(\.[0-9]+)?$ ]] || continue
-              state="$(gh api "repos/$GITHUB_REPOSITORY/issues/${BASH_REMATCH[1]}" --jq .state 2>/dev/null)" || continue
-              [ "$state" = closed ] || continue
-              git push -q origin --delete "refs/heads/$b" && echo "deleted $b" || echo "couldn't delete $b"
-            done
           exit 0

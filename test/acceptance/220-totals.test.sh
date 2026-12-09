@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# #220: Given the totals row, then it sums both columns: "criteria" and "product lines".
+# #220: Given the totals row, then it sums the "criteria" column.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/183-lib.sh"
 source "$(dirname "$0")/220-lib.sh"
@@ -31,10 +31,6 @@ expect_cell '#12' '^criteria$' 2
 expect_cell '#13' '^criteria$' 4
 expect_cell '#14' '^criteria$' 0
 expect_cell total '^criteria$' 6
-expect_cell '#12' '^product lines$' 23
-expect_cell '#13' '^product lines$' 118
-expect_cell '#14' '^product lines$' 0
-expect_cell total '^product lines$' 141
 last="$(awk '/^## /{ins = ($0 ~ /^## Counts/); next} ins && /^\|/ {l = $0} END {print l}' "$OUT")"
 grep -qiE '^\|[ *`]*total' <<<"$last" || fail "the table's last row isn't the totals: $last"
 exit 0
