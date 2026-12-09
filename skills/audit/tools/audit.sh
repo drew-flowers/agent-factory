@@ -8,10 +8,13 @@
 # FACTORY_AUDIT_MODEL names the model for claude, haiku when it is unset or empty.
 # Output: "audit: none", or one line for each finding:
 #   audit: finding <file>:<line>: "<the exact words>": <why>
-# <line> counts in the whole file. A finding must quote words that are in the text that was sent.
+# <line> counts in the whole file. A finding must quote words that are in the text that was sent. When the words
+# are on more than one line, <line> is the line that the model names if the words start on it, otherwise the first.
+# When this script can't read an answer, or a finding quotes words that aren't in the text, it asks the model once
+# more, and reads the second answer in place of the first.
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
 # output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH, a
-# claude that fails, or an answer that this script can't read.
+# claude that fails, or two answers in turn that this script can't read.
 # Needs bash, python3 and claude. Runs on macOS's bash 3.2.
 set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
@@ -37,9 +40,10 @@ the text does in that state. Read the text in that state. If the text lets the l
 not do what the criterion says, that is a finding too: quote the words that let it.
 
 Answer with one line for each finding, and nothing else:
-<standard number> | "<the exact words from the text>" | <why, in one sentence>
-Quote the words exactly as they are in the text, from one line of the text. If there is no finding, answer with the \
-one word: none"""
+<standard number> | <line number> | "<the exact words from the text>" | <why, in one sentence>
+The line number is the number of the line in its file that holds the words. Each part of the text names the number \
+of its first line. Quote the words exactly as they are in the text, from one line of the text. If there is no \
+finding, answer with the one word: none"""
 
 
 def die(msg):
@@ -166,24 +170,26 @@ for name, lo, hi, text in parts:
 model = os.environ.get("FACTORY_AUDIT_MODEL") or "haiku"
 cmd = [claude, "-p", "--no-session-persistence", "--tools", "", "--disable-slash-commands",
        "--output-format", "text", "--model", model, "--system-prompt", SYSTEM]
-try:
-    run = subprocess.run(cmd, input=b"".join(msg), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-except OSError as e:
-    die("can't run claude: " + e.strerror)
-if run.returncode != 0:
-    err = show(run.stderr).strip()[-2000:]
-    die("claude exited %d%s" % (run.returncode, ": " + err if err else ""))
 
-try:
-    answer = run.stdout.decode("utf-8")
-except UnicodeDecodeError:
-    die("claude's answer isn't UTF-8: " + show(run.stdout)[:2000])
-lines = [l.strip() for l in answer.replace("\r\n", "\n").split("\n") if l.strip()]
-if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
-    sys.stdout.write("audit: none\n")
-    sys.exit(0)
-if not lines:
-    die("claude gave an empty answer")
+
+class Unreadable(Exception):
+    """An answer that this script can't read, or a finding that quotes words that aren't in the text."""
+
+
+def ask(message):
+    """The model's answer to message, as text. A claude that can't run or fails is an error, not an answer."""
+    try:
+        run = subprocess.run(cmd, input=message, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as e:
+        die("can't run claude: " + e.strerror)
+    if run.returncode != 0:
+        err = show(run.stderr).strip()[-2000:]
+        die("claude exited %d%s" % (run.returncode, ": " + err if err else ""))
+    try:
+        return run.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Unreadable("claude's answer isn't UTF-8: " + show(run.stdout)[:2000])
+
 
 def unmarked(s):
     """s without the Markdown marks *, _ and ` at the edges of its words, and for each character that stays, its
@@ -215,30 +221,68 @@ def words_pattern(words):
 
 
 texts = [(name, lo, text.decode("utf-8", "surrogateescape")) for name, lo, hi, text in parts]
-found = []
-for l in lines:
-    m = re.match(r'^\d+\s*\|\s*"(.*)"\s*\|\s*(\S.*)$', l)
-    words = m.group(1).strip() if m else ""
-    if not words:
-        die("can't read this line of claude's answer: " + l)
-    where = None
+bare_texts = [unmarked(text) for name, lo, text in texts]
+
+
+def places(words):
+    """(file, line) of each place in the text where words start: first the places of the words as they are, then
+    the places of the words with the Markdown marks dropped from both."""
+    out = []
     for name, lo, text in texts:
-        hit = re.search(words_pattern(words), text)
-        if hit:
-            where = (name, lo + text.count("\n", 0, hit.start()))
-            break
-    if where is None and unmarked(words)[0].strip():
-        for name, lo, text in texts:
-            bare, index = unmarked(text)
-            hit = re.search(words_pattern(unmarked(words)[0]), bare)
-            if hit:
-                where = (name, lo + text.count("\n", 0, index[hit.start()]))
-                break
-    if where is None:
-        die("a finding quotes words that aren't in the text that was sent: " + l)
-    found.append('audit: finding %s:%d: "%s": %s' % (where[0], where[1], words, m.group(2).strip()))
+        for hit in re.finditer(words_pattern(words), text):
+            out.append((name, lo + text.count("\n", 0, hit.start())))
+    bare_words = unmarked(words)[0]
+    if bare_words.strip():
+        for (name, lo, text), (bare, index) in zip(texts, bare_texts):
+            for hit in re.finditer(words_pattern(bare_words), bare):
+                out.append((name, lo + text.count("\n", 0, index[hit.start()])))
+    return out
+
+
+def finding(l):
+    """The output line for one line of the answer: <standard> | [<line> |] "<words>" | <why>. The words end at the
+    first `" |` after which the words are in the text, so a reason may hold `" |` too."""
+    m = re.match(r'^\d+\s*\|\s*(?:(\d+)\s*\|\s*)?"(.*)$', l, re.S)
+    if not m:
+        raise Unreadable("can't read this line of claude's answer: " + l)
+    line = int(m.group(1)) if m.group(1) is not None else None
+    rest, readable = m.group(2), False
+    for end in re.finditer(r'"\s*\|\s*(?=\S)', rest):
+        words, why = rest[:end.start()].strip(), rest[end.end():].strip()
+        if not words:
+            continue
+        readable = True
+        found = places(words)
+        if found:
+            name, n = next((p for p in found if p[1] == line), found[0])
+            return 'audit: finding %s:%d: "%s": %s' % (name, n, words, why)
+    if readable:
+        raise Unreadable("a finding quotes words that aren't in the text that was sent: " + l)
+    raise Unreadable("can't read this line of claude's answer: " + l)
+
+
+def read_answer(answer):
+    """The output lines for an answer: "audit: none", or one finding line for each line of the answer."""
+    lines = [l.strip() for l in answer.replace("\r\n", "\n").split("\n") if l.strip()]
+    if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
+        return ["audit: none"]
+    if not lines:
+        raise Unreadable("claude gave an empty answer")
+    return [finding(l) for l in lines]
+
+
+message = b"".join(msg)
+try:
+    out = read_answer(ask(message))
+except Unreadable as first:
+    again = ("\n# Your last answer\n\nThis script couldn't read your last answer. %s\nAnswer again, in the form "
+             "that the system prompt gives.\n" % first).encode("utf-8", "surrogateescape")
+    try:
+        out = read_answer(ask(message + again))
+    except Unreadable as second:
+        die(str(second))
 
 sys.stdout.flush()
-sys.stdout.buffer.write(("\n".join(found) + "\n").encode("utf-8", "surrogateescape"))
-sys.exit(1)
+sys.stdout.buffer.write(("\n".join(out) + "\n").encode("utf-8", "surrogateescape"))
+sys.exit(0 if out == ["audit: none"] else 1)
 PY
