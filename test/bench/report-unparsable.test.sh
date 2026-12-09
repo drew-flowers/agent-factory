@@ -14,9 +14,28 @@ report() {
   (cd "$WORK" && bash "$REPORT") > "$OUT" 2>&1 || rc=$?
 }
 ok='{"variant":"v","gate":"none","seconds":1}\n'
-deep=100000
-for bad in "'[' * $deep" "'{\"a\":' * $deep" "'[' * $deep + ']' * $deep" \
-  "'{\"variant\":\"v\",\"x\":' + '[' * $deep + ']' * $deep + '}'"; do
+# deep: a depth at which this python3 refuses an object that holds a list nested that deep. Where the limit falls
+# depends on the platform's stack, so the test finds it. Nothing when no depth up to 10^7 fails.
+deep="$(python3 -c '
+import json
+n = 100000
+while n <= 10 ** 7:
+    try:
+        json.loads("{\"x\":" + "[" * n + "]" * n + "}")
+    except Exception:
+        print(n)
+        break
+    n *= 10
+' 2>/dev/null)"
+cases=()
+if [ -n "$deep" ]; then
+  cases+=("'{\"variant\":\"v\",\"x\":' + '[' * $deep + ']' * $deep + '}'")
+else
+  echo "note: python3 parses every depth up to 10^7 here, so the case of an object too deep to parse is skipped" >&2
+  deep=100000
+fi
+cases+=("'[' * $deep" "'{\"a\":' * $deep" "'[' * $deep + ']' * $deep")
+for bad in "${cases[@]}"; do
   report "'$ok' + $bad + '\n'"
   [ "$rc" = 1 ] || fail "bench/report.sh exited $rc, not 1, for $bad: $(tail -n 3 "$OUT")"
   ! grep -q Traceback "$OUT" || fail "a traceback for $bad: $(tail -n 3 "$OUT")"

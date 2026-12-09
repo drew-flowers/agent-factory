@@ -23,7 +23,7 @@
 #   in milestone K, or null when counts.sh fails), and tokens and seconds (from the builder's JSON output, or null).
 #   A value that isn't a finite number, such as infinity or NaN, is null. Output that fails to parse as JSON, for any
 #   reason, such as nesting too deep for the parser, isn't JSON: the gate comes from it as text, and the run's line
-#   is written.
+#   is written. If python3 can't read the output at all, the line is written as for empty output.
 # Settings from the environment:
 #   BENCH_BUILDER  the builder command, split on white space: "claude -p --output-format json" if unset or empty.
 #   BENCH_PROMPT   the prompt, as above. A variant's env: line can set it, and BENCH_BUILDER.
@@ -272,7 +272,12 @@ for n in "${issues[@]}"; do
       "${cmd[@]}" "$prompt" < /dev/null > "$tmp/builder.out"
     ) || echo "bench/run.sh: the builder exited $? for issue $n, run $r" >&2
     counts "$d" "$k" "$new" > "$tmp/counts"
-    py result "$variant" "$n" "$r" "$tmp/builder.out" "$tmp/counts" >> "$results" \
-      || die 2 "can't write $results"
+    # If python3 can't read the builder's output at all, such as when it crashes on it, the line is written as for
+    # empty output, and the next runs go on.
+    py result "$variant" "$n" "$r" "$tmp/builder.out" "$tmp/counts" > "$tmp/line" 2> "$tmp/line.err" || {
+      echo "bench/run.sh: can't read the builder's output for issue $n, run $r: $(tail -n 1 "$tmp/line.err")" >&2
+      py result "$variant" "$n" "$r" /dev/null "$tmp/counts" > "$tmp/line"
+    } || die 2 "can't write the line of issue $n, run $r"
+    cat "$tmp/line" >> "$results" || die 2 "can't write $results"
   done
 done
