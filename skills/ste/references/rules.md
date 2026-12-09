@@ -18,7 +18,7 @@ It has three parts:
 
 - Use an approved word only in its approved meaning and part of speech.
 - One word has one meaning. Don't rely on context to choose between senses.
-- Prefer the plain, common word to a formal or rare one.
+- Use the plain, common word, not a formal or rare one.
 - Use a verb for an action, not a noun made from that verb (Rule 3.7).
 - Don't make a phrasal verb from a verb and a preposition (Rule 9.3). The parts don't predict the meaning.
 

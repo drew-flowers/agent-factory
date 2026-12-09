@@ -39,10 +39,10 @@ Report: $ARGUMENTS
    none
    ```
 
-   Criteria follow `/shape`'s rules: observable from outside, pass or fail without opinion. Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
+   Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
 5. **Place it.**
    - The broken issue's milestone is still open (being built or in review): file it in that milestone, `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --type bug --milestone <milestone number> --risk <level> "<issue title>" < <file>`.
    - Otherwise: file it with no milestone, so its PR targets the trunk: the same command without `--milestone`.
 
-   The command gives the issue the labels `factory:ready`, `type:bug` and `risk:<level>`, makes the label `type:bug` if the repo lacks it, and prints the issue's number.
+   The command prints the issue's number.
 6. **Tell the owner** what you filed, the line it breaks, and how it'll be built: `/work-issue <N>` now, or the next `/loop /run-milestone <M>` if it's in a milestone. A milestone already in review needs the loop run again, which updates its PR.
