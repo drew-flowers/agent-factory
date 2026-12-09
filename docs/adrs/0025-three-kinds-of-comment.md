@@ -35,4 +35,4 @@ The owner chose the three kinds ("exactly the result I was looking for"), the fi
 
 ## Status
 
-Accepted.
+Accepted. ADR 0034 removes ADR pointers from shipped files.

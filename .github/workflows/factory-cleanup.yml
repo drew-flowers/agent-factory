@@ -2,7 +2,7 @@
 # this repo, it deletes that branch, removes factory:review, factory:in-progress and factory:needs-human from issue
 # <N>, and closes issue <N> when the PR merged into a branch that isn't the default branch. For any merged PR, it
 # deletes the old branches acceptance/<N> and acceptance/<N>.<k> whose issue is closed. It never touches a tag.
-# Cloud sessions can't delete branches, so this workflow does: ADR 0005.
+# Cloud sessions can't delete branches, so this workflow does.
 name: factory-cleanup
 on:
   pull_request_target:

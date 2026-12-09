@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print the trunk: the branch the factory merges work into. It's the branch that BASE_BRANCH names in
-# .factory/config on the default branch, or the default branch itself when nothing is set there. See ADR 0002.
+# .factory/config on the default branch, or the default branch itself when nothing is set there.
 # Reads origin, not the local copy, so a stale clone still gets today's answer. Works from any folder
 # of a clone or a worktree.
 #   trunk.sh

@@ -12,12 +12,14 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
 ## Workflow
 
-1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and only the docs the issue needs.
+1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and only the docs the issue needs. Then read the review rubric from the base too: `bash ${CLAUDE_SKILL_DIR}/tools/review.sh <base>` prints the base's `REVIEW.md`. When it exits 0 and prints nothing, the base has none: use `${CLAUDE_SKILL_DIR}/../shape/templates/REVIEW.md`. When it exits with another status, post no verdict, and return the reason that it printed. Judge by that rubric, never by the `REVIEW.md` of the PR's head.
 2. **Check out the PR's exact commit:** `git fetch --tags origin "+refs/pull/<PR>/head:refs/factory/pr-<PR>" && git switch --detach refs/factory/pr-<PR>`, then record `git rev-parse HEAD`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
-4. **Test each acceptance criterion.** Find evidence that it holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round: bytes that aren't valid UTF-8, NUL and control characters, whitespace, signs, leading zeros, decimals, overflow, an unreadable file. Report every failure you find, not just the first, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
+4. **Test each acceptance criterion.** If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says, and not by the rest of this step. For any other issue, find evidence that each criterion holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric from step 1 as the project's `REVIEW.md`. Report every failure that you find, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
-   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from, and fail the PR if they pass there or don't build. Only lock tags on origin count (ADR 0015), so fetch them into refs of your own, and list the amendments by their plain names, such as `acceptance/<N>.1`:
+   A property criterion ("for every <input> in <class>, <rule> holds") needs a test that generates inputs from that class with a fixed seed. If the criterion names a seed, the test uses it. The test also covers each edge that the criterion names. Read how the test seeds its generator, and find the default of that generator. A generator with no seed, or with a seed from the time, the process or another value that changes between runs, checks other inputs on each run. Then a failure doesn't repeat. That's a fail finding with the cause `test`, even when the test passes. A budget criterion's test is weak unless it keeps what step 2 of `work-issue` gives a budget criterion in `ACCEPTANCE_DIR`.
+
+   For a `type:bug` issue, also show the bug was real. Run the locked tests against the base the PR started from. The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has. That tag could be stale, or someone could have made it here by hand. So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
 
    ```bash
    git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
@@ -32,8 +34,8 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    bash .factory/check.sh /tmp/base-<PR>; git worktree remove --force /tmp/base-<PR>
    ```
 
-   The failures should be the new tests' assertions, showing the symptom in the issue's Reproduction.
-5. **Judge any amended tests.** The tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has (ADR 0015). So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
+   Fail the PR unless the check fails there, and each failure is an assertion of a new test that shows the symptom in the issue's Reproduction.
+5. **Judge any amended tests.** For an issue with no lock, skip this step. Fetch origin's lock tags and list the amendments, as step 4 says for them:
 
    ```bash
    git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
@@ -41,25 +43,26 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    ```
 
    For each amendment `<k>`, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
-6. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness only: bugs, missed failure cases, changes outside the issue. Skip style. A reviewer told to find problems always finds something, and fixing every remark adds needless code. Report only what would make the product wrong.
-7. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
+6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness only, and judge it by the rubric from step 1. Report only what the rubric counts as a finding.
+8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
    factory-verdict: <pass|fail|human> <full-commit-sha> <lock>
    ```
 
-   `<lock>` is the newest lock on origin that you judged: the latest amendment from step 5, or `acceptance/<N>` if there is none.
+   `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, `<lock>` is `none`.
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line.
 
    - **pass**: every criterion is proven and nothing blocks it.
-   - **fail**: a criterion isn't met, or there's a real bug. Say exactly what's wrong.
-   - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel. Say what a person should check.
+   - **fail**: a criterion isn't met, a step above gives a fail finding, or the rubric counts a fault as a finding. Say exactly what's wrong, as the rubric asks of a finding.
+   - **human**: it may be fine, but you can't prove it, for example when it depends on taste or feel, when you suspect a fault that no command or test shows, or when the issue has a human check. List each check that a person must make, and what they must see.
 
    A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
 
    - `criterion`: the criterion was unclear or wrong.
-   - `test`: a locked test was wrong or weak.
+   - `test`: a locked test or a lazy-reading case was wrong or weak.
    - `check`: a tool could have caught it, such as a compiler setting, an analyzer rule or a step in the check.
    - `code`: a plain fault in the code.
    - `tooling`: CI or the environment.
@@ -68,6 +71,25 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    Post with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`.
 
-8. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
+9. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
 
 When you can't prove a criterion, the answer is `human`, never `pass`. The gate may merge on your word with nobody reading the code.
+
+## Skill text
+
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Take the changed parts from the diff. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
+
+- Judge each finding of your run. Read the words that it quotes against the standard that it names, and against the builder's reason if the PR body quotes the finding. The finding stands when the words break the standard as the finding says.
+- Each finding that stands is a fail finding, with the cause `code`, because the skill's text is the product.
+- For each finding that you judge false, the comment quotes the finding and gives your reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
+- A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
+- When `audit.sh` exits 2, post no verdict. Return that `audit.sh` exited 2, and the reason that it printed: the issue waits.
+
+## An issue with no lock
+
+A lazy reading names a case, as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Nothing locks the cases, so you judge them, as step 5 judges an amended test.
+
+- **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case.
+- **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
+
+Then record the verdict as step 8 says, with `none` as its lock.

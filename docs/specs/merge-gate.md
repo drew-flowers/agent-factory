@@ -4,6 +4,12 @@
 
 ## Intent
 
+### Core
+
+The gate merges a PR only on a pass that something proved. Every locked test ran and passed, CI passed on the PR's head, and a verdict covers the patch that merges. It decides by fixed rules that the PR can't change. The quantity that matters: PRs that merge on an unproven pass, which must be none. The other measure is good PRs that the gate holds back.
+
+### Derived from the core
+
 - No PR merges on a pass that nobody proved: every locked test ran and passed, and CI passed on the PR's head.
 - A PR can't change the rules that judge it.
 - No PR merges round the lock. Only a lock on origin counts, the tests come before the code, and the verdict covers the tests and the patch that merge.
@@ -35,7 +41,7 @@
 
 ### An issue with no lock
 
-An issue that changes only prose has no locked tests. Its criteria are evals and human checks.
+An issue that changes only prose has no locked tests. Its criteria are lazy readings and human checks. See [skill changes](skill-changes.md).
 
 - The gate accepts a PR with no lock only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
 - Every file that the PR changes, adds or removes must be a Markdown file or a file in `EVALS_DIR`. The gate reads `EVALS_DIR` from the trunk's `.factory/config`, as it reads the other settings. No file may be in `ACCEPTANCE_DIR`. Any other file makes the gate refuse, and the reason names the file and says that the issue needs locked tests. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default.
@@ -64,7 +70,7 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The issue isn't `risk:low`, or is `risk:high`.
 - The PR touches a path that matches `PROTECTED`.
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
-- The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE`.
+- The PR changes more lines than `MAX_LINES`, not counting paths that match `IGNORE_SIZE` or files in `ACCEPTANCE_DIR`. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
 - The PR adds a line that matches `SUPPRESSIONS`, a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. An empty `SUPPRESSIONS` turns this rule off. See [rules](rules.md).
 - The PR adds a Markdown file outside `DOCS_DIR` and `EVALS_DIR`. A changed Markdown file doesn't count.
 - The PR's issue has no locked tests. See [An issue with no lock](#an-issue-with-no-lock).
@@ -80,4 +86,4 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - Telling the verifier's verdict from one that someone else posted.
 - Waiting for CI. The builder does that.
 - Code that a builder wrote before the tests but didn't commit. The gate reads only the history.
-- A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).
+- A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. The factory spends effort on a guard in proportion to the evidence of the fault, as [the factory](factory.md) says. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).

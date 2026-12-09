@@ -4,7 +4,12 @@ Jobs that run on a set cadence, or every N issues, in a repo that uses the facto
 
 ## Intent
 
-- The factory looks after itself between builds: it finds drift, duplication and stale work without the owner asking.
+### Core
+
+The factory looks after itself between builds. Jobs on a cadence find drift, duplication and stale work, and propose a fix through a door that exists. A job never changes what the owner approved. The quantity that matters: drift and stale work that a job finds before a build or the owner finds it. The other measure is the owner's time on proposals that were not worth it.
+
+### Derived from the core
+
 - A job never changes what the owner approved. It observes, measures and proposes.
 
 ## Behaviour

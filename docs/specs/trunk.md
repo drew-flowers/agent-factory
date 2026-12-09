@@ -4,6 +4,12 @@ The trunk is the branch the factory merges work into. The factory cuts milestone
 
 ## Intent
 
+### Core
+
+The factory merges work into the branch that the project calls its trunk, so a develop flow works as well as a flow into main. The quantity that matters: the settings that a project needs for its branching. That is none for its default branch, and one for a develop flow.
+
+### Derived from the core
+
 - A project that merges into a develop branch, and releases develop to main later, works as well as one that merges into main.
 - A project that uses its default branch needs no setting.
 

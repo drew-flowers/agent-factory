@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# decision.sh <issue>: print the owner's decision on an escalated issue (ADR 0022).
+# decision.sh <issue>: print the owner's decision on an escalated issue.
 # An escalation is a comment on the issue whose body starts with "factory-escalation:". A decision is a comment
 # whose body starts with "factory-decision:", from an author with write access: the permission write, maintain or
 # admin on the repo. The mark must be the comment's first bytes, so a quote of it, or text before it, doesn't count.

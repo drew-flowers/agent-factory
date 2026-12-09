@@ -80,22 +80,48 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - The check runs its tests in parallel, so the macOS job takes less time. (#163)
    - `FACTORY_PARALLEL` overrides `PARALLEL`, so the owner changes it without a PR. (#164)
    Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt". Comments in the tests, and comments after code on the same line.
-9. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
+9. **From intent to the best version**: done when the factory's discovery and specification draw out what the owner means. They also set up builders to build the best version of it. [Flora.Hopper](https://github.com/drew-flowers/flora.hopper) is the proof. It is the owner's endless-runner game, in the spirit of Chrome's offline dinosaur game. Its reaction window is the time between the moment an obstacle becomes visible and the last moment that the player can jump:
+   - The new `/shape` reads Hopper's code, spec and history, and plays Hopper back as a test of how fast the player reacts.
+   - It derives the jump, the rock sizes, the speed ramp and the gap between obstacles from the reaction window, each with its reasoning.
+   - Before anyone plays, it finds the fault that Hopper's first milestone found only in play. The frog stayed in the air far longer than a jump needed.
+   - The factory builds Hopper's next milestone from that design, and the owner plays the result.
+   - The new `/shape` gives every spec of this repo a Core, before `run-milestone` opens the milestone PR. The owner judges whether each playback starts from the purpose. These specs are the cases that the method wasn't designed from.
    Scope:
-   - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
-   - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
-   - The verifier runs on a different model from the builder. (#99)
-   - Tests of a skill's text prove its rule, not only a phrase. Undoing a hunk of the text shows a test that only matches a phrase. (#102)
-10. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+   - Every design starts from a purpose chain. `/shape` researches before it asks, plays the chain back, and asks one question at a time, from the top. A small change's playback is one line. See [design](specs/design.md).
+   - Each spec gets a Core and a Derived section.
+   - `/shape` offers a more ambitious version when the purpose calls for one.
+   - Property, budget and differential criteria, beside the example criterion.
+   - A lazy reading in place of tests that find a phrase in a skill. `audit.sh` reads the changed text, by its letter only, against the standards for editing skills and a named case. The builder and the verifier run it on the skill text of every PR. An issue that changes only prose has no lock, and the gate sends it to the owner. The factory stops using evals. See [skill changes](specs/skill-changes.md).
+   - Every skill's text passes the audit once, including the traps that the lab found.
+   - Issues sized by behaviour. The gate doesn't count the locked tests towards `MAX_LINES`. The builder implements what the criteria require, with the design that it would want to maintain. The list of hostile inputs moves out of the generic skills.
+   - Each question and each escalation names the link of the chain that it is about. It also says why the intent and sound technical principles don't settle it.
+   - CI splits the tests across several jobs on each system, so a PR waits less for CI.
+   - `land.sh` runs the wait for CI, the verifier and the gate. Scripts make the GitHub calls of `shape` and `bug`.
+   - One review rubric, `REVIEW.md`, for the verifier and for `/code-review`.
+   - Each queue issue records its source. Each rule that compensates for a model records its reason. A harness builds closed issues again without the rule, and measures whether the rule still earns its place.
+   - Principles that settle decisions, each a skill that triggers in its situation: the owner's guiding principle and seven more. Builders and `/shape` decide by them, and cite one where it changed a choice. An escalation lists the principles that it considered. The milestone PR counts the citations, and the escalations that a principle would have settled. See [ADR 0035](adrs/0035-principles-are-skills.md).
+   - Shipped files name nothing that only this repo has, such as an ADR. A rule of this repo enforces it. See [ADR 0034](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+   - `bug` quotes the line of the Core that a bug breaks. `lab` takes a derived number that depends on feel or on human limits.
+   Before it starts:
+   - The owner retires the tests that pin a skill's wording. See [ADR 0027](adrs/0027-wording-pins-expire.md).
+   - Hopper moves to the current factory, and its check runs in a cloud session. The owner runs that work in Hopper's repo, with the factory.
+   Not: game development skills in this repo. Removing a rule with no result from the harness.
+10. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
+    Scope:
+    - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
+    - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
+    - The verifier runs on a different model from the builder. (#99)
+    - The principles are measured, and they grow and shrink. A decision of the owner's that recurs, and that no principle covers, becomes a candidate principle. Each principle has a lazy-reading case in which it changes what the agent does, and a result from the harness with and without the skill. A principle that earns nothing is removed. This repo adds principle skills of its own, drawn from its ADRs, in `.claude/skills/`. (#240)
+11. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-11. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+12. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
     - `trunk.sh` names the trunk in a new repo before its first push.
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
-12. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+13. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

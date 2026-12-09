@@ -4,21 +4,30 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ## Intent
 
+### Core
+
+The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The other measure is how often the owner must step in between.
+
+### Derived from the core
+
+- A criterion is a promise that the gate enforces on every later PR. So the factory promises only what the owner wants kept for good. It spends effort on a guard in proportion to the evidence of the fault.
 - The owner approves the design and the criteria, and reviews the result. Everything between those two points runs without the owner.
 - The owner can run every step from a phone, in a Claude Code cloud session, given an environment that supports it. A step that needs the owner's own computer is a fault.
 - A guard against a wrong workflow must not make the right workflow harder. When closing a hole would cost the right workflow more than the hole costs, the factory leaves the hole open.
 - The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
 - The factory keeps changing as models and good practice change, so nothing in it is final.
 - The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
+- The right decisions follow from the overall intent, and from sound technical principles and architecture. The principle skills name them. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
+- The factory's milestones are ambitious. A milestone's outcome is something that the owner can try.
 
 ## Behaviour
 
 ### Roles
 
-- **`/shape`** turns what the owner wants into an agreed design (gate 1), and records it in the docs. Then it splits it into issues with testable criteria and a risk label (gate 2).
+- **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner.
-- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code.
-- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict.
+- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
+- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
 
@@ -42,7 +51,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 ### The queue
 
 - An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
-- An agent files a problem it notices as a queue issue, without asking the owner.
+- An agent files a problem it notices as a queue issue, without asking the owner. The issue records its source: a real run, a probe or a reading. `/shape` ranks evidence from real runs first. See [ADR 0031](../adrs/0031-measure-a-rule-before-removing-it.md).
 - `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
 
 ### The flow
@@ -52,9 +61,21 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
 4. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
+### Principles
+
+- A principle settles a decision that the criteria and the docs leave open. Each principle is a skill of the plugin. Its description starts with `Principle:` and says when it applies, so it triggers in that situation. See [ADR 0035](../adrs/0035-principles-are-skills.md).
+- Precedence, from the first: the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:`. Then the specs and the ADRs, then the skill's steps and `REVIEW.md`. Then the principles, and last the agent's taste. A principle never changes what a criterion means.
+- An agent cites a principle only where it changed a choice: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. The verifier uses only `test-behavior-not-implementation`, to find a weak test.
+- A project can add its own principle skills in `.claude/skills/`. Nothing protects the principles: a project adds or removes skills, and the factory changes a principle through an issue.
+
+### What ships
+
+- The plugin ships everything under `skills/`. An agent reads those files in another project's repo. So a shipped file names nothing that only this repo has: no ADR number, and no file of this repo's `docs/` that `setup.sh` doesn't install. A rule of this repo, `.factory/rules/shipped.sh`, enforces it. See [ADR 0034](../adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+- This repo's own sessions load the plugin from the checkout. So this repo uses its skills, the principle skills included, as another project does.
+
 ### Escalations
 
-- A builder escalates when it is stuck or the issue is wrong. It posts a comment on the issue that starts with `factory-escalation:`, adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
+- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and the principles don't settle it. It posts a comment on the issue that starts with `factory-escalation:`. The comment has a `factory-considered:` line, which names the principles that the builder considered and says why none settles the question. It adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
 - The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.
@@ -68,6 +89,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
   - `code`: a plain fault in the code.
   - `tooling`: CI or the environment.
 - When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
+- The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and the name of a principle skill: in the plugin, or in the project's `.claude/skills/`.
 - A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md).
 
 ### Settings

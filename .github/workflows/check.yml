@@ -1,5 +1,5 @@
 # Runs the project's verification command, .factory/check.sh, on Linux, and on macOS with its own bash 3.2,
-# /bin/bash, first on PATH.
+# /bin/bash, first on PATH. Each system splits the tests across jobs that run at once, one share each.
 name: check
 on:
   pull_request:
@@ -7,15 +7,27 @@ on:
     branches: [master, "milestone-*"]
 jobs:
   check:
+    name: check (${{ matrix.share }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - name: Install shellcheck
         run: pipx install shellcheck-py
       - name: Run the check
+        env:
+          FACTORY_CHECK_SHARD: ${{ matrix.share }}/2
         run: .factory/check.sh .
   check-macos:
+    name: check-macos (${{ matrix.share }}/4)
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - name: Install shellcheck
@@ -28,6 +40,8 @@ jobs:
           PATH="$RUNNER_TEMP/bash32:$PATH" bash --version | tee "$RUNNER_TEMP/bash-version"
           grep -qF 'version 3.2' "$RUNNER_TEMP/bash-version"
       - name: Run the check
+        env:
+          FACTORY_CHECK_SHARD: ${{ matrix.share }}/4
         run: |
           bash --version | head -1
           .factory/check.sh .

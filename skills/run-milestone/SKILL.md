@@ -10,7 +10,7 @@ The owner designs and reviews deliverables. You do the coordination in between, 
 
 Each run handles one batch of issues, so it can resume after a crash and is suited to `/loop /run-milestone <M>`. Under `/loop`, run again straight away until a stop below says to end the loop.
 
-A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environment (`printenv FACTORY_PARALLEL`) to a whole number of 1 or more, use it as `<P>`. Otherwise use `PARALLEL` from `.factory/config`, and with neither, use 1. A run ignores `FACTORY_PARALLEL` with any other value, such as `0`, `-2`, `2.5` or `two`, and tells the owner which value it used instead. Only the batch size comes from the environment: the gate never reads `FACTORY_PARALLEL` (ADR 0024).
+A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environment (`printenv FACTORY_PARALLEL`) to a whole number of 1 or more, use it as `<P>`. Otherwise use `PARALLEL` from `.factory/config`, and with neither, use 1. A run ignores `FACTORY_PARALLEL` with any other value, such as `0`, `-2`, `2.5` or `two`, and tells the owner which value it used instead. Only the batch size comes from the environment: the gate never reads `FACTORY_PARALLEL`. A setting that the gate reads comes only from the trunk, where a PR can't change it.
 
 ## Each run
 
@@ -43,18 +43,21 @@ A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environm
 
 Builders work in parallel, each in its own checkout. You verify and gate one PR at a time, because the verifier needs its own fresh context and each merge moves the branch the next PR has to sit on.
 
-1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. For an issue with a decision, the brief also holds the escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
+1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
 2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Then invoke `verify-pr` with it, in this session. If CI failed, give the PR back to a fresh builder instead, as for a fail.
-   - **Pass or `human`:** a `human` verdict goes to the gate, as a pass does. Run `ci-wait.sh <PR>`, then `merge-gate.sh <PR>`. If the gate says `CI still running`, run `ci-wait.sh` and then the gate again. If it says the branch is behind, rebase it in its worktree (`git rebase origin/milestone-<M>`, then `git push --force-with-lease`) and run the gate again. A rebase that leaves the patch unchanged keeps the verdict; the gate says so. If the patch changed, verify it again. If the rebase conflicts, abort it and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
-   - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. `work-issue`'s rules on converging and escalating still decide when to stop: four failed rounds, a finding that comes back, or a fix that would reinterpret a criterion.
+   - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says. Do the rebase and the push of `LAND: BEHIND` in the branch's worktree. You never fix the work yourself, so on these cases, act as follows:
+     - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line.
+     - `LAND: BEHIND`, and the rebase conflicts: abort the rebase, and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
+     - `LAND: NEEDS OWNER`: the issue waits for the owner, as for an escalation.
+   - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. Step 6 of `work-issue` says when the rounds stop.
    - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
 3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
 
-Never write to a builder's branch except to rebase it as above, and never fix code yourself: the builder and the verifier stay separate.
+Never write to a builder's branch except to rebase it and push it on `LAND: BEHIND`, as above, and never fix code yourself: the builder and the verifier stay separate.
 
 ## Problems you notice
 
-File a problem you notice as an issue labelled `factory:needs-refinement`, without asking the owner. `/shape` designs it later, so it never goes in the milestone PR. Create it with `gh api "repos/{owner}/{repo}/issues" -f title="<the problem>" -f body="<what you saw, and where>" -f 'labels[]=factory:needs-refinement'`.
+File a problem you notice as a queue issue, as [work-issue's Problems you notice](../work-issue/SKILL.md#problems-you-notice) says. `/shape` designs it later, so it never goes in the milestone PR.
 
 ## When nothing is left to pick
 
@@ -76,8 +79,7 @@ File a problem you notice as an issue labelled `factory:needs-refinement`, witho
    - #13 <title>: merged, flagged
 
    ## Flags
-   What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment:
-   risk:high work, `human` verdicts, protected paths, oversized PRs.
+   What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment.
 
    ## Counts
    The output of counts.sh.
@@ -85,7 +87,7 @@ File a problem you notice as an issue labelled `factory:needs-refinement`, witho
    check: pass
    ```
 
-   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is. It counts each issue's fail verdicts, amendments, escalations and causes. It files a queue issue for a cause other than `code` that two issues share, once for each cause and milestone (ADR 0026). Exit 2 means it couldn't reach GitHub: run it again.
+   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is. Exit 2 means it couldn't reach GitHub: run it again.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 

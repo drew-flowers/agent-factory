@@ -1,0 +1,32 @@
+rule: ste lists what machine-written English does
+file: skills/ste/SKILL.md
+reason: no recorded reason
+env:
+diff --git a/skills/ste/SKILL.md b/skills/ste/SKILL.md
+--- a/skills/ste/SKILL.md
++++ b/skills/ste/SKILL.md
+@@ -89,15 +89,6 @@ Use the simple tenses: "we received the report", not "we have received the repor
+ 
+ Before you rewrite, look for these habits. You can point at the exact words that show each one.
+ 
+-### What machine-written English does
+-
+-1. **Synonym rotation.** One thing gets several names ("the user", "the customer", "the client"). Choose one name.
+-2. **Hedge stacks.** Qualifiers pile up until the sentence claims nothing: "it is important to note that this may potentially help to improve". State the claim with its one real hedge, or remove the sentence.
+-3. **Nominalisation.** An action frozen into a noun: "perform an analysis of", "provides assistance to". Use the verb.
+-4. **Quality claims.** Seamless, robust, powerful, effortless. Remove the word, or give the measurement.
+-5. **Run-ons.** Several ideas joined by semicolons, em dashes or "and". One idea per sentence.
+-6. **Soft phrasal verbs.** Spin up, reach out, dive into. Use the plain verb: start, contact, read.
+-
+ ### What a long session does
+ 
+ In your own text, fix each of these, because you know what was meant. In text from a session you didn't see, you can't know what a label stood for or who decided a thing. Quote the words and ask.
+@@ -114,7 +105,7 @@ In your own text, fix each of these, because you know what was meant. In text fr
+ 
+ 1. **Name the reader and pick the mode.** Know what the reader has seen: this text and the files it names, nothing more.
+ 2. **Read the text once for meaning.** List what it must still say afterwards: each fact, condition, number and scope limit, and who decided each thing.
+-3. **Scan** it against the rules and both lists. If `python3` is installed, run the [linter](#linter) for a mechanical first pass.
++3. **Scan** it against the rules and the list. If `python3` is installed, run the [linter](#linter) for a mechanical first pass.
+ 4. **Rewrite each flagged sentence** and keep the meaning exact.
+    - Keep each hedge at its strength. "May have failed" doesn't become "failed", and "I assumed CSV" doesn't become "the export is CSV".
+    - Add no fact. A rewrite that supplies a cause, a number or a decision the source didn't state is a different claim. The source is the whole text, so "7 days" in one section can replace "after a while" in another.

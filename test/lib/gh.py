@@ -22,13 +22,17 @@ State:
                 GET issues filters by ?state= (open, closed or all), ?labels=a,b and ?milestone= (a number, * or
                 none); POST issues makes one. Neither adds a label to the repo's labels.
                 GET pulls lists the pulls, newest first, filtered by ?state= (open, closed or all), ?head=owner:ref
-                and ?base=.
+                and ?base=. A merged PR also has "merged_at", as GitHub lists it.
+                "files": [{"filename", "status", "additions", "deletions", "changes"}] is what
+                GET pulls/<n>/files lists, paged. Missing: none.
 
 -F name=@- reads the value from standard input, as gh does.
   comments["7"] [{"id", "body"}]   issue and PR comments share GitHub's number space
   labels["x"]   {"name", "color", "description"}   the repo's labels
   check_runs["<sha>"]  [{"name", "status", "conclusion"}]   check runs on a commit. GET commits/<sha>/check-runs
                 answers {"total_count", "check_runs": [...]}, paged as GitHub pages it.
+  milestones["3"]  {"number", "title", "description", "state": "open" | "closed"}   POST milestones makes one,
+                PATCH milestones/<n> changes its state, title or description.
   workflows     [{"id", "name", "path", "state"}]   the repo's GitHub Actions workflows; state is "active" or
                 disabled_manually, disabled_inactivity or disabled_fork. GET actions/workflows answers
                 {"total_count", "workflows": [...]}, paged. Missing: none, as in a repo with no CI.
@@ -220,6 +224,9 @@ def handle(s, method, path, fields, page_no):
     if (mm := re.fullmatch(r"pulls/(\d+)", rest)) and method == "GET":
         pr = s["pulls"].get(mm.group(1)) or _404(rest)
         return pr, False
+    if (mm := re.fullmatch(r"pulls/(\d+)/files", rest)) and method == "GET":
+        pr = s["pulls"].get(mm.group(1)) or _404(rest)
+        return pr.get("files", []), True
     if (mm := re.fullmatch(r"pulls/(\d+)/merge", rest)) and method == "PUT":
         pr = s["pulls"].get(mm.group(1)) or _404(rest)
         if pr.get("state") != "open":
@@ -227,6 +234,7 @@ def handle(s, method, path, fields, page_no):
         if "sha" in fields and fields["sha"] != pr["head"]["sha"]:
             raise HTTPError(409, "Head branch was modified. Review and try the merge again.")
         pr["merged"] = True
+        pr["merged_at"] = "2026-01-01T00:00:00Z"
         pr["state"] = "closed"
         pr["merge_method"] = fields.get("merge_method", "merge")
         pr["merge_sha_requested"] = fields.get("sha")
@@ -296,6 +304,18 @@ def handle(s, method, path, fields, page_no):
             lst.append(c)
             run_actions(s, n, c)
             return c, False
+    if rest == "milestones" and method == "POST":
+        ms = s.setdefault("milestones", {})
+        n = 1 + max([int(k) for k in ms] or [0])
+        ms[str(n)] = {"number": n, "title": fields.get("title", ""), "description": fields.get("description", ""),
+                      "state": "open"}
+        return ms[str(n)], False
+    if (mm := re.fullmatch(r"milestones/(\d+)", rest)) and method == "PATCH":
+        m = s.get("milestones", {}).get(mm.group(1)) or _404(rest)
+        for k in ("state", "title", "description"):
+            if k in fields:
+                m[k] = fields[k]
+        return m, False
     if rest == "labels":
         if method == "GET":
             return list(s["labels"].values()), True
