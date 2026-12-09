@@ -10,9 +10,10 @@ So the cost is in the form of this repo's tests, not in the number of the factor
 
 - The factory's rules for locked tests don't change for any repo. The gate and CI run every test.
 - This repo's tests become cheap in one pass. The pass removes the probes, the duplicates and the obsolete tests. It joins the cases of one rule into one test that shares its fixture, or into a table test of a pure decision. Every assertion stays. It replaces real sleeps and the check's slow steps in tests with stubs.
-- `FACTORY_CHECK_TESTS=off` makes this repo's check skip its tests on a local run, so the owner can check a change in seconds on Windows. The gate, `lock-tests.sh` and the verifier unset it, as the gate unsets `FACTORY_CHECK_SHARD`. The template of the check that ships doesn't change, because each project writes its own check.
+- The pass becomes standing rules for this repo's tests: one fixture for each rule, no real sleeps, and no probes, duplicates or obsolete tests. The verifier judges new tests by them, from this repo's `REVIEW.md`, and a ban refuses a real sleep.
+- `FACTORY_CHECK_TESTS=off` makes this repo's check skip its tests on a local run, so the owner can check a change in seconds on Windows. The gate and `lock-tests.sh` unset it, as the check unsets `FACTORY_CHECK_SHARD` for its tests. The template of the check that ships doesn't change, because each project writes its own check.
 
-The owner decided to keep the factory's rules for tests, to make this repo's tests cheap, and to add the filter. The agent designed the details.
+The owner decided to keep the factory's rules for tests, to make this repo's tests cheap, to keep the pass's rules for good, and to add the filter. The agent designed the details.
 
 ## Options rejected
 

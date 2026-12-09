@@ -109,7 +109,8 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
 10. **Cheap tests, the same promises**: done when the owner can run this repo's check on Windows. Every rule that a test covers today still has a test. The gate and CI run every test, and the factory's rules for tests are the same for every repo.
     Scope:
     - One pass over this repo's tests. It removes the probes, the duplicates and the obsolete tests. It joins the cases of one rule into one test that shares its fixture, or into a table test, and keeps every assertion. It replaces real sleeps, and the check's slow steps in tests, with stubs. It points the tests of the check's rule handling at the template that ships. See [ADR 0042](adrs/0042-cheap-tests-not-weaker-tests.md).
-    - `FACTORY_CHECK_TESTS=off` skips the tests on a local run. The gate, `lock-tests.sh` and the verifier unset it.
+    - `FACTORY_CHECK_TESTS=off` skips the tests on a local run. The gate and `lock-tests.sh` unset it.
+    - Standing rules for this repo's tests: one fixture for each rule, no real sleeps, and no probes, duplicates or obsolete tests. The verifier judges them from `REVIEW.md`, and a ban refuses a real sleep.
     - Spec bullets for the rules that have tests and no bullet: `ci-wait.sh`, `land.sh`, the refusals of a PR's shape, and `lock-tests.sh --amend`.
     - The harness goes. Real runs decide whether a rule stays. See [ADR 0038](adrs/0038-real-runs-decide-whether-a-rule-stays.md).
     - The test-lock hook judges only the Write and Edit tools. See [ADR 0040](adrs/0040-the-test-lock-hook-judges-only-tools.md).
