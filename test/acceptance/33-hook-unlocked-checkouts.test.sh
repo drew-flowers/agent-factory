@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034 # run_rows, from 33-lib.sh, reads HOOK_ROWS.
 # #33: Given a checkout with no .factory/config, or not on an issue-<N>-... branch, when the Write tool targets
 # a file in ACCEPTANCE_DIR, then the hook exits 0.
 # Each case also tries a Bash redirect, which the hook would block if it judged the checkout as locked, so the
 # test fails if the rule that lets the checkout through is deleted. Each case has the lock tag acceptance/5.
 source "$(dirname "$0")/../lib/factory.sh"
+source "$(dirname "$0")/33-lib.sh"
 fx_repo main on
 
+# try <case>: the hook lets the checkout's Write and Bash redirect through.
 try() {
-  fx_hook Write "$WORK/test/acceptance/5.test.sh"
-  [ "$STATUS" = 0 ] || fail "$1: Write: expected exit 0, got $STATUS"
-  fx_hook Bash "echo 'exit 0' > test/acceptance/5.test.sh"
-  [ "$STATUS" = 0 ] || fail "$1: Bash redirect: expected exit 0, got $STATUS"
+  row 0 Write "$WORK/test/acceptance/5.test.sh"
+  row 0 Bash "echo 'exit 0' > test/acceptance/5.test.sh"
+  ( run_rows ) || { echo "case: $1" >&2; exit 1; }
+  HOOK_ROWS=()
 }
 
 # Not on an issue branch.
