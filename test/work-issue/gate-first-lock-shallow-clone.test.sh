@@ -4,10 +4,11 @@
 # first lock that is on the base, and still refuses one that came after a code commit.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/../acceptance/123-lib.sh"
+fx_repo main on
+fx_issue_branch 5
+fx_save branch
 for c in on-base after-code; do
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    fx_repo main on
-    fx_issue_branch 5
+  ( fx_restore branch
     [ "$c" = on-base ] || code_commit a
     tests_commit; fx_lock_ref tag acceptance/5; code_commit b
     fx_pr_open 5 9

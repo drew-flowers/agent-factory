@@ -6,14 +6,16 @@
 # it would merge without that file. Cases: a changed, an added and a removed file; tool.sh moved into evals/, so
 # the PR removes tool.sh; files in folders whose names only look like EVALS_DIR; a name with .md in it that isn't
 # Markdown; and names with a space and with a character outside ASCII.
+# Each case starts from the saved fixture "branch": the trunk, and the branch with nolock_branch's changes.
 source "$(dirname "$0")/../lib/factory.sh"
+source "$(dirname "$0")/228-lib.sh"
+nolock_repo off
+nolock_branch milestone-2
+fx_save branch
 
 # run_case <path> <setup>: <setup> runs in the clone on the issue branch, and the reason must name <path>.
 run_case() {
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/228-lib.sh"
-    nolock_repo off
-    nolock_branch milestone-2
+  ( fx_restore branch
     (cd "$WORK" && eval "$2") || fail "setup: $2"
     nolock_open milestone-2
     fx_gate 9 --dry-run

@@ -546,3 +546,22 @@ fx_gate_lock_refs() {
   [ -n "$LOCK_REFS" ] && [ "$(grep -c . <<<"$LOCK_REFS")" = 1 ] \
     || fail "expected the gate to fetch origin's lock tags into refs of its own once, got: $LOCK_REFS"
 }
+
+# --- One fixture for each rule (ADR 0042) ---
+
+# fx_save <name>: save every file of the fixture in $FX as <name>: origin, the clone, the fake GitHub's state and
+# log, and the rest. A test builds the fixture for a rule once, saves it, and restores it before each case.
+fx_save() {
+  local snap="$FX/.snap-$1"
+  rm -rf "$snap" && mkdir "$snap" || fail "save $1"
+  (cd "$FX" && find . -mindepth 1 -maxdepth 1 ! -name '.snap-*' -exec cp -a {} "$snap/" \;) || fail "save $1"
+}
+
+# fx_restore <name>: put back the fixture that fx_save <name> saved, and remove what a case added since. Shell
+# variables, such as BRANCH and HEAD_SHA, are the test's to keep.
+fx_restore() {
+  local snap="$FX/.snap-$1"
+  [ -d "$snap" ] || fail "no saved fixture $1"
+  (cd "$FX" && find . -mindepth 1 -maxdepth 1 ! -name '.snap-*' -exec rm -rf {} + && cp -a "$snap/." .) \
+    || fail "restore $1"
+}

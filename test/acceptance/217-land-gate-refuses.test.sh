@@ -8,6 +8,8 @@
 # tail of a failed check, aren't reasons, even when they start with "- ".
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/217-lib.sh"
+land_repo
+fx_save land
 BEHIND="- branch is behind milestone-9: rebase it"
 NOVERDICT="- no verdict for 0123456789abcdef0123456789abcdef01234567: run verify-pr"
 NOLOCK="- the verdict names no lock: run verify-pr"
@@ -18,16 +20,25 @@ NOTALOCK="- the verdict judged acceptance/7, which isn't a lock of issue #5 on o
 one() {
   local want="$1" code="$2" reason
   shift 2
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/217-lib.sh"
-    land_repo
-    play gate 1 1 "GATE: NOT READY" "$@"
+  fx_restore land
+  ( play gate 1 1 "GATE: NOT READY" "$@"
     land 9
     expect_status "$code"
     expect_result "$want"
     for reason in "$@"; do expect_line "$reason"; done
     expect_calls "ci 9;gate 9;"
   ) || { echo "with the reasons: $*" >&2; exit 1; }
+}
+# refused <status> <gate's line>...: the gate stops with the status and prints the lines, and land.sh says REFUSED.
+refused() {
+  local rc="$1"
+  shift
+  fx_restore land
+  ( play gate 1 "$rc" "$@"
+    land 9
+    expect_status 1
+    expect_result REFUSED
+  ) || { echo "with the gate's exit status $rc and output: $*" >&2; exit 1; }
 }
 one BEHIND 5 "$BEHIND"
 one "NEEDS VERDICT" 6 "$NOVERDICT"
@@ -49,52 +60,21 @@ for other in "- verifier said: fail" "- CI failed: check (failure)" "- locked te
   one REFUSED 1 "$other" "$BEHIND" "$NOVERDICT"
 done
 # A line under the header that isn't a reason is a refusal that land.sh can't sort.
-( source "$(dirname "$0")/../lib/factory.sh"
-  source "$(dirname "$0")/217-lib.sh"
-  land_repo
-  play gate 1 1 "GATE: NOT READY" "$BEHIND" "something else"
-  land 9
-  expect_status 1
-  expect_result REFUSED
-) || exit 1
+refused 1 "GATE: NOT READY" "$BEHIND" "something else"
 # Lines before the header don't count.
-( source "$(dirname "$0")/../lib/factory.sh"
-  source "$(dirname "$0")/217-lib.sh"
-  land_repo
-  play gate 1 1 "- an old failure of the check" "- locked test changed: x" "GATE: NOT READY" "$BEHIND"
-  land 9
-  expect_status 5
-  expect_result BEHIND
-  expect_line "- an old failure of the check"
-) || exit 1
+fx_restore land
+play gate 1 1 "- an old failure of the check" "- locked test changed: x" "GATE: NOT READY" "$BEHIND"
+land 9
+expect_status 5
+expect_result BEHIND
+expect_line "- an old failure of the check"
 # A refusal with no header, whatever it lists, is one that land.sh can't sort.
 for out in "can't fetch PR 9" "GATE: MERGE NOT FINISHED" "merge failed"; do
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/217-lib.sh"
-    land_repo
-    play gate 1 1 "$out" "- close issue #5" "$BEHIND"
-    land 9
-    expect_status 1
-    expect_result REFUSED
-  ) || { echo "with the gate's output '$out'" >&2; exit 1; }
+  refused 1 "$out" "- close issue #5" "$BEHIND"
 done
 # A header with no reason, and a gate that stops in another way than 0, 1 and 2.
-( source "$(dirname "$0")/../lib/factory.sh"
-  source "$(dirname "$0")/217-lib.sh"
-  land_repo
-  play gate 1 1 "GATE: NOT READY"
-  land 9
-  expect_status 1
-  expect_result REFUSED
-) || exit 1
+refused 1 "GATE: NOT READY"
 for rc in 3 64 127 130; do
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/217-lib.sh"
-    land_repo
-    play gate 1 "$rc" "GATE: NOT READY" "$BEHIND"
-    land 9
-    expect_status 1
-    expect_result REFUSED
-  ) || { echo "with the gate's exit status $rc" >&2; exit 1; }
+  refused "$rc" "GATE: NOT READY" "$BEHIND"
 done
 exit 0

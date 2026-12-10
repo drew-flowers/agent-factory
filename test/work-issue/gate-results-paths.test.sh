@@ -5,8 +5,11 @@
 # - An ACCEPTANCE_TESTS exported by whoever runs the gate doesn't count: only the trunk's config sets it. Here it
 #   would exclude every locked file, and the check reports none, so the gate must refuse.
 source "$(dirname "$0")/../lib/factory.sh"
-( source "$(dirname "$0")/../lib/factory.sh"
-  fx_repo main on
+source "$(dirname "$0")/../acceptance/29-lib.sh"
+fx_repo main on
+keep repo
+
+( use repo
   fx_issue_branch 5
   dir="$WORK/test/acceptance"
   mkdir -p "$dir"
@@ -21,8 +24,7 @@ source "$(dirname "$0")/../lib/factory.sh"
   state_is '.pulls["9"].merged == true'
 ) || { echo "with a locked test named 5-café.test.sh" >&2; exit 1; }
 
-( source "$(dirname "$0")/../lib/factory.sh"
-  fx_repo main on
+( use repo
   fx_check_script main "printf 'pass other\n' > \"\$FACTORY_RESULTS\"; exit 0"
   fx_pr 5 9
   ACCEPTANCE_TESTS='^$' fx_gate 9

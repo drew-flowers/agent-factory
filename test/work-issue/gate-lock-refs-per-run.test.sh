@@ -2,6 +2,7 @@
 # The gate fetches origin's lock tags into refs of its own (#120). Each run uses a new folder of refs, so a ref
 # that someone left in an earlier run's folder can't be in it, and each run deletes its refs when it exits,
 # whether it merges the PR or refuses it.
+# Each case starts from the saved fixture "repo", a repo with AUTO_MERGE on.
 source "$(dirname "$0")/../lib/factory.sh"
 
 # lock_refs: every ref that the clone has under refs/factory/, but the PR's head.
@@ -12,9 +13,11 @@ expect_no_lock_refs() {
   [ -z "$left" ] || fail "the gate left refs behind: $left"
 }
 
+fx_repo main on
+fx_save repo
+
 # A ready PR: a dry run, then a real run that merges.
-( source "$(dirname "$0")/../lib/factory.sh"
-  fx_repo main on
+( fx_restore repo
   fx_pr 5 9
   fx_gate_lock_refs 9 --dry-run
   expect_status 0
@@ -33,8 +36,7 @@ expect_no_lock_refs() {
 ) || { echo "case: a ready PR" >&2; exit 1; }
 
 # A refused PR, with an amendment on origin: the locked test is changed.
-( source "$(dirname "$0")/../lib/factory.sh"
-  fx_repo main on
+( fx_restore repo
   fx_issue_branch 5
   fx_write_test 5 'exit 0 # locked'
   fx_commit_here "Add acceptance tests for #5"
