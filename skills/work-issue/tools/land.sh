@@ -8,7 +8,8 @@
 #   1  REFUSED           ci-wait.sh stopped for another reason, such as a bad setting, or the gate refused for a
 #                        reason that the results below don't cover: read the lines above, and fix that
 #   2  CI FAILED         a run failed, and the lines above give each one's link: fix it, or re-run it if GitHub
-#                        cancelled it before a runner took it. The gate didn't run.
+#                        cancelled it before a runner took it. Or CI didn't start on the head, though it ran on an
+#                        earlier head: push again. The gate didn't run.
 #   3  CI STILL RUNNING  ci-wait.sh stopped waiting: run land.sh again
 #   4  NEEDS OWNER       the gate sends the PR to the owner: report it
 #   5  BEHIND            the branch is behind its base: rebase it, push it, and run land.sh again
@@ -47,7 +48,7 @@ wait_for_ci() {
   run bash "$tools/ci-wait.sh" "$PR"
   case "$rc" in
     0) ;;
-    1) if grep -q '^CI failed: ' "$log"; then result 2 "CI FAILED"; else result 1 REFUSED; fi ;;
+    1) if grep -qE "^CI (failed|didn't start): " "$log"; then result 2 "CI FAILED"; else result 1 REFUSED; fi ;;
     2) result 3 "CI STILL RUNNING" ;;
     *) result 1 REFUSED ;;
   esac

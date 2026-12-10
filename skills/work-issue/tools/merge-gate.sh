@@ -6,6 +6,8 @@
 #   merge-gate.sh <pr> [--dry-run]
 # FACTORY_GATE_RETRY_WAIT: the seconds between tries while GitHub's head of the PR differs from the fetched one.
 # Default 3.
+# A head with no check runs passes the CI rule only when no earlier head of the PR had a workflow run, which it reads
+# as ci-wait.sh does: the runs that GitHub lists for the PR's branch.
 # Exit status: 0 merged (or would merge, or merged already), 1 not ready or a call after the merge failed,
 # 2 ready but needs the owner.
 set -u
@@ -322,6 +324,14 @@ fi
 
 if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
      --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.name)"')"; then
+  if [ -z "$runs" ]; then
+    if ! shas="$(gh api -X GET --paginate "$R/actions/runs" -f branch="$branch" -f per_page=100 \
+         --jq '.workflow_runs[].head_sha')"; then
+      no "can't read the workflow runs of $branch"
+    elif earlier="$(grep -vxF -e "$head" -e "" <<<"$shas" | head -n 1)" && [ -n "$earlier" ]; then
+      no "no CI ran on the head $head, though the earlier head $earlier had CI: push again"
+    fi
+  fi
   while IFS=$'\037' read -r st con name; do
     [ -n "$st" ] || continue
     if [ "$st" != completed ]; then no "CI still running: $name"
