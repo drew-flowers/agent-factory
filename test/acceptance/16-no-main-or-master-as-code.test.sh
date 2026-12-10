@@ -22,19 +22,29 @@ for must in README.md skills/work-issue/SKILL.md skills/shape/templates/config s
   printf '%s\n' "${files[@]}" | grep -qxF "$must" || fail "the checked files don't include $must"
 done
 
+# A word is as grep -w reads one: letters, digits and _.
+names='(^|[^[:alnum:]_])(main|master)([^[:alnum:]_]|$)'
+develop='(^|[^[:alnum:]_])develop([^[:alnum:]_]|$)'
 found=()
+# hit <file> <line number> <code>: add the line to found if the code names main or master as a word.
+hit() {
+  [[ "$3" =~ $names ]] || return 0
+  [[ "${lines[$(($2 - 1))]}" =~ $develop ]] && return 0
+  found+=("$1:$2: ${lines[$(($2 - 1))]}")
+}
 for f in "${files[@]}"; do
+  lines=()
+  while IFS= read -r l || [ -n "$l" ]; do lines+=("$l"); done < "$f"
   case "$f" in
-    *.md) hits="$(md_code "$f" | awk -F'\t' '{ n = $1; sub(/^[^\t]*\t/, ""); print n "\t" $0 }')" ;;
-    *) hits="$(awk '{ print NR "\t" $0 }' "$f")" ;;
+    *.md)
+      last=""
+      while IFS=$'\t' read -r n code; do
+        [ -n "$n" ] && [ "$n" != "$last" ] || continue
+        before=${#found[@]}; hit "$f" "$n" "$code"; [ ${#found[@]} = "$before" ] || last="$n"
+      done < <(md_code "$f")
+      ;;
+    *) for i in "${!lines[@]}"; do hit "$f" "$((i + 1))" "${lines[$i]}"; done ;;
   esac
-  last=""
-  while IFS=$'\t' read -r n code; do
-    [ -n "$n" ] && [ "$n" != "$last" ] || continue
-    grep -qwE 'main|master' <<<"$code" || continue
-    sed -n "${n}p" "$f" | grep -qw develop && continue
-    found+=("$f:$n: $(sed -n "${n}p" "$f")"); last="$n"
-  done <<<"$hits"
 done
 [ ${#found[@]} -eq 0 ] || fail "lines name main or master as code:
 $(printf '%s\n' "${found[@]}")"
