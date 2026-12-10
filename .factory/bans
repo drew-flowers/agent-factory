@@ -18,6 +18,6 @@ ban: (^|[^[:alnum:]_])sed[[:space:]](([^'"|;&]|'[^']*'|"[^"]*")*[^'"|;&$])?['"][
 in: \.sh$
 use: awk, as in `awk '{ gsub(/a/, "\n"); print }'`. BSD sed puts n, not a newline, for \n in a replacement.
 
-ban: (^|[^[:alnum:]_.-])sleep[[:space:]]+['"]?(0*[1-9]|inf)
+ban: ^[[:space:]]*(([^#[:space:]].*)?[^[:alnum:]_.#-])?sleep[[:space:]]+['"]?(0*[1-9]|inf)
 in: ^test/
 use: a short poll, such as `sleep 0.1` in a loop, or a fake `sleep` on PATH. No test sleeps for a second or more (ADR 0042).
