@@ -3,16 +3,17 @@
 # calls that are left. With a lock tag of the issue on origin, or a lock tag of another issue, it flags that only
 # when the tag isn't the issue's.
 source "$(dirname "$0")/../lib/factory.sh"
+source "$(dirname "$0")/../acceptance/228-lib.sh"
+nolock_repo off
+nolock_branch milestone-2
+nolock_open milestone-2
+fx_state '.pulls["9"].merged = true | .pulls["9"].state = "closed"'
+fx_save merged
 
 # run_case <tag or nothing> yes|no: the merged PR, with <tag> on origin, and whether the gate flags no lock.
 run_case() {
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/../acceptance/228-lib.sh"
-    nolock_repo off
-    nolock_branch milestone-2
-    nolock_open milestone-2
-    [ -z "$1" ] || git -C "$WORK" push -q origin "origin/main:refs/tags/$1" 2>/dev/null || fail "setup: push $1"
-    fx_state '.pulls["9"].merged = true | .pulls["9"].state = "closed"'
+  fx_restore merged
+  ( [ -z "$1" ] || git -C "$WORK" push -q origin "origin/main:refs/tags/$1" 2>/dev/null || fail "setup: push $1"
     fx_gate 9
     expect_status 0
     expect_line "GATE: ALREADY MERGED"

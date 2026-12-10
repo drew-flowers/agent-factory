@@ -5,11 +5,12 @@
 # such as 4, 126, 127 and 130. The gate doesn't run. The last case is a real ci-wait.sh with a bad setting.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/217-lib.sh"
+fx_save empty
+land_repo
+fx_save land
 for rc in 1 3 4 64 126 127 130 255; do
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/217-lib.sh"
-    land_repo
-    play ci 1 "$rc" "FACTORY_CI_WAIT must be a whole number of seconds, not: abc"
+  fx_restore land
+  ( play ci 1 "$rc" "FACTORY_CI_WAIT must be a whole number of seconds, not: abc"
     land 9
     expect_status 1
     expect_result REFUSED
@@ -17,6 +18,7 @@ for rc in 1 3 4 64 126 127 130 255; do
     expect_calls "ci 9;"
   ) || { echo "with ci-wait.sh's exit status $rc" >&2; exit 1; }
 done
+fx_restore empty
 fx_repo main off
 fx_pr 5 9
 LAND_DIR="$FX/land"

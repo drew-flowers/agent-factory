@@ -5,19 +5,17 @@
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/217-lib.sh"
 land_repo
+fx_save land
 want=(MERGED REFUSED "CI FAILED" "CI STILL RUNNING" "NEEDS OWNER" BEHIND "NEEDS VERDICT")
 # scenario <ci status> <gate status> <gate line>...: run land.sh with the fakes, and print its code and last line.
 scenario() {
   local ci="$1" gate="$2"
   shift 2
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    source "$(dirname "$0")/217-lib.sh"
-    land_repo
-    play ci 1 "$ci" "CI failed: x (failure) https://example.com/1"
-    [ "$ci" != 0 ] || play gate 1 "$gate" "$@"
-    land 9
-    echo "$STATUS $(tail -n 1 "$OUT")"
-  )
+  fx_restore land
+  play ci 1 "$ci" "CI failed: x (failure) https://example.com/1"
+  [ "$ci" != 0 ] || play gate 1 "$gate" "$@"
+  land 9
+  echo "$STATUS $(tail -n 1 "$OUT")"
 }
 declare -a got
 got[0]="$(scenario 0 0 "GATE: MERGED into main")"
