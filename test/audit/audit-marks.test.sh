@@ -24,15 +24,15 @@ expect_status 1
 expect_stdout 'audit: finding other.md:2: "Say (why): now!": Why.'
 
 # A long run of marks, and a quote that isn't in the text: exit 2, well inside the time limit.
-fx_text long.md "Name: $(printf '_%.0s' $(seq 1 2000)) here and $(printf '*%.0s' $(seq 1 400)) there"
+fx_text long.md "Name: $(printf '_%.0s' {1..2000}) here and $(printf '*%.0s' {1..400}) there"
 fx_answer '2 | "Name: ____ hare" | Why.' '2 | "**********x there" | Why.'
-start="$(date +%s)"
+start=$SECONDS
 audit_run long.md
 expect_error 'Name: ____ hare'
-[ $(( $(date +%s) - start )) -le 10 ] || fail "audit.sh took more than 10 seconds on long runs of marks"
+[ $((SECONDS - start)) -le 10 ] || fail "audit.sh took more than 10 seconds on long runs of marks"
 fx_answer '2 | "**********x there" | Why.'
-start="$(date +%s)"
+start=$SECONDS
 audit_run long.md
 expect_error 'x there'
-[ $(( $(date +%s) - start )) -le 10 ] || fail "audit.sh took more than 10 seconds on long runs of marks"
+[ $((SECONDS - start)) -le 10 ] || fail "audit.sh took more than 10 seconds on long runs of marks"
 exit 0
