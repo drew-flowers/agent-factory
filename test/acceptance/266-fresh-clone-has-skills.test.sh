@@ -12,7 +12,7 @@ n=0
 for skill in "$clone"/skills/*/SKILL.md; do
   [ -f "$skill" ] || continue
   n=$((n + 1))
-  name="$(basename "$(dirname "$skill")")"
+  name="${skill%/SKILL.md}"; name="${name##*/}"
   project="$clone/.claude/skills/$name/SKILL.md"
   [ -f "$project" ] || fail "a fresh clone has no .claude/skills/$name/SKILL.md, so a -p session there lacks $name"
   cmp -s "$skill" "$project" || fail ".claude/skills/$name/SKILL.md differs from skills/$name/SKILL.md"

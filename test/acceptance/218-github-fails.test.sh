@@ -4,6 +4,7 @@
 # script before it makes a later one.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
 add_issue 1 open "Queue" factory:needs-refinement
 add_issue 2 open "Ready" factory:ready risk:low
@@ -16,7 +17,7 @@ fails() {
   expect_status 2
   grep -qE "^$script: GitHub call failed: $message\$" "$FX/stderr" \
     || fail "$script $*: the message isn't the one wanted: $(cat "$FX/stderr")"
-  [ ! -s "$FX/stdout" ] || fail "$script $*: printed on standard output: $(cat "$FX/stdout")"
+  [ ! -s "$FX/stdout" ] || fail "$script $*: printed on standard output: $(<"$FX/stdout")"
 }
 
 fails queue.sh '^POST .*/issues$' 'POST repos/\{owner\}/\{repo\}/issues' new --source run "Title"
@@ -35,7 +36,7 @@ fails issue.sh '^POST .*/issues/2/comments$' 'POST repos/\{owner\}/\{repo\}/issu
 expect "state" "$(jq -r '.issues["2"].state' "$FAKE_GH_STATE")" open
 fails issue.sh '^PATCH .*/issues/2$' 'PATCH repos/\{owner\}/\{repo\}/issues/2' replace 2 1
 fails issue.sh '^DELETE .*/issues/2/labels/factory:ready$' 'DELETE repos/\{owner\}/\{repo\}/issues/2/labels/factory:ready' unready 2
-expect "labels" "$(labels_of 2 | tr '\n' ,)" factory:ready,risk:low,
+expect "labels" "$(labels_csv 2)" factory:ready,risk:low,
 fails milestone.sh '^POST .*/milestones$' 'POST repos/\{owner\}/\{repo\}/milestones' new "Title" "Description"
 expect "milestones" "$(jq '.milestones | length' "$FAKE_GH_STATE")" 0
 fails milestone.sh '^PATCH .*/milestones/3$' 'PATCH repos/\{owner\}/\{repo\}/milestones/3' close 3

@@ -4,6 +4,7 @@
 # - A test that only an amendment added is locked.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/180-lib.sh"
+source "$(dirname "$0")/33-lib.sh"
 fx180_locked
 fx_write_test 5-b 'exit 0'
 fx_commit_here "Amend the tests"
@@ -12,6 +13,7 @@ fx_write_test 50 'exit 0'
 fx_commit_here "Tests of another issue"
 g tag -a acceptance/50 -m acceptance/50
 fx_write_test 5-new 'exit 0'
-expect_hook 2 Write "test/acceptance/5.test.sh"
-expect_hook 2 Write "test/acceptance/5-b.test.sh"
+row 2 Write "test/acceptance/5.test.sh"
+row 2 Write "test/acceptance/5-b.test.sh"
+run_rows
 exit 0

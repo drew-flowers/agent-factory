@@ -17,6 +17,9 @@ export FAKE_GH_STATE="$FX/gh-state.json" FAKE_GH_LOG="$FX/gh-log.jsonl" FAKE_GH_
 export PATH="$ROOT/test/lib/bin:$PATH"
 # Keep the user's git settings and identity out of the tests.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# No automatic maintenance or gc in the fixtures: it costs processes and tests nothing (ADR 0042).
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=maintenance.auto GIT_CONFIG_VALUE_0=false \
+  GIT_CONFIG_KEY_1=receive.autogc GIT_CONFIG_VALUE_1=false
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 
 # FX_PASS_ALL: lines for a fake check that report every file under test/ as passed, to FACTORY_RESULTS (#71).

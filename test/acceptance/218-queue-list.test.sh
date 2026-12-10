@@ -6,6 +6,7 @@
 # A title with a newline or a tab stays on one line. A repo with more than one page of queue issues lists them all.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
 add_issue 1 open "The queue issue" factory:needs-refinement
 fx_state '.issues["1"].body = "idea\nfactory-source: probe\n"'
@@ -16,7 +17,7 @@ add_issue 5 closed "Closed, no label"
 in_clone /dev/null bash "$QUEUE" list
 expect_status 0
 printf '1\tThe queue issue\tprobe\n' > "$FX/want"
-cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(cat "$FX/stdout")'"
+cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(<"$FX/stdout")'"
 
 # The sources.
 fx_state 'del(.issues["2","3","4","5"])'
@@ -24,13 +25,13 @@ for s in run probe reading owner; do
   fx_state --arg s "$s" '.issues["1"].body = "x\nfactory-source: " + $s'
   in_clone /dev/null bash "$QUEUE" list
   printf '1\tThe queue issue\t%s\n' "$s" > "$FX/want"
-  cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(cat "$FX/stdout")' for $s"
+  cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(<"$FX/stdout")' for $s"
 done
 # CRLF line ends, and the source line anywhere in the body.
 fx_state '.issues["1"].body = "x\r\nfactory-source: reading\r\nmore\r\n"'
 in_clone /dev/null bash "$QUEUE" list
 printf '1\tThe queue issue\treading\n' > "$FX/want"
-cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(cat "$FX/stdout")' for a CRLF body"
+cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(<"$FX/stdout")' for a CRLF body"
 
 # Unknown: no line, an empty body, another value, a line that doesn't start the line, a null body.
 for body in 'just an idea' '' 'factory-source: other' 'factory-source:run' ' factory-source: run' 'a factory-source: run' \
@@ -39,12 +40,12 @@ for body in 'just an idea' '' 'factory-source: other' 'factory-source:run' ' fac
   in_clone /dev/null bash "$QUEUE" list
   expect_status 0
   printf '1\tThe queue issue\tunknown\n' > "$FX/want"
-  cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(cat "$FX/stdout")' for the body '$body'"
+  cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(<"$FX/stdout")' for the body '$body'"
 done
 fx_state '.issues["1"].body = null'
 in_clone /dev/null bash "$QUEUE" list
 printf '1\tThe queue issue\tunknown\n' > "$FX/want"
-cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(cat "$FX/stdout")' for a null body"
+cmp -s "$FX/stdout" "$FX/want" || fail "list printed '$(<"$FX/stdout")' for a null body"
 
 # A title with a newline or a tab, and a non-ASCII one, is one line.
 fx_state '.issues["1"].title = "two\nlines\tand a tab" | .issues["1"].body = "factory-source: run"'
@@ -58,12 +59,12 @@ expect "number" "$(cut -f 1 "$FX/stdout")" 1
 fx_state 'del(.issues["1"])'
 in_clone /dev/null bash "$QUEUE" list
 expect_status 0
-[ ! -s "$FX/stdout" ] || fail "list printed '$(cat "$FX/stdout")' for an empty queue"
+[ ! -s "$FX/stdout" ] || fail "list printed '$(<"$FX/stdout")' for an empty queue"
 
 # More than one page, 250 queue issues, and issues of other labels among them.
-for i in $(seq 1 250); do
-  add_issue "$i" open "Queue $i" factory:needs-refinement
-done
+# As add_issue "$i" open "Queue $i" factory:needs-refinement for each i from 1 to 250, in one change of the state.
+fx_state '.issues += (reduce range(1; 251) as $i ({}; .[$i | tostring] = {number: $i, title: "Queue \($i)",
+  body: "body \($i)", state: "open", state_reason: null, labels: [{name: "factory:needs-refinement"}], milestone: null}))'
 add_issue 251 open "Other" factory:ready
 in_clone /dev/null bash "$QUEUE" list
 expect_status 0
