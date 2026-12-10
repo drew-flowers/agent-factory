@@ -6,48 +6,51 @@
 # type other than bug, or text that GitHub can't hold, creates nothing and exits 1.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
-body="$(body_of $'## Goal\nDo it.\n')"
+# The body that most cases use. body_of's file changes with each call, so this one has its own.
+body="$FX/goal"
+printf '## Goal\nDo it.\n' > "$body"
 in_clone "$body" bash "$ISSUE" new --milestone 9 --risk low "First"
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 1
+expect "stdout" "$(<"$FX/stdout")" 1
 expect "milestone" "$(jq -r '.issues["1"].milestone.number' "$FAKE_GH_STATE")" 9
-expect "labels" "$(labels_of 1 | tr '\n' ,)" factory:ready,risk:low,
+expect "labels" "$(labels_csv 1)" factory:ready,risk:low,
 printf '## Goal\nDo it.\n' > "$FX/want"
 same_text "body" "$FX/want" 1 .body
 expect "title" "$(jq -r '.issues["1"].title' "$FAKE_GH_STATE")" First
 
 in_clone "$body" bash "$ISSUE" new --risk high --milestone 12 "Second"
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 2
+expect "stdout" "$(<"$FX/stdout")" 2
 expect "milestone" "$(jq -r '.issues["2"].milestone.number' "$FAKE_GH_STATE")" 12
-expect "labels" "$(labels_of 2 | tr '\n' ,)" factory:ready,risk:high,
+expect "labels" "$(labels_csv 2)" factory:ready,risk:high,
 
 # No milestone.
 in_clone "$body" bash "$ISSUE" new --risk high "No milestone"
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 3
+expect "stdout" "$(<"$FX/stdout")" 3
 expect "milestone" "$(jq -c '.issues["3"].milestone' "$FAKE_GH_STATE")" null
-expect "labels" "$(labels_of 3 | tr '\n' ,)" factory:ready,risk:high,
+expect "labels" "$(labels_csv 3)" factory:ready,risk:high,
 expect "type label not made" "$(jq '.labels | has("type:bug")' "$FAKE_GH_STATE")" false
 
 # A bug.
 in_clone "$body" bash "$ISSUE" new --type bug --risk low --milestone 9 "A bug"
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 4
+expect "stdout" "$(<"$FX/stdout")" 4
 expect "type label in the repo" "$(jq -r '.labels["type:bug"].name' "$FAKE_GH_STATE")" type:bug
-expect "labels" "$(labels_of 4 | tr '\n' ,)" factory:ready,risk:low,type:bug,
+expect "labels" "$(labels_csv 4)" factory:ready,risk:low,type:bug,
 # With the label already in the repo.
 in_clone "$body" bash "$ISSUE" new --type bug --risk high "Another bug"
 expect_status 0
-expect "labels" "$(labels_of 5 | tr '\n' ,)" factory:ready,risk:high,type:bug,
+expect "labels" "$(labels_csv 5)" factory:ready,risk:high,type:bug,
 
 # Hostile titles and bodies arrive as they are, with no source line added to the body.
 n=5
 for k in $(seq 1 "$HOSTILE"); do
   hostile "$k" > "$FX/text"
   if [ "$k" != 7 ]; then
-    title="$(cat "$FX/text"; printf x)"; title="${title%x}"
+    IFS= read -r -d '' title < "$FX/text" || true
     in_clone "$body" bash "$ISSUE" new --milestone 3 --risk low "$title"
     expect_status 0
     n=$((n + 1))

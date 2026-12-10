@@ -5,23 +5,24 @@
 # that GitHub can't hold, creates nothing and exits 1.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
 in_clone /dev/null bash "$MILESTONE" new "Progression" "Done when a learner can level up."
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 1
+expect "stdout" "$(<"$FX/stdout")" 1
 expect "title" "$(jq -r '.milestones["1"].title' "$FAKE_GH_STATE")" Progression
 expect "description" "$(jq -r '.milestones["1"].description' "$FAKE_GH_STATE")" "Done when a learner can level up."
 expect "state" "$(jq -r '.milestones["1"].state' "$FAKE_GH_STATE")" open
 
 in_clone /dev/null bash "$MILESTONE" new "Second" ""
 expect_status 0
-expect "stdout" "$(cat "$FX/stdout")" 2
+expect "stdout" "$(<"$FX/stdout")" 2
 expect "empty description" "$(jq -c '.milestones["2"].description' "$FAKE_GH_STATE")" '""'
 
 n=2
 for k in $(seq 1 "$HOSTILE"); do
   hostile "$k" > "$FX/text"
-  text="$(cat "$FX/text"; printf x)"; text="${text%x}"
+  IFS= read -r -d '' text < "$FX/text" || true
   if [ "$k" != 7 ]; then
     in_clone /dev/null bash "$MILESTONE" new "$text" "d"
     expect_status 0
