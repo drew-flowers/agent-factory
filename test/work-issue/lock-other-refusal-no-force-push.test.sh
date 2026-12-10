@@ -3,6 +3,8 @@
 # escalation, so lock-tests.sh prints it and exits 1, and no line of its output names --force-with-lease.
 # The cases: the real workflow's refusal of an author without write access, and stand-in replies in the words of
 # the workflow's other refusals, one of which ends in "again" without saying to start the branch again.
+# Each case starts from the saved fixture "repo": a repo with AUTO_MERGE on, and the stand-in workflow, which
+# posts the text of $FX/refusal.
 source "$(dirname "$0")/../lib/factory.sh"
 
 # expect_no_force_push: no line of the output tells the builder to force-push.
@@ -12,25 +14,9 @@ expect_no_force_push() {
   fi
 }
 
-( source "$(dirname "$0")/../lib/factory.sh"
-  fx_repo main on
-  fx_issue_branch 5
-  fx_write_test 5 'exit 0'
-  fx_permission builder read
-  FACTORY_LOCK_WAIT=30 fx_lock
-  expect_status 1
-  reply="$(fx_comments 5 | jq -r . | grep '^factory-lock refused:' | head -n 1)"
-  [ -n "$reply" ] || fail "setup: the workflow posted no refusal. Comments: $(fx_comments 5)"
-  expect_output "$reply"
-  expect_no_force_push
-) || { echo "case: no write access" >&2; exit 1; }
-
-run_case() { # <name> <refusal>
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    fx_repo main on
-    printf '%s' "$2" > "$FX/refusal"
-    # The stand-in posts the refusal as the reply, as the real workflow's refuse() does.
-    cat > "$FX/refuse.yml" <<YML
+fx_repo main on
+# The stand-in posts the refusal as the reply, as the real workflow's refuse() does.
+cat > "$FX/refuse.yml" <<YML
 name: factory-lock
 on:
   issue_comment:
@@ -44,6 +30,23 @@ jobs:
           n="\$(jq -r .issue.number "\$GITHUB_EVENT_PATH")"
           gh api "repos/\$GITHUB_REPOSITORY/issues/\$n/comments" -F body=@- < "$FX/refusal" >/dev/null
 YML
+fx_save repo
+
+( fx_restore repo
+  fx_issue_branch 5
+  fx_write_test 5 'exit 0'
+  fx_permission builder read
+  FACTORY_LOCK_WAIT=30 fx_lock
+  expect_status 1
+  reply="$(fx_comments 5 | jq -r . | grep '^factory-lock refused:' | head -n 1)"
+  [ -n "$reply" ] || fail "setup: the workflow posted no refusal. Comments: $(fx_comments 5)"
+  expect_output "$reply"
+  expect_no_force_push
+) || { echo "case: no write access" >&2; exit 1; }
+
+run_case() { # <name> <refusal>
+  ( fx_restore repo
+    printf '%s' "$2" > "$FX/refusal"
     export FAKE_GH_ACTIONS="$FX/refuse.yml"
     fx_issue_branch 5
     fx_write_test 5 'exit 0'
