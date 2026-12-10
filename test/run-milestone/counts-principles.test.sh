@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # counts.sh's principles at their edges, past the #252 acceptance tests: the front matter of a skill, the forms of a
-# citation, a decision with no escalation, and a name at the ends of a line.
+# citation, a decision with no escalation, and a name at the ends of a line. The changes to the fake GitHub run as one
+# jq call.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/../acceptance/183-lib.sh"
 source "$(dirname "$0")/../acceptance/220-lib.sh"
 source "$(dirname "$0")/../acceptance/252-lib.sh"
+source "$(dirname "$0")/../acceptance/319-lib.sh"
 
 # "Principle:" in a description that isn't in the front matter, or in a file with no front matter.
 mkdir -p "$WORK/.claude/skills/late" "$WORK/.claude/skills/bare"
@@ -12,6 +14,7 @@ printf -- '---\nname: late\n---\ndescription: Principle: after the front matter.
 printf -- 'description: Principle: no front matter.\n' > "$WORK/.claude/skills/bare/SKILL.md"
 project_skill "o.k_1" 'description:   Principle: odd but valid name.'
 
+state_batch
 m_issue 12 8
 m_issue 13 8
 m_issue 14 8
@@ -31,6 +34,7 @@ m_comment 13 101 'factory-decision: fix-root-causes'
 escalate 14 111 'factory-decision:fix-root-causes'
 escalate 15 121 'factory-decision: Keep it.
 As in o.k_1'
+state_apply
 
 run_counts 8
 expect_status 0
