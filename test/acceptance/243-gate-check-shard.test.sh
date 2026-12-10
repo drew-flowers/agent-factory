@@ -6,7 +6,7 @@
 # FACTORY_CHECK_SHARD=2/2 in its environment, then the check sees the variable unset. The same holds when the
 # caller sets it to 1/1, 1/2, an empty value, or one that isn't a share.
 source "$(dirname "$0")/../lib/factory.sh"
-GC_N=3 GC_PR=7
+export GC_N=3 GC_PR=7
 source "$(dirname "$0")/30-lib.sh"
 seen="$FX/seen"
 
