@@ -106,22 +106,33 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - The owner retires the tests that pin a skill's wording. See [ADR 0027](adrs/0027-wording-pins-expire.md).
    - Hopper moves to the current factory, and its check runs in a cloud session. The owner runs that work in Hopper's repo, with the factory.
    Not: game development skills in this repo. Removing a rule with no result from the harness.
-10. **A pass that is measured**: done when a pass rests on more than the verifier's reading. Undoing any hunk of the PR's code makes a locked test fail, and the verifier can run the product.
+10. **Cheap tests, the same promises**: done when the owner can run this repo's check on Windows. Every rule that a test covers today still has a test. The gate and CI run every test, and the factory's rules for tests are the same for every repo.
     Scope:
-    - The verifier undoes each hunk of the PR's code in turn and runs the check. A hunk that no test misses is a finding.
-    - A second contract beside `.factory/check.sh`: one command that starts the product so that an agent can use it. `verify-pr` uses it for a criterion that no test proves.
-    - The verifier runs on a different model from the builder. (#99)
-    - The principles are measured, and they grow and shrink. A decision of the owner's that recurs, and that no principle covers, becomes a candidate principle. Each principle has a lazy-reading case in which it changes what the agent does, and a result from the harness with and without the skill. A principle that earns nothing is removed. This repo adds principle skills of its own, drawn from its ADRs, in `.claude/skills/`. (#240)
-11. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+    - One pass over this repo's tests. It removes the probes, the duplicates and the obsolete tests. It joins the cases of one rule into one test that shares its fixture, or into a table test, and keeps every assertion. It replaces real sleeps, and the check's slow steps in tests, with stubs. It points the tests of the check's rule handling at the template that ships. See [ADR 0042](adrs/0042-cheap-tests-not-weaker-tests.md).
+    - `FACTORY_CHECK_TESTS=off` skips the tests on a local run. The gate and `lock-tests.sh` unset it.
+    - Standing rules for this repo's tests: one fixture for each rule, no real sleeps, and no probes, duplicates or obsolete tests. The verifier judges them from `REVIEW.md`, and a ban refuses a real sleep.
+    - Spec bullets for the rules that have tests and no bullet: `ci-wait.sh`, `land.sh`, the refusals of a PR's shape, and `lock-tests.sh --amend`.
+    - The harness goes. Real runs decide whether a rule stays. See [ADR 0038](adrs/0038-real-runs-decide-whether-a-rule-stays.md).
+    - The test-lock hook judges only the Write and Edit tools. See [ADR 0040](adrs/0040-the-test-lock-hook-judges-only-tools.md).
+    - The check parses every script with a bash 3.2 on Linux, and then the macOS jobs leave CI. (#299, #302)
+    - The gate drops `MAX_LINES`. See [ADR 0041](adrs/0041-drop-max-lines-from-the-gate.md). (#307)
+    - The gate refuses a head that CI never ran on, when an earlier head of the PR had runs. (#270)
+    - `audit.sh` asks the model again when it can't read the answer, and names the right line. (#301)
+    Not: tiers of tests, or tests that leave the suite. Running the full suite only once for each state. A change to the template of the check that ships.
+11. **Principles that earn their place**: done when the principles grow and shrink from real runs. A decision of the owner's that recurs, and that no principle covers, becomes a candidate principle. A principle that no run cites is a candidate to remove. A change reads as if its idea had been there from the start. A clarification from the owner becomes a rule only with the owner's agreement.
+    Scope: the second phase of the principles (#240). A principle "from first principles" (#311). Clarifications that don't become rules (#315). Criteria that fit the purpose, not one example (#295), and then `/bug` and `/lab` shaped again from their purpose (#222, #244).
+    Not: a harness to measure a principle (ADR 0038).
+12. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-12. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+13. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
     - `trunk.sh` names the trunk in a new repo before its first push.
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
-13. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+    - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
+14. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

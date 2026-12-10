@@ -1,5 +1,6 @@
-# Runs the project's verification command, .factory/check.sh, on Linux, and on macOS with its own bash 3.2,
-# /bin/bash, first on PATH. Each system splits the tests across jobs that run at once, one share each.
+# Runs the project's verification command, .factory/check.sh, on Linux, with a bash 3.2 built from source first on
+# PATH as bash3.2, so the check parses every script with the bash that macOS has. The tests are split across 2 jobs
+# that run at once, one share each. A cache keeps the built bash 3.2 between runs.
 name: check
 on:
   pull_request:
@@ -17,31 +18,32 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install shellcheck
         run: pipx install shellcheck-py
-      - name: Run the check
-        env:
-          FACTORY_CHECK_SHARD: ${{ matrix.share }}/2
-        run: .factory/check.sh .
-  check-macos:
-    name: check-macos (${{ matrix.share }}/4)
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        share: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install shellcheck
-        run: brew install shellcheck
-      - name: Use bash 3.2
+      - name: Cache bash 3.2
+        id: bash32
+        uses: actions/cache@v4
+        with:
+          path: ~/bash32
+          key: bash-3.2.57-${{ runner.os }}-1
+      - name: Build bash 3.2
+        if: steps.bash32.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$RUNNER_TEMP/bash32"
-          ln -sf /bin/bash "$RUNNER_TEMP/bash32/bash"
-          echo "$RUNNER_TEMP/bash32" >> "$GITHUB_PATH"
-          PATH="$RUNNER_TEMP/bash32:$PATH" bash --version | tee "$RUNNER_TEMP/bash-version"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o bash-3.2.57.tar.gz https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz
+          echo "3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4  bash-3.2.57.tar.gz" | sha256sum -c -
+          tar xzf bash-3.2.57.tar.gz
+          cd bash-3.2.57
+          ./configure --without-bash-malloc CC='gcc -std=gnu89 -w' CFLAGS=-O1 > /dev/null
+          make -j"$(nproc)" > /dev/null
+          mkdir -p ~/bash32
+          cp bash ~/bash32/bash3.2
+      - name: Put bash 3.2 on PATH as bash3.2
+        run: |
+          echo "$HOME/bash32" >> "$GITHUB_PATH"
+          PATH="$HOME/bash32:$PATH" bash3.2 --version | tee "$RUNNER_TEMP/bash-version"
           grep -qF 'version 3.2' "$RUNNER_TEMP/bash-version"
       - name: Run the check
         env:
-          FACTORY_CHECK_SHARD: ${{ matrix.share }}/4
+          FACTORY_CHECK_SHARD: ${{ matrix.share }}/2
         run: |
-          bash --version | head -1
+          bash3.2 --version | head -1
           .factory/check.sh .

@@ -13,7 +13,7 @@ A rule that the owner wants kept is a check that fails and names the fix. A rule
 - A rule that the owner wants kept is a check, not a reminder in a comment or a prompt. When the check fails, it says what to do instead.
 - A builder can't silence a rule without the owner. Removing a rule, changing it or suppressing it in the code goes to the owner.
 - The factory bans a method that needs a lot of judgement to use well, and doesn't explain it.
-- A rule that may no longer be needed is measured, not dropped. A rule that compensates for a model's behaviour records its reason, and no rule goes without a result from the harness. See [ADR 0031](../adrs/0031-measure-a-rule-before-removing-it.md).
+- A rule stays while real runs show the fault that it guards, in the causes and counts of failed verdicts. A rule leaves by the owner's decision, with no experiment first. See [ADR 0038](../adrs/0038-real-runs-decide-whether-a-rule-stays.md).
 - Nothing turns a single correction into a rule. A rule comes from the owner, or from a cause that came up in two issues.
 
 ## Behaviour

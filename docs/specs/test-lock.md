@@ -19,6 +19,8 @@ Locked tests keep the code in line with the specs. Each one tests a criterion th
 
 - A lock is a tag: `acceptance/<N>` for the first lock, and `acceptance/<N>.<k>` for each amendment. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).
 - `lock-tests.sh` runs the check first, and refuses while anything fails but the new tests. See [ADR 0010](../adrs/0010-check-before-locking.md).
+- `lock-tests.sh` runs only on an `issue-<N>-...` branch, and refuses when the tests in `ACCEPTANCE_DIR` didn't change. `FACTORY_LOCK_WAIT` must be a whole number of seconds.
+- `lock-tests.sh --amend "<reason>"` unlocks locked tests that are wrong, so the builder can fix them and lock them again. It refuses when nothing is locked yet, when the tests are already unlocked, and after two amendments. Then the builder escalates. The next lock becomes `acceptance/<N>.<k>`, and its comment holds the reason.
 - Then it commits the tests, pushes the issue branch, and posts `factory-lock: <commit>` on the issue. For an amendment, the comment also holds the reason. It always locks through a comment, even on the owner's own computer.
 - The factory-lock workflow runs on issue comments, so GitHub runs the default branch's copy. It checks that the comment's author has write access, that the commit exists on origin, and that the tag doesn't exist yet. Then it creates the tag. It never moves a tag.
 - For a first lock, the workflow also checks that the tests come first. The commit must be one commit on top of the branch that the issue's PR targets, and it must change only files in `ACCEPTANCE_DIR`. If not, the workflow refuses and makes no tag, so the builder can start the branch again from the base. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
@@ -29,8 +31,8 @@ Locked tests keep the code in line with the specs. Each one tests a criterion th
 - The gate catches the rest: a lock that adds no tests, a first lock that came after code, and a third amendment. It also catches a locked test changed after locking. See [The gate](merge-gate.md).
 - An issue that changes only prose has the label `factory:no-lock`, and no lock. Its criteria are lazy readings and human checks, which the verifier runs and lists. See [skill changes](skill-changes.md).
 - The verifier names the newest lock that it judged in its verdict. An amendment that comes after the verdict needs a new verdict. See [ADR 0016](../adrs/0016-verdict-names-its-lock.md).
-- The test-lock hook stops a builder from editing a locked test, with a tool or with a shell command such as `rm`. It gives early feedback only. See [ADR 0006](../adrs/0006-test-lock-hook-gives-early-feedback.md).
-- When a PR from an `issue-<N>-...` branch merges, the clean-up workflow deletes that branch. The same run deletes any `acceptance/*` branch whose issue is closed, which covers the lock branches that milestone 1 left on origin.
+- The test-lock hook stops the Write and Edit tools from changing a locked test. It doesn't read shell commands, and the gate catches a change that a command makes. It gives early feedback only. See [ADR 0040](../adrs/0040-the-test-lock-hook-judges-only-tools.md).
+- When a PR from an `issue-<N>-...` branch merges, the clean-up workflow deletes that branch. The step that deleted the lock branches of milestone 1 goes, because none are left.
 - The workflow's checks live in a script that the workflow runs, so tests can run it with the fake `gh`.
 - `setup.sh` installs both workflows in a project.
 - On a public repo, Actions cost nothing. On a private repo, each lock uses about one minute of the plan's Actions allowance.

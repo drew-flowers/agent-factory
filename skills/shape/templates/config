@@ -20,10 +20,6 @@ ACCEPTANCE_DIR=test/acceptance
 # for each case, with a "## State" section and a "## Criterion" section. This is the default.
 # EVALS_DIR=evals
 
-# Larger PRs need the owner. Files in ACCEPTANCE_DIR and paths matching IGNORE_SIZE don't count towards the limit.
-MAX_LINES=400
-IGNORE_SIZE='(\.lock|\.uid)$'
-
 # Where the docs live: DOCS_DIR holds the index, README.md, and roadmap.md. The specs and ADRs have folders of
 # their own. These are the defaults.
 # DOCS_DIR=docs
