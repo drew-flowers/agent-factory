@@ -7,18 +7,23 @@
 # Both master and develop hold the gate's scripts, and a copy of the gate whose merge-gate.sh differs runs, so the
 # gate refuses with a line that names the trunk it chose. "The same trunk": that line names trunk.sh's answer and
 # not the other branch. When trunk.sh can't name a trunk, the gate says it can't find the trunk.
+# The ready PR into master is opened once, before each case changes master's config, so in a case it is behind
+# master. The gate never reaches the rules for the PR: it chooses the trunk and refuses its own copy first.
 source "$(dirname "$0")/../lib/factory.sh"
+fx_repo master on
+fx_branch develop master
+for b in master develop; do
+  fx_on "$b"
+  mkdir -p "$WORK/skills/work-issue/tools"
+  cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
+  fx_commit "$b" "Add the gate's scripts"
+done
+fx_pr 5 9 master
+fx_save both
+
 check() { # <label> <config lines, printf format>
-  ( source "$(dirname "$0")/../lib/factory.sh"
-    fx_repo master on
-    fx_branch develop master
-    for b in master develop; do
-      fx_on "$b"
-      mkdir -p "$WORK/skills/work-issue/tools"
-      cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
-      fx_commit "$b" "Add the gate's scripts"
-    done
-    fx_on master
+  fx_restore both
+  ( fx_on master
     if [ "$2" = none ]; then
       git -C "$WORK" rm -q .factory/config
     else
@@ -26,7 +31,6 @@ check() { # <label> <config lines, printf format>
       mv "$FX/config" "$WORK/.factory/config"
     fi
     fx_commit master "Config: $1"
-    fx_pr 5 9 master
     fx_trunk
     want=""; [ "$STATUS" = 0 ] && want="$(cat "$OUT.stdout")"
     GATE="$(fx_gate_copy changed)"

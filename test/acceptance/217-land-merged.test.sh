@@ -6,6 +6,7 @@
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/217-lib.sh"
 land_repo
+fx_save land
 play ci 1 0 "CI passed on abc"
 play gate 1 0 "GATE: MERGED into milestone-9"
 land 9
@@ -15,14 +16,12 @@ expect_calls "ci 9;gate 9;"
 expect_line "CI passed on abc"
 expect_line "GATE: MERGED into milestone-9"
 grep -q "BESIDE" "$OUT" && fail "ran the gate beside land.sh"
-( source "$(dirname "$0")/../lib/factory.sh"
-  source "$(dirname "$0")/217-lib.sh"
-  land_repo
-  play gate 1 0 "flags for the milestone review:" "- issue #5 has no locked tests" "GATE: ALREADY MERGED"
-  land 12
-  expect_status 0
-  expect_result MERGED
-  expect_calls "ci 12;gate 12;"
-  expect_line "- issue #5 has no locked tests"
-) || exit 1
+
+fx_restore land
+play gate 1 0 "flags for the milestone review:" "- issue #5 has no locked tests" "GATE: ALREADY MERGED"
+land 12
+expect_status 0
+expect_result MERGED
+expect_calls "ci 12;gate 12;"
+expect_line "- issue #5 has no locked tests"
 exit 0
