@@ -97,13 +97,14 @@ is_new() {
 
 # check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
 # with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
-# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail.
+# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail. The check runs without
+# FACTORY_CHECK_TESTS, which a quick local run of a check may use to skip the tests, so it runs every test.
 check_first() {
   local new=() f rdir results line bad=""
   while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
   rdir="$(mktemp -d)"; results="$rdir/results"
   echo "running the check before locking: .factory/check.sh"
-  FACTORY_RESULTS="$results" bash .factory/check.sh . > "$rdir/output" 2>&1 || true
+  (unset FACTORY_CHECK_TESTS; FACTORY_RESULTS="$results" bash .factory/check.sh .) > "$rdir/output" 2>&1 || true
   if [ ! -f "$results" ] || ! LC_ALL=C grep -aq '[^[:space:]]' "$results"; then
     git reset -q -- "$ACCEPTANCE_DIR"
     echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2
