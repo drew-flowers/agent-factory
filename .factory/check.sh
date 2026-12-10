@@ -10,6 +10,9 @@
 # k-th, then every n-th after it. Only share 1 runs the steps that aren't tests. Unset or empty, it runs everything.
 # Needs bash, git, python3 and shellcheck (pip install shellcheck-py). With a bash 3.2 on PATH as bash3.2, it also
 # parses each script with it. Without one, it skips that parse and says so.
+# FACTORY_CHECK_TESTS=off skips every test, for a quick local run: the steps that aren't tests still run, and the
+# results file gets no line for a test. Any other value, or none, runs the tests. The gate and lock-tests.sh unset
+# it, and CI never sets it, so they always run every test. See ADR 0042.
 set -u
 results="${FACTORY_RESULTS:-}"
 case "$results" in "" | /*) ;; *) results="$PWD/$results" ;; esac
@@ -107,7 +110,10 @@ fi
 
 tests=()
 while IFS= read -r t; do tests+=("$t"); done < <(find test -type f -name '*.test.sh' 2>/dev/null | sort)
-if [ -n "$shard" ]; then
+if [ "${FACTORY_CHECK_TESTS-}" = off ]; then
+  echo "== tests: skipped all ${#tests[@]}, because FACTORY_CHECK_TESTS=off. CI and the gate run every test."
+  tests=()
+elif [ -n "$shard" ]; then
   all=${#tests[@]}; picked=(); i=$((share - 1))
   while [ "$i" -lt "$all" ]; do picked+=("${tests[$i]}"); i=$((i + shares)); done
   tests=(${picked[@]+"${picked[@]}"})
@@ -136,7 +142,7 @@ n=${#tests[@]}; started=0; finished=0; shown=0; seen=()
 while [ "$shown" -lt "$n" ]; do
   while [ "$started" -lt "$n" ] && [ $((started - finished)) -lt "$njobs" ]; do
     o="$out/$started"
-    (unset FACTORY_RESULTS FACTORY_CHECK_SHARD; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
+    (unset FACTORY_RESULTS FACTORY_CHECK_SHARD FACTORY_CHECK_TESTS; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
     started=$((started + 1))
   done
   i=$shown
