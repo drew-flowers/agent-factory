@@ -5,6 +5,7 @@
 # "Replaced by #M", and is closed.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
 add_issue 1 open "Edit me" risk:low factory:no-lock
 add_issue 2 open "Edit me too" risk:high risk:low factory:ready type:bug
@@ -15,17 +16,17 @@ in_clone "$(body_of $'New body\n')" bash "$ISSUE" edit 1 --risk high
 expect_status 0
 printf 'New body\n' > "$FX/want"
 same_text "body" "$FX/want" 1 .body
-expect "labels" "$(labels_of 1 | tr '\n' ,)" factory:no-lock,factory:ready,risk:high,
+expect "labels" "$(labels_csv 1)" factory:no-lock,factory:ready,risk:high,
 
 in_clone "$(body_of 'Second')" bash "$ISSUE" edit 2 --risk low
 expect_status 0
-expect "labels" "$(labels_of 2 | tr '\n' ,)" factory:ready,risk:low,type:bug,
+expect "labels" "$(labels_csv 2)" factory:ready,risk:low,type:bug,
 
 in_clone "$(body_of 'Third')" bash "$ISSUE" edit 3 --risk low
 expect_status 0
-expect "labels" "$(labels_of 3 | tr '\n' ,)" factory:ready,risk:low,
+expect "labels" "$(labels_csv 3)" factory:ready,risk:low,
 expect "title kept" "$(jq -r '.issues["3"].title' "$FAKE_GH_STATE")" "No labels"
-expect "other issue" "$(labels_of 4 | tr '\n' ,)" factory:ready,risk:low,
+expect "other issue" "$(labels_csv 4)" factory:ready,risk:low,
 expect "other body" "$(jq -r '.issues["4"].body' "$FAKE_GH_STATE")" "body 4"
 
 # Hostile bodies, and an empty one.
@@ -78,13 +79,13 @@ no_calls
 # unready.
 in_clone /dev/null bash "$ISSUE" unready 2
 expect_status 0
-expect "labels" "$(labels_of 2 | tr '\n' ,)" risk:low,type:bug,
+expect "labels" "$(labels_csv 2)" risk:low,type:bug,
 expect "state" "$(jq -r '.issues["2"].state' "$FAKE_GH_STATE")" open
-expect "other issue" "$(labels_of 4 | tr '\n' ,)" factory:ready,risk:low,
+expect "other issue" "$(labels_csv 4)" factory:ready,risk:low,
 # An issue that isn't ready: nothing to take away.
 in_clone /dev/null bash "$ISSUE" unready 2
 expect_status 0
-expect "labels" "$(labels_of 2 | tr '\n' ,)" risk:low,type:bug,
+expect "labels" "$(labels_csv 2)" risk:low,type:bug,
 
 # replace.
 in_clone /dev/null bash "$ISSUE" replace 4 3

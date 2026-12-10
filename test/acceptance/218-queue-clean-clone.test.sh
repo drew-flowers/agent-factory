@@ -4,6 +4,7 @@
 # commands of the three scripts.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/218-lib.sh"
+source "$(dirname "$0")/219-lib.sh"
 repo_218
 status_clean() {
   expect "git status after $1" "$(git -C "$WORK" status --porcelain --ignored)" ""
