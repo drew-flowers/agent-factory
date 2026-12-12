@@ -15,13 +15,13 @@ A finding is an old fault when each of these is true:
 
 - The fault doesn't make the PR fail a criterion of the issue.
 - The PR doesn't add or change the words or the code that it is on.
-- The same fault is there on the PR's base branch. Read the words or the code, and each line that the fault depends on, with `git show origin/<base>:<file>`.
+- The PR's change doesn't cause the fault: the same fault is there on the PR's base branch. Read the words or the code, and each line that the fault depends on, with `git show origin/<base>:<file>`.
 
 Each other finding is the PR's, and counts as the skill that found it says. So a fault that the PR's change causes is the PR's, also on a line that the PR doesn't change. For example, the PR changes a caller, and a line that the PR doesn't change now breaks a criterion. Or the PR adds a rule, and an earlier step that the PR doesn't change now contradicts it.
 
 An old fault goes to the queue, and doesn't block the PR:
 
-- **The verifier** files it as a queue issue with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source run "<the fault>"`, with the file, the line and the fault in the body. When the PR body names an open queue issue that holds that fault, it files none, and names that issue. The verdict comment lists the fault and its queue issue below the heading `Old faults, for the queue`. The fault isn't a finding of the verdict: it has no `factory-cause:` line, and it doesn't make the verdict `fail` or `human`.
+- **The verifier** names the queue issue that the PR body lists for the fault. It files each other old fault as a queue issue, as the section "Problems you notice" of `work-issue` says. The verdict comment lists the fault and its queue issue below the heading `Old faults, for the queue`. The fault isn't a finding of the verdict: it has no `factory-cause:` line, and it doesn't make the verdict `fail` or `human`.
 - **The builder** changes no text or code for it. It files it as a queue issue, as the section "Problems you notice" of `work-issue` says. The PR body lists the finding below the heading `Old faults, for the queue`, with its queue issue's number. For a finding of `audit.sh`, that is its `audit:` line.
 
 ## Why
