@@ -13,11 +13,11 @@ A change to a spec, a skill, a doc or code. Reading the diff of such a change to
 
 Find each place that the change's idea touches, and change it there. Then the result reads as one design, as if the idea had been there from the start:
 
-- When a new rule changes how an earlier step works, rewrite that step so that it does what the rule says. Don't add the rule as a new line at the end of the section and leave the step as it was.
-- When the change alters a behaviour that a spec, a skill or a doc states, change the line that states it. Don't add a second line that contradicts it.
+- When a new rule changes how an earlier step works, rewrite that step so that it does what the rule says. The rule then lives in the step that it changes, and the section states it once.
+- When the change alters a behaviour that a spec, a skill or a doc states, change the line that states it. The text then states the behaviour once, as it is after the change.
 - The history goes in the ADRs, the issues, the commit messages and the PR body: what the idea replaced, and the fault or the issue that led to it. A line in a skill, a spec, a doc or the code says what is true now. It names no fault that a change fixed, and no issue.
 
-A diff breaks this rule when it adds a line that changes an earlier step or line and leaves that step or line as it was, or when it adds a line that names a fault that the change fixed or its issue.
+A diff breaks this rule when it adds a line that alters how an earlier step works, or what an earlier line states, and leaves that step or line as it was, or when it adds a line that names a fault that the change fixed or its issue.
 
 ## Why
 
