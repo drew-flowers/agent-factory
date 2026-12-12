@@ -31,7 +31,8 @@ Report: $ARGUMENTS
    Fix: <the symptom, in the owner's words>. It breaks #<N>: "<quoted criterion>" (or <spec or ADR path>: "<quoted line>"). That line serves #<N>: "<quoted Goal>" (or <spec path>: "<quoted Core>").
 
    ## Acceptance criteria
-   - [ ] Given <a case of the class that the quoted purpose covers>, when <action>, then <what the quoted line requires>.
+   - [ ] Given <the reproduction>, when <action>, then <what the quoted line requires>.
+   - [ ] Given <each other case of the class that the quoted purpose covers>, when <action>, then <what the quoted line requires>.
 
    ## Out of scope
    Anything the quoted line doesn't require.
