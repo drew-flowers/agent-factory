@@ -17,7 +17,7 @@ The owner's words change what they correct, and nothing more:
 - **A decision on one issue or one PR** settles that issue or that PR. Apply it there. Add no line to a skill, a doc or a check that states it as a rule for other issues or other PRs.
 - **A request for a rule** names a rule, a criterion or a number that every later change must keep. Only that kind of request makes a rule.
 
-When the owner's words can be a clarification or a request for a rule, and neither the owner's words nor the docs say which, ask the owner which one they are. Ask before you write a rule, a criterion or a number from them.
+`/shape` answers each reply of the owner with a list of each statement in that reply, with the change that it made to the design for the statement, or "no change". It asks the owner whether each statement is a clarification or a request for a rule. Write a rule, a criterion or a number from a statement only when the owner answers that it is a request for a rule.
 
 ## Why
 
