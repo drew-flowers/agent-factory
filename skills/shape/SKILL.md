@@ -87,7 +87,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place, as `clarifications-keep-their-scope` says for the owner's words, until no marks remain.
    - **If a question depends on feel, or on how systems behave together,** end the design there and suggest `/lab <topic>`. The owner runs `/shape` again with the topic's handoff. If the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype instead, and they run `/shape` again after trying it.
 5. **Agree the design (gate 1).**
-   - Ask: "Every criterion passes and you're still disappointed. Why?" Turn the answers into criteria or `risk:high` flags as `clarifications-keep-their-scope` says, or return to step 4.
+   - Ask: "Every criterion passes and you're still disappointed. Why?" Apply the answers as `clarifications-keep-their-scope` says. When an answer changes the design, return to step 4.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads the docs too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
    - Invoke the `ste` skill on the changes to the docs, roadmap included, because a long design session leaves shorthand that only you can read. Then show them to the owner and wait for their agreement.
 6. **Record it** in the docs, and keep them short. Start each new file from the templates in `${CLAUDE_SKILL_DIR}/templates/`:
