@@ -53,4 +53,4 @@ Report: $ARGUMENTS
    - Otherwise: file it with no milestone, so its PR targets the trunk: the same command without `--milestone`.
 
    The command prints the issue's number.
-6. **Tell the owner** what you filed, the line it breaks and the purpose it serves, and how it'll be built: `/work-issue <N>` now, or the next `/loop /run-milestone <M>` if it's in a milestone. A milestone already in review needs the loop run again, which updates its PR.
+6. **Tell the owner** what you filed, the line it breaks and the purpose it serves, and how it'll be built. A bug in a milestone builds in the next `/loop /run-milestone <M>`. A bug with no milestone builds with `/work-issue <N>`: now, or, when it depends on an open PR's issue, after that issue closes, because its fault reaches the trunk only then. A milestone already in review needs the loop run again, which updates its PR.
