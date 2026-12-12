@@ -1,13 +1,13 @@
 ---
 name: criteria-fit-the-purpose
-description: "Principle: a criterion covers the class of cases that its purpose names, and an example is one case of the class. Use when drafting criteria, when the owner gives an example, and when a goal uses a word that the docs don't define, such as \"purpose\"."
+description: "Principle: a criterion covers the class of cases that its purpose names, and an example is one case of the class. Use when drafting criteria, when the owner gives an example, and when writing the goal of an issue."
 ---
 
 # criteria-fit-the-purpose
 
 ## When
 
-Drafting the criteria of an issue. The owner gives an example of what they want, of a fault or of a case. A goal uses a word that the repo's docs don't define, such as "purpose".
+Drafting the criteria of an issue. The owner gives an example of what they want, of a fault or of a case. Writing the goal of an issue.
 
 ## Rule
 
@@ -15,9 +15,9 @@ A criterion covers the class of cases that its purpose names. An example is one 
 
 - **Name the class.** For each example, find the purpose that the example serves. Then find each case that the same purpose covers, in the docs, the code, the closed issues and the owner's words. The criteria name that class, and each case of the class is in a criterion.
 - **Cover more than the example.** At least one criterion is about a case of the class other than the example. A criterion that names only the example's case covers one case, not the class.
-- **Define the goal's words.** For each word in the goal that the repo's docs don't define, the issue states what the word covers. For a word that names a class, such as "purpose", it lists the cases of the class.
+- **Define the goal's words.** The issue states what each noun of its goal covers: it lists the cases of the noun, such as each kind of "purpose", or it names the line of a doc that defines the noun.
 
-The class is part of the owner's intent. So the cases of each class are in the design and in the changeset that the owner approves.
+The class is part of the owner's intent, so the owner approves it. Mark each case of the class other than the owner's example `(agent)` in the design and in the changeset. The owner keeps or cuts each marked case before they approve.
 
 ## Why
 
