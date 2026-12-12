@@ -47,8 +47,7 @@ Report: $ARGUMENTS
    ```
 
    Draft the criteria as `criteria-fit-the-purpose` says, with the quoted purpose as their purpose. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
-5. **Place it.**
-   File it where its fault is. Take the first of these that applies:
+5. **Place it.** File it where its fault is. Take the first of these that applies:
    1. The bug depends on an open PR's issue: its fault is only in that PR's work. File it in the milestone of that issue, or with no milestone when that issue has none. `run-milestone` builds it after that issue closes.
    2. The broken issue's milestone is still open (being built or in review): file it in that milestone.
    3. Otherwise: file it with no milestone, so its PR targets the trunk.
