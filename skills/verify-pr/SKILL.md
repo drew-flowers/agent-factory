@@ -44,7 +44,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    For each amendment `<k>`, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
 6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
-7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness only, and judge it by the rubric from step 1. Report only what the rubric counts as a finding.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric from step 1 and by the principle skill `from-first-principles`. Report only what the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault.
 8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
