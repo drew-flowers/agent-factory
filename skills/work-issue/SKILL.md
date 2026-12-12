@@ -12,7 +12,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 ## Workflow
 
-1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. Read the project's `REVIEW.md` too, if it has one: the verifier judges the PR by it. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If your brief holds an escalation and the owner's decision on it, the decision answers the escalation: build what it says, within the issue. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
+1. **Start.** Read the issue, `CLAUDE.md`, and the specs and ADRs that the issue's `## Docs` section names. If it has no `## Docs` section, read the docs index and only the docs the issue needs. Read the project's `REVIEW.md` too, if it has one: the verifier judges the PR by it. The base branch is `milestone-<M>` if the issue belongs to milestone M (`gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number`), otherwise the trunk, which `bash ${CLAUDE_SKILL_DIR}/tools/trunk.sh` prints. If your brief holds an escalation and the owner's decision on it, the decision answers the escalation: do what it says, within the issue, as `clarifications-keep-their-scope` says. If an `issue-<N>-...` branch already exists on origin, an earlier run started this issue: check it out and carry on from the first step it hadn't finished. Otherwise:
 
    ```bash
    git fetch origin
@@ -31,7 +31,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It runs the check first. When it refuses with a failure of the check, fix that failure, then run it again. Then it commits them, pushes the branch, and posts a lock comment, `factory-lock: <commit>`, on the issue. The factory-lock workflow then creates the lock tag `acceptance/<N>` at that commit. A first lock is one commit on top of the base, and it changes only files in `ACCEPTANCE_DIR`, so the tests come before any code. The script waits for the tag. If the script or the workflow refuses, the script prints the refusal and exits 1. A refusal that says to start the branch again from the base is yours to fix. Start the branch again from the base, with the tests not yet committed. Then push it with `git push --force-with-lease origin <branch>`, as the script prints, and run `lock-tests.sh` again. Any other refusal is an escalation (step 7). If it warns that no tag came in time, run it again. If that run warns too, escalate (step 7). From here they can't change, because the issue's criteria can't: if code and test disagree, change the code. If a test itself is wrong, see [Wrong tests](#wrong-tests).
-4. **Implement** what the criteria require, with the design that you would want to maintain. When the criteria give examples of a class, build the class. Write one rule that covers each member, wherever the class reaches, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The criteria still fix what you build, so stay inside the issue. Add any lower-level tests that the code needs outside `ACCEPTANCE_DIR`, such as for members of the class that the locked tests don't check. Commit as you go.
+4. **Implement** what the criteria require, with the design that you would want to maintain. Follow the principle skill `from-first-principles`. When the criteria give examples of a class, build the class. Write one rule that covers each member, wherever the class reaches, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The criteria still fix what you build, so stay inside the issue. Add any lower-level tests that the code needs outside `ACCEPTANCE_DIR`, such as for members of the class that the locked tests don't check. Commit as you go.
 5. **Run `.factory/check.sh .`** until it passes. If `git diff --name-only origin/<base>...HEAD -- 'skills/*.md'` prints a file, audit the changed text as [Skill text](#skill-text) says. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
 
@@ -41,7 +41,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), and the audit's lines and answers from [Skill text](#skill-text). Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the audit's lines and answers from [Skill text](#skill-text), and the old faults that the principle skill `findings-are-about-the-diff` lists there. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -62,9 +62,9 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
    - `LAND: REFUSED`: read the reasons above it. Fix each reason that a change within the issue fixes. For each other reason, escalate (step 7).
 
-   Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
+   Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes, and old faults as `findings-are-about-the-diff` says. File a non-blocking finding that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
-   **On a fail**, fix the findings, push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7.
+   **On a fail**, sort each finding as `findings-are-about-the-diff` says, and fix each of the PR's findings. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7.
 
    When a finding from an earlier round comes back, or your fix for it didn't resolve it, invoke the `attack-the-premise` skill, and do what it says. Go to step 7 when:
    - a finding comes back after you attacked its premise,
@@ -89,13 +89,13 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are lazy readings and human checks, and it has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
 1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
-2. **Change the prose.** Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: escalate (step 7).
+2. **Change the prose.** Follow the principle skill `from-first-principles`. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: escalate (step 7).
 
 Then go on from step 5, which audits the changed text with the cases. The verifier judges each case against its criterion, and its verdict names the lock `none`. A wrong case isn't locked: fix it in place, and the verifier judges it again.
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Sort each finding as `findings-are-about-the-diff` says. Then, for the PR's findings:
 
 1. For each finding that you judge false, change no text for it. Quote it in the PR body with the reason why the quoted words don't break the standard that it names. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
 2. Fix the text for each other finding, then run each audit again on the changed text.
@@ -131,8 +131,8 @@ bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source run "<the problem>
 EOF
 ```
 
-Don't fix it in this issue, and don't add it to the PR body.
+Don't fix it in this issue. Don't add it to the PR body, except for an old fault that `findings-are-about-the-diff` lists there.
 
 ## Commits
 
-Each commit builds. Use the message style already in the repo's history.
+Each commit builds. Use the message style already in the repo's history. A commit message says what the commit changes and why, and names each fault that the commit fixes.

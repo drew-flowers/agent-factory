@@ -58,6 +58,8 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0040. Let the test-lock hook judge only the Write and Edit tools](adrs/0040-the-test-lock-hook-judges-only-tools.md).
 - [0041. Drop MAX_LINES from the gate](adrs/0041-drop-max-lines-from-the-gate.md).
 - [0042. Make this repo's tests cheap, and keep the factory's rules for tests](adrs/0042-cheap-tests-not-weaker-tests.md).
+- [0043. Add four principles, and let the verifier use two of them](adrs/0043-four-principles-for-the-scope-of-the-owners-words.md).
+- [0044. Find candidate principles in the owner's decisions](adrs/0044-candidate-principles-from-the-owners-decisions.md).
 
 ## Lab findings
 

@@ -30,13 +30,13 @@ A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environm
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
 
 2. **Pick the batch.**
-   - First run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/decision.sh <N>` for each open `factory:needs-human` issue. It prints the owner's decision, a comment that starts with `factory-decision:`, and exits 0 if the owner answered the issue's newest escalation. For an issue with a decision, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). Then give the escalation and the decision to a fresh builder: the issue goes in the batch, and its brief holds both comments. Exit 1 means no decision yet. Exit 2 means it couldn't read GitHub: run it again.
+   - First run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/decision.sh <N>` for each open `factory:needs-human` issue. It prints the owner's decision, a comment that starts with `factory-decision:`, and exits 0 if the owner answered the issue's newest escalation. For an issue with a decision, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). The issue then goes in a batch of its own, and its builder's brief holds the escalation and the decision. Exit 1 means no decision yet. Exit 2 means it couldn't read GitHub: run it again.
    - Open issues labelled `factory:in-progress` or `factory:review` mean an earlier run stopped part way. They're the batch: resume them all.
    - Otherwise take open `factory:ready` issues whose `Depends on` issues are all closed, `type:bug` first, then lowest-numbered.
    - Skip `factory:needs-human` issues that have no decision, and anything that depends on them.
    - With `<P>` above 1, add issues to the batch in that order, up to `<P>`, while each one's **Touches** overlaps no other's in the batch. An issue with no **Touches** goes in a batch of its own.
 
-3. **Build it.** With one issue, invoke the `work-issue` skill with its number, in this session, so `verify-pr` can still fork its own fresh context. An issue with a decision goes in a batch of its own instead, so that its builder starts fresh. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on. With more than one, see [Building a batch](#building-a-batch).
+3. **Build it.** Build a batch of more than one issue, or an issue with a decision, as [Building a batch](#building-a-batch) says, so each builder starts fresh. Build any other batch of one issue in this session: invoke the `work-issue` skill with its number, so `verify-pr` can still fork its own fresh context. Don't help it past the gate: if it escalates, that issue waits for the owner and you move on.
 4. **Report** one line per issue: the issue, the gate result, and any flags. Then start the next run.
 
 ## Building a batch

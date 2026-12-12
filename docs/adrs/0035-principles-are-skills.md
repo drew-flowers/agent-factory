@@ -34,4 +34,4 @@ The owner decided the skills ("principles as skills that trigger under certain c
 
 ## Status
 
-Accepted. Supersedes 0033.
+Accepted. Supersedes 0033. Its line on which principles the verifier uses is superseded by 0043.
