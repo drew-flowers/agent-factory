@@ -84,6 +84,7 @@ Write the handoff in the journal, and invoke the `ste` skill on it, because `/sh
 ```markdown
 ### E3: Does exponential backoff prevent a retry storm after an outage?
 - **Question:** one question, answerable by this experiment alone.
+- **Derivation:** for each number that the question names, find the spec that gives the number, and quote the spec's Core and the spec's line that gives the number. Then copy, whole and in order, each line of that spec's `Derived from the core` section that names the number: these lines are the steps from the Core to the number. For a number that no line of `Derived from the core` names, write `The spec gives no derivation of <the number>.`, and write no steps of your own. For a question that names no number, write `No number in the question.`
 - **Expect:** if the idea holds, we'll see …; if not, we'll see ….
 - **Model:** what's in, what's faked, what's left out.
 - **Variants:** what's compared side by side, if anything.
