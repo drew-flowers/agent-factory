@@ -14,7 +14,7 @@ Report: $ARGUMENTS
 ## Workflow
 
 1. **Read** `CLAUDE.md` and `.factory/config`. If there's no `.factory/config`, the factory isn't set up: tell the owner to run `/shape` and stop. Then read the docs index (`DOCS_DIR/README.md`, `docs/README.md` by default) on the trunk and on each open milestone branch. Read the specs and ADRs that bear on the report there too. A milestone's docs reach the trunk only when the owner merges its PR. `gh api "repos/{owner}/{repo}/milestones?state=open" --jq '.[].number'` lists the open milestones. The branch of milestone M is `milestone-<M>`, and `git show origin/<branch>:<path>` reads a file there. Skip a milestone whose branch doesn't exist yet: it has no docs of its own.
-2. **Reproduce it** on the trunk (`bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints its name), on the milestone branch if the report came from a milestone review, or on the head of an open PR if the report names one, by running the product as `CLAUDE.md` describes. Capture the symptom as something a test could check: output, a log line, a file, a screenshot. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
+2. **Reproduce it** by running the product as `CLAUDE.md` describes, in each of these places that applies: the trunk (`bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints its name); the milestone branch, when the report came from a milestone review; and, when the report names an open PR, both the head of that PR and its base branch. Record where it reproduces and where it doesn't. Capture the symptom as something a test could check: output, a log line, a file, a screenshot. If it won't reproduce, ask the owner for the steps and stop. Don't file a bug you haven't seen.
 3. **Find what it breaks.** Search closed issues' criteria (`gh api --paginate "repos/{owner}/{repo}/issues?state=closed&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, body, milestone: .milestone.number}'`) and those docs for the behaviour, and quote the line with its source. Then quote the purpose that the line serves, with its source:
    - A criterion of a closed issue serves the `## Goal` of that issue.
    - A line of a spec serves the spec's Core. A line of the Core serves itself.
@@ -48,9 +48,12 @@ Report: $ARGUMENTS
 
    Draft the criteria as `criteria-fit-the-purpose` says, with the quoted purpose as their purpose. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
 5. **Place it.**
-   - The bug depends on an open PR's issue: file it in the milestone of that issue, with the command below. `run-milestone` builds it after that issue closes. If that issue has no milestone, file it with no milestone.
-   - The broken issue's milestone is still open (being built or in review): file it in that milestone, `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --type bug --milestone <milestone number> --risk <level> "<issue title>" < <file>`.
-   - Otherwise: file it with no milestone, so its PR targets the trunk: the same command without `--milestone`.
+   File it where its fault is. Take the first of these that applies:
+   1. The bug depends on an open PR's issue: its fault is only in that PR's work. File it in the milestone of that issue, or with no milestone when that issue has none. `run-milestone` builds it after that issue closes.
+   2. The broken issue's milestone is still open (being built or in review): file it in that milestone.
+   3. Otherwise: file it with no milestone, so its PR targets the trunk.
+
+   File it with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --type bug --milestone <milestone number> --risk <level> "<issue title>" < <file>`, or the same command without `--milestone` for no milestone.
 
    The command prints the issue's number.
 6. **Tell the owner** what you filed, the line it breaks and the purpose it serves, and how it'll be built. A bug in a milestone builds in the next `/loop /run-milestone <M>`. A bug with no milestone builds with `/work-issue <N>`: now, or, when it depends on an open PR's issue, after that issue closes, because its fault reaches the trunk only then. A milestone already in review needs the loop run again, which updates its PR.
