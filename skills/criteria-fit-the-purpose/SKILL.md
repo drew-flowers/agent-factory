@@ -11,12 +11,11 @@ Drafting the criteria of an issue. The owner gives an example of what they want,
 
 ## Rule
 
-A criterion covers the class of cases that its purpose names. An example is one case of the class: a case that the owner gives to show what a goal, a word or a criterion covers, such as one bug that a goal about bugs covers. Each statement of the owner's replies, an example included, also goes through `clarifications-keep-their-scope`.
+A criterion covers the class of cases that its purpose names. An example is one case of the class: a case that the owner gives to show what a goal, a word or a criterion covers, such as one bug that a goal about bugs covers.
 
-- **Name the class.** For each criterion, find the purpose that it serves, and each case that the purpose covers. The owner's example is one of those cases. The criteria name that class, and each case of the class is in a criterion.
+- **Name the class.** For each criterion, find the purpose that it serves, and each case that the purpose covers. The criteria name that class, and each case of the class is in a criterion. The class is part of the owner's intent, so the owner approves it: in the design and in the changeset, mark `(agent)` each case that no statement of the owner names. The owner keeps or cuts each marked case before they approve.
 - **Define the goal's words.** The issue lists what each noun of its goal covers, such as each kind of "purpose" that a bug can break.
-
-The class is part of the owner's intent, so the owner approves it. Mark each case of the class other than the owner's example `(agent)` in the design and in the changeset. The owner keeps or cuts each marked case before they approve.
+- **An example adds no case.** The class of each criterion is the class that its purpose names, whatever examples the owner gives. Each statement of the owner's replies, an example included, goes through `clarifications-keep-their-scope`. When the owner answers there that a statement is a clarification, the statement adds no criterion, no case and no marked case to any class. When the owner answers there that a statement is a request for a rule, the criterion for that rule gets its class as "Name the class" says.
 
 ## Why
 
