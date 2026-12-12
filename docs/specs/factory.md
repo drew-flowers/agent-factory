@@ -65,7 +65,8 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 - A principle settles a decision that the criteria and the docs leave open. Each principle is a skill of the plugin. Its description starts with `Principle:` and says when it applies, so it triggers in that situation. See [ADR 0035](../adrs/0035-principles-are-skills.md).
 - Precedence, from the first: the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:`. Then the specs and the ADRs, then the skill's steps and `REVIEW.md`. Then the principles, and last the agent's taste. A principle never changes what a criterion means.
-- An agent cites a principle only where it changed a choice: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. The verifier uses only `test-behavior-not-implementation`, to find a weak test.
+- An agent cites a principle only where it changed a choice: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. The verifier uses `test-behavior-not-implementation` to find a weak test, `from-first-principles` to find a change that reads as added later, and `findings-are-about-the-diff` to judge where a finding goes. See [ADR 0043](../adrs/0043-four-principles-for-the-scope-of-the-owners-words.md).
+- Principles grow from the owner's decisions. A `factory-decision:` that names no principle is a decision that no principle covered. When two such decisions are of one kind, `/shape` proposes to the owner a principle, a rule or a fix for tooling. The owner agrees before the factory builds any of them. A principle stays until the owner removes it. See [ADR 0044](../adrs/0044-candidate-principles-from-the-owners-decisions.md).
 - A project can add its own principle skills in `.claude/skills/`. Nothing protects the principles: a project adds or removes skills, and the factory changes a principle through an issue.
 
 ### What ships
@@ -91,6 +92,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
 - The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and the name of a principle skill: in the plugin, or in the project's `.claude/skills/`.
 - A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md).
+- The counts list each `factory-decision:` of the milestone that names no principle, with a link to it. If the list has a decision, it becomes one queue issue for the milestone that quotes each decision. A second run files no second issue for the same milestone.
 
 ### Settings
 

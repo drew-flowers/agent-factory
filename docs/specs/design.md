@@ -18,6 +18,8 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. The principle skill `downstream-from-intent` names it, other principle skills name narrower ones, and an agent cites one where it changed a choice. See [ADR 0035](../adrs/0035-principles-are-skills.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
 - A rule that may no longer be needed is measured, not dropped.
+- The owner's words keep the scope that the owner meant. A clarification changes only the design that it clarifies, and becomes a rule, a criterion or a number only with the owner's agreement. An example illustrates a criterion, and the criterion covers the class that the purpose names. The principle skills `clarifications-keep-their-scope` and `criteria-fit-the-purpose` name this.
+- A change reads as one design: it changes each place that its idea touches. The history of the idea goes in the ADRs, the issues and the commits. The principle skill `from-first-principles` names this.
 
 ### What would feel wrong
 
@@ -95,8 +97,8 @@ A criterion still names the inputs that it covers. A generator over a named clas
 
 - A spec's `## Intent` starts with a **Core**: one or two sentences, with the quantity that matters.
 - **Derived from the core** lists each invariant and parameter, with its reasoning.
-- `/bug` quotes the line of the Core, or the derived line, that a bug breaks.
-- `/lab` takes a derived number that depends on feel or on human limits, as an experiment card.
+- `/bug` quotes the line that a bug breaks: a criterion of a closed issue, or a line of a spec or an ADR. It also quotes the purpose that the line serves: the spec's Core or derived line, or the Goal of the issue. The bug's criteria cover the cases that the purpose names, not only the reproduction.
+- `/lab` takes a derived number that depends on feel or on human limits, as an experiment card. The card states the derivation of the number from the Core.
 
 ## Out of scope
 
