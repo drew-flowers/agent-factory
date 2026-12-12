@@ -19,7 +19,7 @@ A lock makes a test permanent for the issue. A test that is pinned to the intern
 
 ## Who uses it
 
-The builder (`work-issue`), `/shape` and the verifier (`verify-pr`). The verifier uses it only to find a weak test, which it reports with the cause `test`. It uses no other principle, and it never fails or passes a PR because of a principle.
+The builder (`work-issue`), `/shape` and the verifier (`verify-pr`). The verifier uses it only to find a weak test, which it reports with the cause `test`.
 
 ## How to cite it
 
