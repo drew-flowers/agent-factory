@@ -23,7 +23,7 @@ A builder turns each criterion into a test, and builds what the tests ask for. A
 
 ## Who uses it
 
-`/shape`, when it draws out the intent and drafts the criteria.
+`/shape`, when it draws out the intent and drafts the criteria. `/bug`, when it drafts the criteria of a bug from the purpose that the broken line serves.
 
 ## How to cite it
 
