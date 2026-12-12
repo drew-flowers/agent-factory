@@ -41,7 +41,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), and the audit's lines and answers from [Skill text](#skill-text). Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the audit's lines and answers from [Skill text](#skill-text), and the old faults that the principle skill `findings-are-about-the-diff` lists there. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`. It waits while CI runs on the PR's head.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -62,9 +62,9 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
    - `LAND: REFUSED`: read the reasons above it. Fix each reason that a change within the issue fixes. For each other reason, escalate (step 7).
 
-   Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes. File one that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
+   Don't push before `land.sh` for any other reason: a new commit changes the verified patch, and the pass no longer counts. Non-blocking findings go in the PR body as notes, and old faults as `findings-are-about-the-diff` says. File a non-blocking finding that needs new work as a queue issue (see [Problems you notice](#problems-you-notice)).
 
-   **On a fail**, fix the findings, push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7.
+   **On a fail**, sort each finding as `findings-are-about-the-diff` says, and fix each of the PR's findings. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7.
 
    When a finding from an earlier round comes back, or your fix for it didn't resolve it, invoke the `attack-the-premise` skill, and do what it says. Go to step 7 when:
    - a finding comes back after you attacked its premise,
@@ -95,7 +95,7 @@ Then go on from step 5, which audits the changed text with the cases. The verifi
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh`. Sort each finding as `findings-are-about-the-diff` says. Then, for the PR's findings:
 
 1. For each finding that you judge false, change no text for it. Quote it in the PR body with the reason why the quoted words don't break the standard that it names. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
 2. Fix the text for each other finding, then run each audit again on the changed text.
@@ -131,7 +131,7 @@ bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source run "<the problem>
 EOF
 ```
 
-Don't fix it in this issue, and don't add it to the PR body.
+Don't fix it in this issue. Don't add it to the PR body, except for an old fault that `findings-are-about-the-diff` lists there.
 
 ## Commits
 
