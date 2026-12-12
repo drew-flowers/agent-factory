@@ -14,10 +14,10 @@ The owner's words correct or explain the design, a criterion or a finding: an an
 The owner's words change what they correct, and nothing more:
 
 - **A clarification** explains a term, a decision or a finding. Change the text that it explains, so that the text says what the owner's words say. Add no rule, criterion, number or check that the owner's words don't state.
-- **A decision on one issue or one PR** settles that issue or that PR. Apply it there. Add no line to a skill, a doc or a check that states it as a rule for other issues or other PRs.
+- **A `factory-decision:` on an issue** settles that issue and its PR. Apply it there. Add no line to a skill, a doc or a check that states it as a rule for other issues or other PRs.
 - **A request for a rule** names a rule, a criterion or a number that every later change must keep. Only that kind of request makes a rule.
 
-`/shape` answers each reply of the owner with a list of each statement in that reply, with the change that it made to the design for the statement, or "no change". It asks the owner whether each statement is a clarification or a request for a rule. Write a rule, a criterion or a number from a statement only when the owner answers that it is a request for a rule.
+`/shape` answers each reply of the owner with a list of each statement in that reply, with the change that it made to the design for the statement, or the line of the design that already says what the statement says. It asks the owner whether each statement is a clarification or a request for a rule. Write a rule, a criterion or a number from a statement only when the owner answers that it is a request for a rule.
 
 ## Why
 
