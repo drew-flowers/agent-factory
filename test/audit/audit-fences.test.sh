@@ -2,7 +2,7 @@
 # audit.sh on fenced code blocks that the #458 tests don't cover. A fence closes only at a line that has a run of
 # the opening character, at least as long, and nothing after it but spaces or tabs. A line with an info string, such
 # as "```bash", doesn't close an open fence, so a "## " line after it is still in the fence. This holds for the
-# sections that --base sends and for the sections of a case file.
+# sections that --base sends.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/../acceptance/277-lib.sh"
 source "$(dirname "$0")/../acceptance/458-lib.sh"
@@ -44,10 +44,3 @@ sends info.md 'sent 1-8 named 7'
 sends long.md 'sent 1-7 named 4'
 sends spaces.md 'sent 5-6 named 6'
 
-# A case file whose State holds a fence that a line with an info string seems to close keeps its Criterion.
-fx_text case.md '## State' 'A state.' '```md' 'x' '```bash' 'y' '```' '' '## Criterion' 'The reader stops.'
-answers none none
-audit_run --case case.md info.md
-expect_status 0
-expect_stdout 'audit: none'
-call_got 1 'The reader stops.'

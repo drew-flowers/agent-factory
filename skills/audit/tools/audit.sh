@@ -157,10 +157,19 @@ def unfenced(lines):
 
 
 def section(lines, title):
-    """The lines of the "## <title>" section, outside code fences, or None when there is no such section."""
-    out, inside = None, False
-    for s, outside in unfenced(lines):
-        if outside and re.match(r"^#{1,2}(\s|$)", s):
+    """The lines of the "## <title>" section of a case file, outside code fences, or None when there is no such
+    section. A fence here closes at any fence line of the same character, at least as long: unlike unfenced, at a
+    line with an info string too (#481)."""
+    out, inside, fence = None, False, None
+    for l in lines:
+        s = l.rstrip("\r")
+        f = re.match(r"^ {0,3}(`{3,}|~{3,})", s)
+        if f:
+            if fence is None:
+                fence = f.group(1)
+            elif f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
+                fence = None
+        elif fence is None and re.match(r"^#{1,2}(\s|$)", s):
             inside = re.match(r"^##\s+" + re.escape(title) + r"\s*#*\s*$", s) is not None
             if inside and out is None:
                 out = []
