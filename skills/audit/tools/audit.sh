@@ -13,8 +13,9 @@
 # holds a changed line, whole, and names its changed lines. With no changed line, it prints "audit: none" and doesn't
 # run claude. It prints a finding on a changed line. With --case, it also reads the base sections with the case, in
 # a second call: the sections of the file at <ref> with the same heading lines, and the lines before the first
-# heading. It then also prints a finding on an unchanged line when its section has no base section, or when no
-# finding of the reading at <ref> quotes the same words.
+# heading. The n-th section with a heading line has the n-th at <ref>, or the last at <ref> when <ref> has fewer. It
+# then also prints a finding on an unchanged line when its section has no base section, or when no finding of the
+# reading at <ref> quotes the same words.
 # FACTORY_AUDIT_MODEL names the model for claude, haiku when it is unset or empty.
 # Output: "audit: none", or one line for each finding:
 #   audit: finding <file>:<line>: "<the exact words>": <why>
@@ -236,35 +237,50 @@ def file_lines(data):
 
 
 def sections(lines):
-    """The sections of a file with these lines, as (first line, last line, key), counted from 1. A section starts at a
-    line that starts with "## " outside a code fence, and ends before the next one or at the end of the file. The
-    lines before the first such line are a section too, when there are any. The key of that section is None. The key
-    of each other section is (its heading line, how many sections before it have the same heading line)."""
+    """The sections of a file with these lines, as (first line, last line, heading line), counted from 1. A section
+    starts at a line that starts with "## " outside a code fence, and ends before the next one or at the end of the
+    file. The lines before the first such line are a section too, when there are any, with None as its heading line."""
     starts = [i + 1 for i, (s, outside) in enumerate(unfenced(lines)) if outside and s.startswith("## ")]
-    out, seen = [], {}
+    out = []
     if not starts or starts[0] > 1:
         out.append((1, (starts[0] - 1) if starts else len(lines), None))
     for k, lo in enumerate(starts):
-        head = lines[lo - 1].rstrip("\r")
-        out.append((lo, starts[k + 1] - 1 if k + 1 < len(starts) else len(lines), (head, seen.get(head, 0))))
-        seen[head] = seen.get(head, 0) + 1
+        out.append((lo, starts[k + 1] - 1 if k + 1 < len(starts) else len(lines), lines[lo - 1].rstrip("\r")))
     return [s for s in out if s[0] <= s[1]]
 
 
 def changed_lines(top, base, head, rel, n):
     """The changed lines of the file rel, which has n lines at head: each line that git diff base...head adds or
-    changes, and where the diff deletes lines and adds none in their place, the line before and the line after."""
+    changes, and where the diff deletes lines and adds none in their place, the line before and the line after. It
+    reads the lines of each hunk, not the range in the hunk's header, so a context line that a git setting or the
+    environment puts in a hunk, such as diff.interHunkContext or GIT_DIFF_OPTS, isn't a changed line."""
     out = git("--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
               "--no-relative", "--text", "--unified=0", "%s...%s" % (base, head), "--", rel, cwd=top)
     if out is None:
         die("git can't diff %s...HEAD for %s" % (base, rel))
-    changed = set()
-    for m in re.finditer(rb"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@", out, re.M):
-        start, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
-        if count:
-            changed.update(range(start, start + count))
-        else:
-            changed.update(l for l in (start, start + 1) if 1 <= l <= n)
+    changed, at, deleted, added = set(), None, False, False
+    # at is the number at head of the next line of the hunk. A run of "-" and "+" lines between two other lines is
+    # one change: when it has no "+" line, the lines at head before and after it are changed lines.
+    for l in out.split(b"\n") + [b"@@"]:
+        if l.startswith(b"-") or l.startswith(b"+"):
+            if at is None:
+                continue
+            if l.startswith(b"+"):
+                changed.add(at)
+                at, added = at + 1, True
+            else:
+                deleted = True
+            continue
+        if l.startswith(b"\\"):
+            continue
+        if deleted and not added:
+            changed.update(x for x in (at - 1, at) if 1 <= x <= n)
+        deleted = added = False
+        h = re.match(rb"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@", l)
+        if h:
+            at = int(h.group(1)) + (1 if h.group(2) == b"0" else 0)
+        elif at is not None:
+            at += 1
     return changed
 
 
@@ -275,15 +291,16 @@ def text_of(lines, lo, hi):
 def changed_parts(base_ref, files):
     """The parts that audit.sh --base sends for files, and the base parts for a case. A part is (name, from, to, bytes
     of the lines, its changed lines, True when it has a base part). A base part has no changed lines. Each part from
-    HEAD is a section with a changed line. Its base part is the section of the file at the base with the same key, as
-    sections gives it."""
+    HEAD is a section with a changed line. Its base part is a section of the file at the base with the same heading
+    line: the n-th section with a heading line at HEAD has the n-th at the base, or the last at the base when the base
+    has fewer. A base part that more than one part shares is sent once."""
     out = git("rev-parse", "--show-toplevel")
     if not out or not out.strip():
         die("the current folder isn't in a git repo, which --base needs")
     top = os.fsdecode(out.rstrip(b"\r\n"))
     base = commit(top, base_ref, base_ref)
     head = commit(top, "HEAD", "HEAD")
-    parts, base_parts = [], []
+    parts, base_parts, sent = [], [], set()
     for opened, name in files:
         if re.match(r"^.*:[0-9]+-[0-9]+$", opened, re.S) and not os.path.exists(opened):
             die("--base takes no range :<from>-<to>: " + name)
@@ -300,15 +317,21 @@ def changed_parts(base_ref, files):
         was = blob(top, base, rel)
         changed = set(range(1, len(lines) + 1)) if was is None else changed_lines(top, base, head, rel, len(lines))
         was_lines = file_lines(was) if was is not None else []
-        at_base = dict((key, (lo, hi)) for lo, hi, key in sections(was_lines))
+        at_base, seen = {}, {}
+        for lo, hi, key in sections(was_lines):
+            at_base.setdefault(key, []).append((lo, hi))
         for lo, hi, key in sections(lines):
+            nth, olds = seen.get(key, 0), at_base.get(key)
+            seen[key] = nth + 1
             these = sorted(l for l in changed if lo <= l <= hi)
             if not these:
                 continue
-            parts.append((name, lo, hi, text_of(lines, lo, hi), these, key in at_base))
-            if key in at_base:
-                blo, bhi = at_base[key]
-                base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], False))
+            parts.append((name, lo, hi, text_of(lines, lo, hi), these, bool(olds)))
+            if olds:
+                blo, bhi = olds[min(nth, len(olds) - 1)]
+                if (name, blo, bhi) not in sent:
+                    sent.add((name, blo, bhi))
+                    base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], False))
     return parts, base_parts
 
 
