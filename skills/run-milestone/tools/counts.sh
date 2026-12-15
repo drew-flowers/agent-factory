@@ -15,6 +15,12 @@
 # and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
 # issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
 # second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
+# Then a line "Escalations: <N>": the escalations of the milestone's issues. Below it, a list item for each, in order of
+# issue number, then in the order of the comments: its issue, its quote and its comment's URL, then the quote and the
+# URL of the decision that answers it, or "no decision". The decision that answers an escalation is the newest comment
+# on its issue whose body starts with "factory-decision:", after the escalation and before the next escalation. The
+# quote of an escalation or a decision is its first line without its mark. When that line holds only the mark, the quote
+# is the first line after it that isn't blank.
 # Then the principles. A principle is a skill whose SKILL.md opens with front matter, between "---" lines,
 # whose description starts with "Principle:", in quotes or not: a skill of the plugin, beside run-milestone, or of the
 # project, in .claude/skills/ at the top of the clone. Its name is its folder's name.
@@ -25,12 +31,14 @@
 #     whose body starts with "factory-decision:" and holds a principle's name as a whole word, which no letter, digit,
 #     "_" or "-" joins at either end. The decision's "factory-considered:" lines don't count.
 #   - A line "Decisions that no principle covers: <N>": the comments on the milestone's issues whose body starts with
-#     "factory-decision:" and holds no principle's name, as the line above reads one. Below it, if N is above 0, a
-#     list item for each such decision: its issue, its first line and its comment's URL, in order of issue number,
-#     then in the order of the comments. With --file, the decisions get one queue issue, labelled
-#     factory:needs-refinement, whose title names the milestone and whose body quotes each decision with its URL. Its
-#     body has the line "factory-source: run". A milestone that already has one, open or closed, gets no second: the
-#     body's last line, "factory-counts: decisions milestone <M>", marks it.
+#     "factory-decision:" and holds no principle's name, as the line above reads one. Below it, if N is above 0, a list
+#     item for each such decision: its issue, its quote, its comment's URL and the quote of the escalation that it
+#     answers, or "no escalation", in order of issue number, then in the order of the comments. The escalation that a
+#     decision answers is the newest escalation before it on its issue. With --file, the decisions get one queue issue,
+#     labelled factory:needs-refinement, whose title names the milestone and whose body quotes each decision with its
+#     URL and the quote of the escalation that it answers. It says that a principle or a rule needs two decisions of one
+#     kind, and a fix for tooling needs one. Its body has the line "factory-source: run". A milestone that already has
+#     one, open or closed, gets no second: the body's last line, "factory-counts: decisions milestone <M>", marks it.
 #   exit 0  it printed the section
 #   exit 1  bad arguments
 #   exit 2  a call to GitHub, or git ls-remote of origin, failed; it names the call and prints no section
@@ -109,10 +117,13 @@ tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
 # issue_facts <issue>: print the issue's facts, one a line, tab-separated: "F <issue> <fail verdict lines>" for each
 # comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
 # factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
-# then "E <issue> <escalations>", the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites,
-# names and tags. On a failed call, it returns 2.
-# Of the issue's comments, it reads each escalation as an "x" line, and each decision as a "u <comment's URL>" line,
-# then a "d <c or -> <line>" line for each of its lines, with its tabs as spaces: c marks a "factory-considered:" line.
+# then the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed
+# call, it returns 2.
+# Of the issue's comments, it reads each escalation as an "x <comment's URL> <quote>" line, and each decision as a
+# "u <comment's URL> <quote>" line, then a "d <c or -> <line>" line for each of its lines, with its tabs as spaces: c
+# marks a "factory-considered:" line. A comment's quote is the rest of its first line after its mark, or the first
+# line after it that isn't blank when the rest is blank. The quote has its tabs as spaces, and no CR or spaces at its
+# ends.
 issue_facts() {
   local n="$1" pr out
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
@@ -128,22 +139,28 @@ issue_facts() {
         (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
   done
   awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "P\t%s\t%s\n", n, $2}' <<<"$cites"
-  out="$(get "$R/issues/$n/comments?per_page=100" '.[] | (.body // "") as $b
-    | if ($b | startswith("factory-escalation:")) then "x"
+  out="$(get "$R/issues/$n/comments?per_page=100" 'def quote($mark): split("\n") | map(sub("\r$"; "") | gsub("\t"; " "))
+      | ([(.[0] | ltrimstr($mark)), .[1:][]] | map(gsub("^ +| +$"; "")))
+      | if .[0] != "" then .[0] else ([.[1:][] | select(. != "")] | first // "") end;
+    .[] | (.body // "") as $b | (.html_url // "") as $u
+    | if ($b | startswith("factory-escalation:")) then "x\t\($u)\t\($b | quote("factory-escalation:"))"
       elif ($b | startswith("factory-decision:")) then
-        "u\t\(.html_url // "")",
+        "u\t\($u)\t\($b | quote("factory-decision:"))",
         ($b | sub("[\r\n]+$"; "") | split("\n")[] | sub("\r$"; "") | gsub("\t"; " ")
          | "d\t\(if startswith("factory-considered:") then "c" else "-" end)\t\(.)")
       else empty end')" || return 2
-  awk -v n="$n" '$0 == "x" {s++} END {printf "E\t%s\t%d\n", n, s}' <<<"$out"
   decided "$n" "$out"
   awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
 }
 
-# decided <issue> <lines>: from the issue's comments, as issue_facts reads them, print the facts of its decisions. A
-# decision names a principle when a line of it, other than a "factory-considered:" line, holds the name of a
-# principle, one of $names, as a whole word: no letter, digit, "_" or "-" joins it at either end. For each decision
-# that names none, "Q <issue> <k> <comment's URL> <first line>", then "L <issue> <k> <line>" for each of its lines,
+# decided <issue> <lines>: from the issue's comments, as issue_facts reads them, print the facts of its escalations
+# and its decisions. The decision that answers an escalation is the newest decision after it and before the next
+# escalation. The escalation that a decision answers is the newest escalation before it. First "E <issue>
+# <escalations>". Then, for each escalation, "X <issue> <escalation's URL> <its quote> <decision's URL> <decision's
+# quote>", with the last two empty when no decision answers it. A decision names a principle when a line of it, other
+# than a "factory-considered:" line, holds the name of a principle, one of $names, as a whole word: no letter, digit,
+# "_" or "-" joins it at either end. For each decision that names none, "Q <issue> <k> <comment's URL> <its quote>
+# <the quote of the escalation that it answers, or nothing>", then "L <issue> <k> <line>" for each of its lines,
 # where k counts the issue's decisions from 1. Then "S <issue> 1" if the issue has an escalation and a decision that
 # names a principle.
 decided() {
@@ -164,13 +181,19 @@ decided() {
       if (!open) return
       open = 0
       if (named) { settled = 1; return }
-      printf "Q\t%s\t%d\t%s\t%s\n", n, q, url, line[1]
+      printf "Q\t%s\t%d\t%s\t%s\t%s\n", n, q, url, quote, asked
       for (i = 1; i <= nl; i++) printf "L\t%s\t%d\t%s\n", n, q, line[i]
     }
-    $0 == "x" { x = 1; next }
-    $1 == "u" { flush(); open = 1; q++; url = substr($0, 3); named = 0; nl = 0; next }
+    $1 == "x" { flush(); e++; xurl[e] = $2; xq[e] = $3; asked = $3; next }
+    $1 == "u" { flush(); open = 1; q++; url = $2; quote = $3; named = 0; nl = 0; if (e) { aurl[e] = $2; aq[e] = $3 }
+      next }
     $1 == "d" { line[++nl] = substr($0, 5); if ($2 != "c" && principled(line[nl])) named = 1 }
-    END { flush(); if (x && settled) printf "S\t%s\t1\n", n }' <<<"$2"
+    END {
+      flush()
+      printf "E\t%s\t%d\n", n, e
+      for (i = 1; i <= e; i++) printf "X\t%s\t%s\t%s\t%s\t%s\n", n, xurl[i], xq[i], aurl[i], aq[i]
+      if (e && settled) printf "S\t%s\t1\n", n
+    }' <<<"$2"
 }
 
 # shared_causes: from the facts on stdin, print one line for each cause other than code or other that two or more
@@ -192,7 +215,10 @@ $out
 "
 done <<<"$issues"
 repeated="$(shared_causes <<<"$facts")"
-decisions="$(awk -F '\t' '$1 == "Q" {print "- #" $2 ": " $5 " (" $4 ")"}' <<<"$facts")"
+answers='function answers(q) { return q == "" ? "no escalation" : "answers: " q }'
+decisions="$(awk -F '\t' "$answers"' $1 == "Q" {print "- #" $2 ": " $5 " (" $4 "), " answers($6)}' <<<"$facts")"
+escalations="$(awk -F '\t' '$1 == "X" {
+  print "- #" $2 ": " $4 " (" $3 "), " ($5 == "" ? "no decision" : "answered: " $6 " (" $5 ")") }' <<<"$facts")"
 
 queue=""
 decisions_queue=""
@@ -221,10 +247,11 @@ $mark"
 fi
 mark="factory-counts: decisions milestone $M"
 if [ -n "$file" ] && [ -n "$decisions" ] && ! grep -qxF -- "$mark" <<<"$known"; then
-  quotes="$(awk -F '\t' '$1 == "Q" { if (q++) print ""; print "- #" $2 ": " $4; print "" }
+  quotes="$(awk -F '\t' "$answers"' $1 == "Q" { if (q++) print ""; print "- #" $2 ": " $4 ", " answers($6); print "" }
     $1 == "L" { l = substr($0, length($1 FS $2 FS $3 FS) + 1); print (l == "" ? "  >" : "  > " l) }' <<<"$facts")"
-  body="These decisions of the owner in milestone $M name no principle. When two decisions are of one kind, they can \
-become a principle, a rule or a fix for tooling.
+  body="These decisions of the owner in milestone $M name no principle. Each quote gives the first line of the \
+escalation that its decision answers. Decisions of one kind can become a principle, a rule or a fix for tooling. A \
+principle or a rule needs two decisions of one kind, and a fix for tooling needs one.
 
 $quotes
 
@@ -267,6 +294,9 @@ if [ -n "$repeated" ]; then
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi
+echo
+echo "Escalations: $(grep -c . <<<"$escalations")"
+if [ -n "$escalations" ]; then echo; printf '%s\n' "$escalations"; fi
 echo
 NAMES="$names" awk -F '\t' '
   BEGIN { k = split(ENVIRON["NAMES"], w, "\n"); for (j = 1; j <= k; j++) if (w[j] != "") known[w[j]] = 1 }
