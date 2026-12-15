@@ -75,6 +75,8 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For a question that a principle skill settles, [Principles](#principles) says what to do. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
+   An option can need work outside the issue: a new behaviour in another issue, or a change to a locked assertion of another issue. Under each such option, write **Needs**. **Needs** names each new behaviour. It also names each locked assertion that pins a value that the option changes, by its path and its line. To find them, search the tests in `ACCEPTANCE_DIR` for each such value, such as with `grep -rn '<value>' <ACCEPTANCE_DIR>`, and read each line that the search prints. When the owner chooses an option with **Needs**, `run-milestone` prepares that work for the owner's approval, before a builder gets the decision.
+
 ## A decision outside the issue
 
 The owner can also decide in a conversation with you, or by a PR that the owner merges to unblock the work. Such a decision isn't on the issue yet. Record it on the issue before you act on it, so that each decision of the owner is on an issue:
