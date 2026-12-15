@@ -91,12 +91,15 @@ suppressions() {
   rm -f "$added"
 }
 
-# risk_lines: the reasons in the issue body on stdin, one a line: the non-empty lines of its "## Risk" section, up to
-# the next heading of level 1 or 2. Each loses a CR at its end, white space at either end, and then one list mark,
-# "- ", "* " or "+ ", at its start. Bytes that aren't valid UTF-8 pass as they are.
+# risk_lines: the reasons in the issue body on stdin, one a line: the non-empty lines of its "## Risk" section. The
+# section ends at the next heading of level 1 or 2, or at the next thematic break: a line of three or more "-", of
+# three or more "*" or of three or more "_", such as the "---" over the footer of each issue that the factory files.
+# Each line loses a CR at its end, white space at either end, and then one list mark, "- ", "* " or "+ ", at its
+# start. Bytes that aren't valid UTF-8 pass as they are.
 risk_lines() {
   LC_ALL=C awk '{ sub(/\r$/, "") }
     /^##?([ \t]|$)/ { risk = ($0 ~ /^##[ \t]+Risk[ \t]*$/); next }
+    /^[[:space:]]*(---+|\*\*\*+|___+)[[:space:]]*$/ { risk = 0; next }
     risk { gsub(/^[[:space:]]+|[[:space:]]+$/, ""); sub(/^[-*+]([ \t]|$)/, ""); sub(/^[[:space:]]+/, "")
            if ($0 != "") print }'
 }

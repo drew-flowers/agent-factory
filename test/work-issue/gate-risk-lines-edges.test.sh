@@ -3,6 +3,9 @@
 # - A line of white space alone, or a list mark alone, in the "## Risk" section is empty, so it gives no reason, and
 #   a section of such lines names no reason.
 # - A list mark after white space goes too, and a heading "## Risk" with white space after it starts the section.
+# - A thematic break ends the section after white space at either end of it, and a long one does too. A line of
+#   marks with white space between them, a line that mixes "-", "*" and "_", and a line of two of them aren't
+#   breaks, so each is a reason. A break before the "## Risk" heading doesn't end the section that follows it.
 # - On a PR that merged already, the gate gives the same reasons as flags.
 # - When the issue's body can't be read, the gate exits 1, says so, and gives no reason that the issue names none.
 source "$(dirname "$0")/../lib/factory.sh"
@@ -37,6 +40,12 @@ rr_pr milestone-2 "$body"
 fx_gate 9 --dry-run
 rr_expect_flags edges "issue #5 is risk:high: indented mark" "issue #5 is risk:high: tabbed mark"
 rr_expect_no_low
+
+body=$'## Goal\n---\n\n## Risk\n- - -\n-*-\n**\n__\n- last\n \t---------- \t\r\nnot a reason\n'
+rr_pr milestone-2 "$body"
+fx_gate 9 --dry-run
+rr_expect_flags breaks "issue #5 is risk:high: - -" "issue #5 is risk:high: -*-" "issue #5 is risk:high: **" \
+  "issue #5 is risk:high: __" "issue #5 is risk:high: last"
 
 rr_pr milestone-2 $'## Risk\n  \n-\n+ \n\n## Docs\n'
 fx_gate 9 --dry-run
