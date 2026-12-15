@@ -4,7 +4,8 @@
 # - The trunk has AUTO_MERGE=off: "- AUTO_MERGE is off". The same when the PR's own config sets AUTO_MERGE=on,
 #   since the config comes from the trunk: the gate exits 2 with that line.
 # - The issue has no risk label: "- issue #5 isn't risk:low".
-# - The issue has both risk:low and risk:high: "- issue #5 is risk:high".
+# - The issue has both risk:low and risk:high: one reason that starts "- issue #5 is risk:high". The test pins no
+#   more of the line, because #388 adds the issue's reasons to it.
 # - The PR changes CLAUDE.md, a protected path: "- touches protected paths: CLAUDE.md".
 # Each of these runs dry, with AUTO_MERGE=on on the trunk but for the AUTO_MERGE cases.
 # Given a PR into a milestone branch, and one of the rules applies, other than "AUTO_MERGE is off", then the gate
@@ -41,7 +42,11 @@ expect_one_owner_reason "- issue #5 isn't risk:low"
 gc_pr on on-lock on-impl
 gc_labels risk:low risk:high factory:review
 fx_gate 9 --dry-run
-expect_one_owner_reason "- issue #5 is risk:high"
+expect_status 2
+expect_line "GATE: NEEDS OWNER"
+reasons="$(grep -E '^- ' "$OUT" | sed 's/[[:space:]]*$//')"
+[ "$(grep -c . <<<"$reasons")" = 1 ] || fail "expected one reason, got: $reasons"
+case "$reasons" in "- issue #5 is risk:high"*) ;; *) fail "expected a reason that starts \"- issue #5 is risk:high\", got: $reasons" ;; esac
 
 gc_pr on on-lock on-protected
 fx_gate 9 --dry-run
@@ -59,7 +64,12 @@ milestone_case() {
   expect_line "GATE: MERGED into milestone-2"
   state_is '.pulls["9"].merged == true'
   flags="$(sed -n '/^flags for the milestone review:$/,/^GATE:/p' "$OUT" | grep -E '^- ' | sed 's/[[:space:]]*$//')"
-  [ "$flags" = "$2" ] || fail "case $1: expected the one flag \"$2\", got: $flags"
+  if [ "$1" = risk-high ]; then
+    [ "$(grep -c . <<<"$flags")" = 1 ] || fail "case $1: expected one flag, got: $flags"
+    case "$flags" in "$2"*) ;; *) fail "case $1: expected a flag that starts \"$2\", got: $flags" ;; esac
+  else
+    [ "$flags" = "$2" ] || fail "case $1: expected the one flag \"$2\", got: $flags"
+  fi
 }
 milestone_case not-risk-low "- issue #5 isn't risk:low"
 milestone_case risk-high "- issue #5 is risk:high"
