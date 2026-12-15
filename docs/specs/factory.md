@@ -25,7 +25,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### Roles
 
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
-- **`check-criteria`** checks the draft criteria of a changeset in a fresh context, before gate 2. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md).
+- **`check-criteria`** checks the draft criteria of a changeset in a fresh context, before the owner approves them: before gate 2, and in the follow-up issue that `run-milestone` drafts for a decision (see [Escalations](#escalations)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0046](../adrs/0046-one-decision-one-approval.md).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
