@@ -53,7 +53,12 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 Builders work in parallel, each in its own checkout. You verify and gate one PR at a time, because the verifier needs its own fresh context and each merge moves the branch the next PR has to sit on.
 
 1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
-2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. When CI failed, give the PR to a fresh builder, as for a fail. When CI passed, or there is none, invoke `verify-pr` with the PR, in this session.
+2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Act on its exit:
+   - **Exit 0:** invoke `verify-pr` with the PR, in this session.
+   - **Exit 1:** give the PR to a fresh builder, as for a fail.
+   - **Exit 2:** run `ci-wait.sh <PR>` again, and act on its new exit as this list says.
+
+   Then act on the verdict:
    - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says. Do the rebase and the push of `LAND: BEHIND` in the branch's worktree. On these lines, act as follows:
      - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
      - `LAND: BEHIND`, and the rebase conflicts: abort the rebase, and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
@@ -78,7 +83,7 @@ An option of an escalation that needs work outside its issue names that work und
 - **The approval PR is merged, `approval <N> <PR> merged`:**
   1. When the PR's body holds a drafted issue, issue `<K>` is the issue that a comment on the PR names as created from its draft: "Created #<K> from the drafted issue". When the PR's body holds a drafted issue and the PR has no such comment, create the drafted issue in milestone `<M>` with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --risk <level> "<title>" < <file>`, which gives it `factory:ready`. `<level>` is the draft's risk label without `risk:`. Add `--no-lock` when the draft has the label `factory:no-lock`. The file holds the draft's body from the PR body, with its `## Risk` section. Then comment on the PR: "Created #<K> from the drafted issue", with the number that `issue.sh` printed.
   2. When item 1 gives an issue `<K>`, issue `<N>` waits until the PR of issue `<K>` has merged. This section doesn't decide when issue `<K>` is built: the rest of step 2 decides it, as for each other issue of the milestone.
-  3. When the PR's body holds no drafted issue and no comment on the PR names an issue created from its draft, or when the PR of issue `<K>` has merged, the work that **Needs** names is done. Create no issue. Act on the decision of issue `<N>` as step 2 says for a decision that chooses an option with no **Needs**.
+  3. When the PR's body holds no drafted issue and no comment on the PR names an issue created from its draft, or when the PR of issue `<K>` has merged, the work that **Needs** names is done. Create no issue. Act on the decision of issue `<N>` as step 2 says for a decision that chooses an option with no **Needs**, though the option has **Needs**, because that work is done.
 
 ## A decision outside an issue
 
