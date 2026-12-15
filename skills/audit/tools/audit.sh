@@ -15,12 +15,37 @@
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
 # output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH, a
 # claude that fails, or two answers in turn that this script can't read.
-# Needs bash, python3 and claude. Runs on macOS's bash 3.2.
+# Needs bash, python3 and claude. Runs on macOS's bash 3.2, and in Git Bash on Windows, where cygpath gives python3
+# each absolute path in the Windows form. Each message names a file as the caller wrote it.
 set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 here="$(cd "$(dirname "$0")" && pwd -P)" || { echo "audit.sh: can't find its own folder" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "audit.sh: python3 isn't on PATH" >&2; exit 2; }
-exec python3 - "$here/../standards.md" "$@" <<'PY'
+cygpath="$(command -v cygpath 2>/dev/null)" || cygpath=""
+
+# native <arg>: set NATIVE to <arg> in the form that python3 opens. With cygpath on PATH, as in Git Bash on Windows,
+# an absolute path becomes a Windows path. A range at the end of a path that doesn't exist, :<from>-<to>, stays as
+# it is. Without cygpath, and for an argument that doesn't start with /, NATIVE is <arg>.
+native() {
+  NATIVE="$1"
+  [ -n "$cygpath" ] || return 0
+  case "$1" in /*) ;; *) return 0 ;; esac
+  local path="$1" range="" re='^(.*)(:[0-9]+-[0-9]+)$'
+  if [ ! -e "$path" ] && [[ "$path" =~ $re ]]; then
+    path="${BASH_REMATCH[1]}"
+    range="${BASH_REMATCH[2]}"
+  fi
+  NATIVE="$("$cygpath" -m "$path" && echo .)" || { echo "audit.sh: cygpath can't convert $path" >&2; exit 2; }
+  NATIVE="${NATIVE%?.}$range"
+}
+
+n="$#"
+for a in "$here/../standards.md" "$@"; do
+  native "$a"
+  set -- "$@" "$NATIVE" "=$a"
+done
+shift "$n"
+exec python3 - "$@" <<'PY'
 import os, re, shutil, subprocess, sys
 
 SYSTEM = """You audit instruction text for AI agents, from the files of a "skill". An agent that has never seen any \
@@ -55,16 +80,18 @@ def show(b):
     return b.decode("utf-8", "backslashreplace") if isinstance(b, bytes) else b
 
 
-def read(path, what):
-    if not os.path.exists(path):
-        die("%s doesn't exist: %s" % (what, path))
-    if os.path.isdir(path):
-        die("%s is a folder, not a file: %s" % (what, path))
+def read(arg, what):
+    """The bytes of the file that arg, a pair (the path to open, the path as the caller wrote it), names."""
+    opened, shown = arg
+    if not os.path.exists(opened):
+        die("%s doesn't exist: %s" % (what, shown))
+    if os.path.isdir(opened):
+        die("%s is a folder, not a file: %s" % (what, shown))
     try:
-        with open(path, "rb") as f:
+        with open(opened, "rb") as f:
             return f.read()
     except OSError as e:
-        die("can't read %s %s: %s" % (what, path, e.strerror))
+        die("can't read %s %s: %s" % (what, shown, e.strerror))
 
 
 def line_count(data):
@@ -72,12 +99,14 @@ def line_count(data):
 
 
 def part(arg):
-    """(name, from, to, bytes of the lines) for one file argument."""
-    name, lo, hi = arg, None, None
-    m = re.match(r"^(.*):([0-9]+)-([0-9]+)$", arg, re.S)
-    if m and not os.path.exists(arg):
-        name, lo, hi = m.group(1), int(m.group(2)), int(m.group(3))
-    data = read(name, "the file")
+    """(name, from, to, bytes of the lines) for one file argument, a pair (the argument to open, the argument as the
+    caller wrote it). The name is the file's path as the caller wrote it."""
+    (opened, name), lo, hi = arg, None, None
+    m = re.match(r"^(.*):([0-9]+)-([0-9]+)$", opened, re.S)
+    if m and not os.path.exists(opened):
+        opened, name = m.group(1), name[:len(name) - (len(opened) - m.end(1))]
+        lo, hi = int(m.group(2)), int(m.group(3))
+    data = read((opened, name), "the file")
     n = line_count(data)
     if lo is None:
         return name, 1, n, data
@@ -117,13 +146,14 @@ def section(lines, title):
     return "\n".join(out).strip("\n") + "\n"
 
 
-def case(path):
-    lines = read(path, "the case file").decode("utf-8", "surrogateescape").split("\n")
+def case(arg):
+    """The State and Criterion sections of the case file that arg, a pair as read takes, names."""
+    lines = read(arg, "the case file").decode("utf-8", "surrogateescape").split("\n")
     state, crit = section(lines, "State"), section(lines, "Criterion")
     if state is None:
-        die("the case file has no \"## State\" section with text in it: " + path)
+        die("the case file has no \"## State\" section with text in it: " + arg[1])
     if crit is None:
-        die("the case file has no \"## Criterion\" section with text in it: " + path)
+        die("the case file has no \"## Criterion\" section with text in it: " + arg[1])
     return state, crit
 
 
@@ -131,10 +161,17 @@ def usage():
     die("usage: audit.sh [--case <case file>] [--] <file>[:<from>-<to>]...")
 
 
-args = sys.argv[2:]
+def arguments():
+    """Each argument of audit.sh, the standards file first, as a pair: (the form that python opens, the argument as
+    the caller wrote it). python gets each pair as two arguments: the first, then "=" and the second."""
+    return [(sys.argv[i], sys.argv[i + 1][1:]) for i in range(1, len(sys.argv) - 1, 2)]
+
+
+pairs = arguments()
+args = pairs[1:]
 case_file, files, i = None, [], 0
 while i < len(args):
-    a = args[i]
+    a = args[i][1]
     if a == "--":
         files += args[i + 1:]
         break
@@ -144,12 +181,12 @@ while i < len(args):
         case_file = args[i + 1]
         i += 2
         continue
-    files.append(a)
+    files.append(args[i])
     i += 1
 if not files:
     usage()
 
-standards = read(sys.argv[1], "the standards file")
+standards = read(pairs[0], "the standards file")
 the_case = case(case_file) if case_file is not None else None
 parts = [part(a) for a in files]
 
