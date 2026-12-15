@@ -361,11 +361,13 @@ def _404(what):
     raise HTTPError(404, f"Not Found: {what}")
 
 
+# run_jq: jq's output, as the real gh api --jq gives it. The bytes are decoded with no newline translation, so a CR
+# in a string, such as at the end of each line of a body that GitHub's web page wrote, reaches the caller.
 def run_jq(expr, doc):
-    r = subprocess.run(["jq", "-r", expr], input=json.dumps(doc), capture_output=True, text=True)
+    r = subprocess.run(["jq", "-r", expr], input=json.dumps(doc).encode(), capture_output=True)
     if r.returncode:
-        die(f"jq: {r.stderr.strip()}")
-    return r.stdout
+        die(f"jq: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout.decode()
 
 
 def main():
