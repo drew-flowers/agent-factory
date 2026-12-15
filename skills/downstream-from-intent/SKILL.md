@@ -7,11 +7,11 @@ description: "Principle: choose the option that serves the purpose of the work a
 
 ## When
 
-A decision that the criteria and the docs leave open.
+A decision that the criteria and the docs leave open, such as a case that a criterion doesn't address.
 
 ## Rule
 
-Look downstream from the intent of the work. Bring in good practice. Among the options that meet every criterion, choose the one that serves the purpose of the work, not the one that only meets the letter of a criterion. When two options both serve it, choose the design that the next session can read and extend.
+Look downstream from the intent of the work. Bring in good practice. Choose the option that serves the purpose of the work, not the one that only meets the letter of a criterion. When two options both serve it, choose the design that the next session can read and extend. An option can give a criterion a behaviour that the criterion's words don't give, such as a case that the criterion doesn't address. Step 7 of `work-issue` says when the builder takes such an option, and when the owner decides.
 
 ## Why
 
