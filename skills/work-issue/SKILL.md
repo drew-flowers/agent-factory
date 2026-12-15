@@ -71,7 +71,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - the fix would mean reinterpreting a criterion rather than meeting it, or
    - four rounds have failed, whatever the reason.
 
-7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The comment says what happened and what decision is needed. It has a `factory-considered:` line, as [Principles](#principles) says. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
+7. **Escalate** when stuck, or when the issue is wrong: post a comment on the issue that starts with `factory-escalation:`, add `factory:needs-human`, and stop. The rest of the comment's first line states the question that the owner decides. Below that line, the comment says what happened. It has a `factory-considered:` line, as [Principles](#principles) says. The owner answers with a later comment that starts with `factory-decision:`, and `run-milestone` then gives the escalation and the decision to a fresh builder. Invoke the `ste` skill on the comment first, because the owner decides from it with no session to ask. Stopping early costs little. Working around a locked test or a failing check costs a lot, because it hides the failure.
 
    Escalate only what the owner has to decide. If the issue, the docs it names, the project's existing code or the verifier's finding already answers the question, it isn't a decision for the owner: take that answer, note it in the PR body, and carry on. For a question that a principle skill settles, [Principles](#principles) says what to do. Every option you put to the owner must be one the gate could accept, so never offer "merge as it stands" against a failing verdict.
 
@@ -83,7 +83,7 @@ The owner can also decide in a conversation with you, or by a PR that the owner 
    - The issue has no comment that starts with `factory-escalation:`.
    - A comment that starts with `factory-decision:` comes after the issue's newest escalation.
 
-   The escalation is a comment that starts with `factory-escalation:`, with the parts that step 7 of the [Workflow](#workflow) gives it. The rest of its first line states the question that the owner decided. Leave the issue's labels as they are, because the owner has decided. When the issue's newest escalation has no decision after it, post no escalation. Item 2 then answers that escalation.
+   The escalation is a comment that starts with `factory-escalation:`, with the parts that step 7 of the [Workflow](#workflow) gives it. Leave the issue's labels as they are, because the owner has decided. When the issue's newest escalation has no decision after it, post no escalation. Item 2 then answers that escalation.
 2. Post a comment that starts with `factory-decision:` and quotes the owner's words. When the owner merged a PR for the decision, the comment links that PR.
 
 Then act on the decision as **Start**, step 1 of the [Workflow](#workflow), says for the owner's decision on an escalation.
