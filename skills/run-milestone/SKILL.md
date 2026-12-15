@@ -112,13 +112,15 @@ File a problem you notice as a queue issue, as [work-issue's Problems you notice
    - #13 <title>: merged, flagged
 
    ## Flags
-   What needs the owner's eyes, from each `factory:flagged` issue's `factory-flags:` PR comment.
+   What needs the owner's eyes: each flag of each `factory:flagged` issue's `factory-flags:` PR comment, with the issue's number.
 
    ## Counts
    The output of counts.sh.
 
    check: pass
    ```
+
+   In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is. Exit 2 means it couldn't reach GitHub: run it again.
 

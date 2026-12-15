@@ -111,7 +111,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **Weigh each promise** in the draft criteria, as [Promises](#promises) says. The changeset gives each criterion the marks that that section gives it.
    - **Look for locked tests that the change breaks.** Read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
    - **Check the draft criteria in a fresh context.** Write each issue of the draft changeset, with its goal, criteria, out-of-scope lines, `## Docs` and `## Locked tests`, to a file in a scratch folder outside the clone, such as one from `mktemp -d`. Then invoke the `check-criteria` skill with the file's path and the number of the milestone that step 6 placed the issues in. Issues that step 6 placed in no milestone take no number. It runs in a context of its own, so give it nothing of the design conversation. Wait for its report before you show the changeset. For each finding that it reports, write a fix: a changed or new criterion, an out-of-scope line, or a `## Locked tests` entry.
-   - **Show the owner one changeset** when each bullet above is done: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and their marks, its risk label and any `factory:no-lock` label, and before and after criteria for each edit. Show each finding of `check-criteria` with its fix, so that the owner settles each one. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Apply each answer of the owner as step 3 says. Change nothing until they agree.
+   - **Show the owner one changeset** when each bullet above is done: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and their marks, its risk label, its `## Risk` lines, any `factory:no-lock` label, and before and after criteria for each edit. Show each finding of `check-criteria` with its fix, so that the owner settles each one. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Apply each answer of the owner as step 3 says. Change nothing until they agree.
 8. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
@@ -183,6 +183,9 @@ Only when `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environme
 
 ## Locked tests
 Only when a locked test expects a behaviour that this issue changes: each test's path, and what the owner must change or retire in it before the issue starts.
+
+## Risk
+Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks for.
 ```
 
 `run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
@@ -229,3 +232,5 @@ In a milestone, every passing PR merges into the milestone branch, and `risk:hig
 - **`risk:high`**: anything else. That includes architecture, stored data formats, security, money, public interfaces, and anything judged by feel or taste, such as a human check.
 
 When unsure, choose `risk:high`.
+
+Give each `risk:high` issue a `## Risk` section, with one line for each specific thing that makes it high risk. A line names the thing by its name. For a public interface, that is the name of each call that the issue adds or changes. When you chose `risk:high` because you are unsure, add a line that names what you are unsure about. The gate quotes each line in a flag, which tells the owner what to review.
