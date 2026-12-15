@@ -81,6 +81,8 @@ A criterion about what prose makes an agent do is a lazy reading or a human chec
 - In the changeset, each criterion with upkeep carries its upkeep and its evidence. Evidence is a fault seen in a real run, or the owner's request. A criterion with no evidence says so. The owner keeps it or cuts it at gate 2. See [ADR 0037](../adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
 - A big promise that the owner didn't ask for by name is a sign that the design needs more research. Before the changeset, `/shape` researches it: the evidence for its fault, and a way to keep the intent with less upkeep. Then it asks the owner a question of its own, with what it found.
 
+A budget criterion states its measurement: the runs, the lowest and the highest median, and the limit. Each median is the median of the budget's measurement in one run of the check, under the check's own load. The medians come from at least 5 runs. The limit is above the highest median by at least the spread of the medians. If a budget criterion has no measurement, its number has no derivation, and `/shape` asks the owner about it. See [ADR 0049](../adrs/0049-a-limit-clears-its-measured-spread.md).
+
 A criterion still names the inputs that it covers. A generator over a named class is one way to name them. An invariant of the chain becomes a property or a budget criterion.
 
 ### Issues
@@ -89,6 +91,8 @@ A criterion still names the inputs that it covers. A generator over a named clas
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are lazy readings and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
+- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. It runs a throwaway probe for each equality or differential criterion, and searches the locked tests for an assertion that the criterion contradicts. For each new way to change the state, such as a new call, it lists the refusals that the new way skips. These are refusals that the other ways into that state make. For each list of causes, it lists the causes that the code or the specs imply and the list lacks. For each lazy-reading criterion, it drafts the state of its case in a scratch folder. It checks that every pair of cases of one issue differ in a state that the lazy reader can observe. The owner settles each finding at gate 2. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md).
+- Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.
 

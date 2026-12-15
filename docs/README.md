@@ -60,6 +60,11 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0042. Make this repo's tests cheap, and keep the factory's rules for tests](adrs/0042-cheap-tests-not-weaker-tests.md).
 - [0043. Add four principles, and let the verifier use two of them](adrs/0043-four-principles-for-the-scope-of-the-owners-words.md).
 - [0044. Find candidate principles in the owner's decisions](adrs/0044-candidate-principles-from-the-owners-decisions.md).
+- [0045. Check the draft criteria in a fresh context before gate 2](adrs/0045-check-the-criteria-in-a-fresh-context.md).
+- [0046. Turn one decision into one approval](adrs/0046-one-decision-one-approval.md).
+- [0047. Each escalation states its question, and each decision is on an issue](adrs/0047-escalations-state-their-question.md).
+- [0048. Name the reason of each risk:high flag](adrs/0048-a-flag-names-its-reason.md).
+- [0049. A budget's limit clears its measured spread](adrs/0049-a-limit-clears-its-measured-spread.md).
 
 ## Lab findings
 
