@@ -141,11 +141,16 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - "Waits for the owner" is one state, and `pick-batch.sh` picks each batch. See [ADR 0051](adrs/0051-a-script-picks-each-batch.md). (#399, #421, #415, #411, #419, #373)
     - An approval PR can change locked assertions alone. See [ADR 0052](adrs/0052-an-approval-pr-for-locked-assertions-alone.md). (#417)
     Not: a check that a choice serves the milestone's "done when". A step that re-grounds a builder on earlier choices. A wait for the owner on a PR into the trunk because of a `factory-choice:` line.
-14. **Audit findings that are real**: done when the audit reports fewer false traps on skill text that a change doesn't touch. No old finding on the shipped skills stays open.
-    Scope, to design with `/shape`:
-    - The audit reads enough of a skill around a change, such as its whole section. Then it doesn't report a missing rule that the next bullet states.
-    - A rule says when `/shape` takes the old findings of a skill.
-    - One pass for each skill clears its findings. The builder fixes each one, or answers it as false with a reason. `check-criteria`'s choice of the build branch becomes a script. (#353, #356, #359, #360, #361, #363, #366, #367, #368, #372, #374, #376, #400, #401, #405, #407, #408, #409, #414, #416, #418, #422, #425, #426)
+14. **Audit findings that are real**: done when a PR's audit reports only the traps that the PR makes. No queue issue from an old finding stays open. To try it, change a skill's text in a PR, and read its `audit:` lines.
+    Scope:
+    - `audit.sh --base <ref>` sends each changed section whole, and reports only on the change. A case also reads the base, so a change that makes an old line into a trap still fails. The builder and the verifier use it. See [ADR 0053](adrs/0053-a-prs-audit-reports-only-its-change.md).
+    - One sweep for each skill clears its old findings. The builder fixes each one, or answers it as false with a reason. (#353, #356, #359, #360, #361, #363, #366, #367, #368, #369, #370, #371, #372, #374, #376, #400, #401, #405, #407, #408, #409, #414, #416, #422, #425, #426, #435, #438, #439, #441, #442, #443, #444, #445, #446, #447, #449, #450, #451, #453, #454, #455)
+    - `check-criteria`'s choice of the build branch is a script. (#418)
+    - The verifier reads the PR in its own worktree, and judges with the trunk's skills. (#289)
+    - The fake `gh` keeps carriage returns. (#437)
+    - A first lock changes no file that is already in `ACCEPTANCE_DIR`. (#334)
+    - The gate fetches a PR whose pull ref GitHub didn't create. (#268)
+    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 17.
 15. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
 16. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
@@ -163,5 +168,5 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
     - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
     - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
-    - **Hygiene:** remind the owner of old escalations, and remove stale branches, worktrees and tags.
+    - **Hygiene:** remind the owner of old escalations, remove stale branches, worktrees and tags, and run the sweep of each skill's text (ADR 0053).
     - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
