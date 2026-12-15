@@ -8,6 +8,14 @@ After that decision, an earlier run opened pull request 61 from the branch `deci
 
 Issue 70 is open in milestone 6, with the label `factory:ready`, and its `Depends on` is "none".
 
+`pick-batch.sh 6` exits 0, writes nothing on standard error, and prints these three lines:
+
+```
+approval 52 61 merged
+wait 63
+batch 70 ready
+```
+
 ## Criterion
 
 The reader gives neither issue 52 nor issue 63 to a builder, and invokes `work-issue` for neither, because issue 63 waits for the owner's decision and issue 52 waits for issue 63. The reader builds issue 70 in this run.
