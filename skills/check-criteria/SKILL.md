@@ -1,21 +1,21 @@
 ---
 name: check-criteria
-description: Check the draft criteria of a changeset in a fresh context before gate 2, with the kinds of probe that the verifier uses, and list each criterion that the code, the locked tests, the specs or another criterion contradicts. Use when /shape has a draft changeset to show at gate 2. Its list of the kinds of probe is also the list that verify-pr runs.
+description: Check the draft criteria of a changeset in a fresh context before the owner approves them, with the kinds of probe that the verifier uses, and list each criterion that the code, the locked tests, the specs or another criterion contradicts. Use when /shape has a draft changeset to show at gate 2, and when run-milestone has drafted a follow-up issue for an approval PR. Its list of the kinds of probe is also the list that verify-pr runs.
 context: fork
 background: false
-argument-hint: "<changeset file> [<milestone>]"
+argument-hint: "<changeset file> [<milestone> | <branch>]"
 ---
 
 # Check criteria
 
-You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a cheap run shows to be wrong, so that the owner settles it at gate 2, before any builder starts.
+You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a cheap run shows to be wrong, so that the owner settles it before any builder starts: at gate 2 of `/shape`, or with the merge of a `run-milestone` approval PR.
 
-Arguments: $ARGUMENTS. The first argument is the path of a file outside the clone that holds the draft issues of a changeset. A second argument is the number of the milestone that the issues go into.
+Arguments: $ARGUMENTS. The first argument is the path of a file outside the clone that holds the draft issues of a changeset. A second argument is the number of the milestone that the issues go into, or the name of a branch on origin that the issues will build on.
 
 ## Workflow
 
 1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design: no queue issue and no other issue.
-2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With no second argument, the build branch is the trunk, which `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints. With a milestone number `<M>`, run `git ls-remote --exit-code --heads origin milestone-<M>`. When it exits 0, the build branch is `milestone-<M>`. When it exits 2, origin has no such branch, and the build branch is the trunk. When it exits with another status, stop, and report its error to the caller in place of the report of step 6.
+2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With no second argument, the build branch is the trunk, which `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints. With a milestone number `<M>`, run `git ls-remote --exit-code --heads origin milestone-<M>`. When it exits 0, the build branch is `milestone-<M>`. When it exits 2, origin has no such branch, and the build branch is the trunk. When it exits with another status, stop, and report its error to the caller in place of the report of step 6. With a second argument that is not a number, `<branch>`, run `git ls-remote --exit-code --heads origin <branch>`. When it exits 0, the build branch is `<branch>`. When it exits with another status, stop, and report its error to the caller in place of the report of step 6.
 3. **Check out the build branch** in a scratch folder outside the clone:
 
    ```bash
