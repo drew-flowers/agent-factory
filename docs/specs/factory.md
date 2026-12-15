@@ -17,7 +17,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - The factory works with no setup beyond its own files. A repo that wants more can tell the factory its standards, its architecture and other context.
 - The factory keeps changing as models and good practice change, so nothing in it is final.
 - The factory doesn't interrupt the owner to plan. It asks about the roadmap only when the owner is setting goals.
-- The right decisions follow from the overall intent, and from sound technical principles and architecture. The principle skills name them. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
+- The right decisions follow from the overall intent, and from sound technical principles and architecture. The principle skills name them, and they authorize the agent to decide. The factory asks the owner only about intent: what the work is for, which features belong, and how ambitious it is. It decides the rest from the intent and good practice, in a way that later agent sessions can build on. See [design](design.md).
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try.
 
 ## Behaviour
@@ -25,8 +25,8 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### Roles
 
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
-- **`check-criteria`** checks the draft criteria of a changeset in a fresh context, before gate 2. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md).
-- **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
+- **`check-criteria`** checks draft criteria in a fresh context, before the owner approves them. It runs before gate 2, and on the follow-up issue that `run-milestone` drafts for a decision (see [Escalations](#escalations)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0046](../adrs/0046-one-decision-one-approval.md).
+- **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
@@ -64,8 +64,8 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 ### Principles
 
-- A principle settles a decision that the criteria and the docs leave open. Each principle is a skill of the plugin. Its description starts with `Principle:` and says when it applies, so it triggers in that situation. See [ADR 0035](../adrs/0035-principles-are-skills.md).
-- Precedence, from the first: the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:`. Then the specs and the ADRs, then the skill's steps and `REVIEW.md`. Then the principles, and last the agent's taste. A principle never changes what a criterion means.
+- A principle settles a decision that the criteria and the docs leave open, and the agent then decides without the owner. Each principle is a skill of the plugin. Its description starts with `Principle:` and says when it applies, so it triggers in that situation. See [ADR 0035](../adrs/0035-principles-are-skills.md).
+- Precedence, from the first: the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:`. Then the specs and the ADRs, then the skill's steps and `REVIEW.md`. Then the principles, and last the agent's taste. A principle never changes what a criterion means. The three tests of a choice (see [Escalations](#escalations)) can settle a behaviour that a criterion's words don't give.
 - An agent cites a principle only where it changed a choice: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. The verifier uses `test-behavior-not-implementation` to find a weak test, `from-first-principles` to find a change that reads as added later, and `findings-are-about-the-diff` to judge where a finding goes. See [ADR 0043](../adrs/0043-four-principles-for-the-scope-of-the-owners-words.md).
 - Principles grow from the owner's decisions. A `factory-decision:` that names no principle is a decision that no principle covered. When two such decisions are of one kind, `/shape` proposes to the owner a principle or a rule. It proposes a fix for tooling after one decision, because a fault of a tool needs no pattern. The owner agrees before the factory builds any of them. A principle stays until the owner removes it. See [ADR 0044](../adrs/0044-candidate-principles-from-the-owners-decisions.md).
 - A project can add its own principle skills in `.claude/skills/`. Nothing protects the principles: a project adds or removes skills, and the factory changes a principle through an issue.
@@ -77,9 +77,29 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 ### Escalations
 
-- A builder escalates when it is stuck or the issue is wrong, and the intent, the repo and the principles don't settle it. It posts a comment on the issue that starts with `factory-escalation:`. The rest of the comment's first line states the question that the owner decides. The comment has a `factory-considered:` line, which names the principles that the builder considered and says why none settles the question. It adds `factory:needs-human`, and stops. `run-milestone` skips the issue and builds the others.
-- An option of an escalation can need work outside the issue. Then the option says so, under **Needs**: the new behaviour, and each locked assertion that must stop pinning a value. When the owner chooses such an option, `run-milestone` drafts the follow-up issue, and the change to the specs or the ADRs that the decision makes. It opens one PR into the milestone branch. The PR changes the docs and the locked assertions, and its body holds the drafted issue. The owner's merge approves both. Then `run-milestone` creates the issue and builds it before the blocked issue. See [ADR 0046](../adrs/0046-one-decision-one-approval.md).
-- The owner can unblock a run in a conversation with the agent that runs it. The owner can also unblock it by a PR that the owner merges for the run. Then the agent records the decision on the blocked issue before it acts. If the issue has no escalation for it, the agent posts one. Then it posts a `factory-decision:` that quotes the owner's words. See [ADR 0047](../adrs/0047-escalations-state-their-question.md).
+- A builder goes to one decision point when a step of `work-issue` stops the work. It also goes there when the right fix needs a behaviour that a criterion's words don't give, such as a case that the criterion doesn't address. The builder lists the options that are in its power and that the gate could accept. It judges them by three tests:
+  1. It best serves the issue's Goal.
+  2. It is the easiest to maintain.
+  3. It is the most consistent with the existing patterns, with no special case.
+
+  See [ADR 0050](../adrs/0050-the-three-tests-settle-a-decision.md).
+- The builder takes an option without the owner when all of these hold:
+  - The option is the best on all three tests, and the options don't differ in intent.
+  - It contradicts no line of the specs and the ADRs.
+  - It contradicts no criterion of another open issue of the milestone. It also changes nothing that such a criterion names, such as a line prefix, a label, a command or a file.
+
+  The option may give the issue's own criterion such a behaviour. The builder may then amend the lock for that case, within the two amendments that [the test lock](test-lock.md) allows. The PR body has a line `factory-choice: <what stopped the work>: <the option taken>: <why it is the best on the three tests>`. The verifier judges each such line. When the choice breaks one of the conditions above, the verifier fails the PR with the cause `criterion`. In a milestone, the gate flags each line for the milestone review.
+- The builder escalates in each of these cases:
+  - The options differ in intent.
+  - No option is the best on all three tests.
+  - An option needs a change to a spec or an ADR.
+  - Only the owner can act, such as to get a CI runner.
+  - The only way forward is clearly wrong, such as a way round a locked test or a failing check. That way would hide the failure.
+
+  It posts a comment on the issue that starts with `factory-escalation:`. The rest of the comment's first line states the question that the owner decides. The comment has a `factory-considered:` line, which names the principles that the builder considered. It says which test no option wins, or how the options differ in intent. The builder adds `factory:needs-human`, and stops.
+- An issue waits for the owner when its newest escalation has no `factory-decision:` after it. Each way into this state posts the escalation and adds the label `factory:needs-human`. The label stays until `run-milestone` acts on the decision. `run-milestone` picks each batch with `pick-batch.sh`. It gives no waiting issue to a builder, and no issue whose `## Depends on` section names a waiting issue. See [ADR 0051](../adrs/0051-a-script-picks-each-batch.md).
+- An option of an escalation can need work outside the issue. Then the option says so, under **Needs**: a new behaviour, each locked assertion that must stop pinning a value, or both. When the owner chooses such an option, `run-milestone` opens one PR into the milestone branch, the approval PR. The PR changes the locked assertions and the specs or the ADRs that the decision changes. For a new behaviour, its body also holds a drafted follow-up issue. The owner's merge approves all of it. Then `run-milestone` creates the follow-up issue, if there is one, and builds it before the blocked issue. See [ADR 0046](../adrs/0046-one-decision-one-approval.md) and [ADR 0052](../adrs/0052-an-approval-pr-for-locked-assertions-alone.md).
+- The owner can unblock a run in a conversation with the agent that runs it. The owner can also unblock it by a PR that the owner merges for the run. Then the agent records the decision on the blocked issue before it acts. If the issue has no escalation for it, the agent posts one. Then it posts a `factory-decision:` that quotes the owner's words. `run-milestone` also adds `factory:needs-human`, so that its next run finds the decision. See [ADR 0047](../adrs/0047-escalations-state-their-question.md).
 - The owner decides with a later comment on the issue that starts with `factory-decision:`. The next `run-milestone` run finds it, removes the label, and gives the escalation and the decision to a fresh builder. See [ADR 0022](../adrs/0022-owner-decides-with-a-comment.md).
 - A `human` verdict goes to the gate, as a pass does. The gate sends the PR to the owner, or flags it in a milestone.
 - When an issue PR merges, the clean-up workflow removes `factory:review`, `factory:in-progress` and `factory:needs-human` from the issue. When the PR merged into a branch that isn't the default branch, the workflow also closes the issue.

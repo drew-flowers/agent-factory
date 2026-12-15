@@ -135,9 +135,20 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - A budget's limit clears its measured spread. See [ADR 0049](adrs/0049-a-limit-clears-its-measured-spread.md). (#385)
     - `audit.sh` runs in Git Bash on Windows. (#379)
     Not: a label for the kind of an escalation, or a count of escalations by kind (ADR 0047). A project setting that narrows `risk:high` (ADR 0048). Budgets that earlier milestones locked. CI on Windows.
-13. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+13. **Builders decide what the principles settle**: done when a builder takes each choice that three tests settle. It escalates only for intent, for a change to a spec or an ADR, or for work that only the owner can do. An issue that waits for the owner goes to no builder. Each decision reaches a builder after one action of the owner, such as a comment or a merge. To try it, build a milestone and read its escalations and its `factory-choice:` flags.
+    Scope:
+    - One decision point in `work-issue`. Three tests settle a choice: it best serves the issue's Goal, it is the easiest to maintain, and it fits the existing patterns. A choice contradicts no spec, no ADR and no criterion of another open issue. The verifier judges each `factory-choice:` line, and the gate flags it in a milestone. See [ADR 0050](adrs/0050-the-three-tests-settle-a-decision.md). (#424, #397, #404, #413)
+    - "Waits for the owner" is one state, and `pick-batch.sh` picks each batch. See [ADR 0051](adrs/0051-a-script-picks-each-batch.md). (#399, #421, #415, #411, #419, #373)
+    - An approval PR can change locked assertions alone. See [ADR 0052](adrs/0052-an-approval-pr-for-locked-assertions-alone.md). (#417)
+    Not: a check that a choice serves the milestone's "done when". A step that re-grounds a builder on earlier choices. A wait for the owner on a PR into the trunk because of a `factory-choice:` line.
+14. **Audit findings that are real**: done when the audit reports fewer false traps on skill text that a change doesn't touch. No old finding on the shipped skills stays open.
+    Scope, to design with `/shape`:
+    - The audit reads enough of a skill around a change, such as its whole section. Then it doesn't report a missing rule that the next bullet states.
+    - A rule says when `/shape` takes the old findings of a skill.
+    - One pass for each skill clears its findings. The builder fixes each one, or answers it as false with a reason. `check-criteria`'s choice of the build branch becomes a script. (#353, #356, #359, #360, #361, #363, #366, #367, #368, #372, #374, #376, #400, #401, #405, #407, #408, #409, #414, #416, #418, #422, #425, #426)
+15. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-14. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+16. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -145,7 +156,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-15. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+17. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

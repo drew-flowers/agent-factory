@@ -2,7 +2,7 @@
 # Decide a PR with fixed rules, not a model. Reads .factory/config and .factory/check.sh from the trunk on origin,
 # and runs the check on a clean checkout of the PR's head, so a PR can't change the rules that judge it.
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner is a flag for
-# the milestone review instead.
+# the milestone review instead, and so is each line of the PR body that starts with "factory-choice:".
 #   merge-gate.sh <pr> [--dry-run]
 # FACTORY_GATE_RETRY_WAIT: the seconds between tries while GitHub's head of the PR differs from the fetched one.
 # Default 3.
@@ -157,6 +157,23 @@ owner_rules() {
   [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
 }
 
+# milestone_flags: set flags to the flags for the milestone review, and empty $human. Into a milestone branch, they
+# are the rules in $human, then each line of the PR body that starts with "factory-choice:", in the order of the
+# body. Each such line loses a CR at its end, and each ";" in it becomes ",", so that the factory-flags: comment, which
+# joins the flags with "; ", gives back one flag for it. Into the trunk there are none: a factory-choice: line sends
+# nothing to the owner. Bytes that aren't valid UTF-8 pass as they are.
+milestone_flags() {
+  local body line
+  flags=()
+  [ "$base" != "$trunk" ] || return 0
+  if [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
+  human=()
+  body="$(q '.body // ""')" || { echo "can't read the body of PR $PR" >&2; exit 1; }
+  while IFS= read -r line; do
+    flags+=("$line")
+  done < <(LC_ALL=C awk '{ sub(/\r$/, "") } /^factory-choice:/ { gsub(/;/, ","); print }' <<<"$body")
+}
+
 # finish: the calls after the merge: remove factory:review from the issue, add factory:flagged and post the
 # factory-flags: comment when there are flags, and close the issue when the base isn't the default branch. Each
 # call that is already done is skipped, so a second run posts no second comment.
@@ -198,8 +215,7 @@ if [ "$(q .merged)" = true ]; then
       awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || nolock=1
     fi
     owner_rules
-    flags=()
-    if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
+    milestone_flags
     [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
     if [ "$DRY" != --dry-run ]; then finish || exit 1; fi
   fi
@@ -399,8 +415,7 @@ fi
 if [ ${#fail[@]} -gt 0 ]; then
   echo "GATE: NOT READY"; printf -- '- %s\n' "${fail[@]}"; exit 1
 fi
-flags=()
-if [ "$base" != "$trunk" ] && [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); human=(); fi
+milestone_flags
 if [ ${#human[@]} -gt 0 ]; then
   echo "GATE: NEEDS OWNER"; printf -- '- %s\n' "${human[@]}"
   if [ "$DRY" != --dry-run ]; then

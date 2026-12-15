@@ -58,7 +58,7 @@ A criterion about what a skill's text makes an agent do is a lazy reading or a h
 
 - Before the PR, the builder runs `audit.sh` on each part of `skills/**/*.md` that the PR changes. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
 - If the builder judges a finding false, it doesn't change the text for it. The PR body quotes the finding and gives the reason.
-- When `audit.sh` exits 2, the builder escalates. It opens no PR without an audit.
+- When `audit.sh` exits 2, the builder goes to the decision point of [Escalations](factory.md#escalations), such as to run it again. It opens no PR without an audit.
 - The PR body lists each `audit:` line.
 
 ### The verifier
