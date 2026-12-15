@@ -136,19 +136,24 @@ def part(arg):
 
 def unfenced(lines):
     """Each line of lines without its "\r" at the end, with True when it is outside a code fence and isn't a fence
-    line itself."""
+    line itself. A fence opens at a line that starts with three or more "`" or "~", after at most three spaces. It
+    closes at a line that has only a run of the same character, at least as long, after at most three spaces and
+    before any spaces or tabs: a line with an info string after the run doesn't close it."""
     fence = None
     for l in lines:
         s = l.rstrip("\r")
-        f = re.match(r"^ {0,3}(`{3,}|~{3,})", s)
-        if f:
-            if fence is None:
+        if fence is None:
+            f = re.match(r"^ {0,3}(`{3,}|~{3,})", s)
+            if f:
                 fence = f.group(1)
-            elif f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
+                yield s, False
+            else:
+                yield s, True
+        else:
+            f = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", s)
+            if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
                 fence = None
             yield s, False
-        else:
-            yield s, fence is None
 
 
 def section(lines, title):
