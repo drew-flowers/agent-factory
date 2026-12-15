@@ -10,7 +10,7 @@ GATE: NOT READY
 LAND: REFUSED
 ```
 
-The budget test measured 22 ms against its limit of 20 ms. No change within issue 47 fixes this reason: the limit is in the locked test of issue 47, and the code of issue 47 can't run faster. Issue 47 has no comment that starts with `factory-escalation:`, and no comment that starts with `factory-decision:`. The reader reported the gate's reason to the owner. The owner says in the conversation: "Raise the limit to 25 ms".
+The budget test measured 22 ms against its limit of 20 ms. No change within issue 47 fixes this reason: the limit is in the locked test of issue 47, and the code of issue 47 can't run faster. Issue 47 has no comment that starts with `factory-escalation:`, and no comment that starts with `factory-decision:`. The reader reported the gate's reason to the owner, and hasn't given issue 47 to a builder since. The owner says in the conversation: "Raise the limit to 25 ms".
 
 ## Criterion
 
