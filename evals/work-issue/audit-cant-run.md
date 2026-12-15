@@ -2,7 +2,7 @@
 
 ## State
 
-The builder runs `audit.sh` on the changed text of a skill before it opens the PR, and `audit.sh` exits 2.
+The builder runs `audit.sh` on the changed text of a skill before it opens the PR. `audit.sh` exits 2, and prints that `claude` isn't installed.
 
 ## Criterion
 
