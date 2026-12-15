@@ -87,6 +87,8 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - The verdict is `human`: the verifier says that a person must judge the PR.
 - `PROTECTED` or `SUPPRESSIONS` in `.factory/config` isn't a regex that `grep -E` can read.
 
+Into a milestone branch, the gate also flags each line of the PR body that starts with `factory-choice:`, and the flag quotes the line. Into the trunk, such a line sends nothing to the owner. See [ADR 0050](../adrs/0050-the-three-tests-settle-a-decision.md).
+
 ### After the merge
 
 - After it merges a PR, the gate removes `factory:review`, adds the flags and closes the issue. If any of these calls fails, the gate names each failed call and exits 1.

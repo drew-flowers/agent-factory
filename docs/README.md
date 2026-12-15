@@ -65,6 +65,9 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0047. Each escalation states its question, and each decision is on an issue](adrs/0047-escalations-state-their-question.md).
 - [0048. Name the reason of each risk:high flag](adrs/0048-a-flag-names-its-reason.md).
 - [0049. A budget's limit clears its measured spread](adrs/0049-a-limit-clears-its-measured-spread.md).
+- [0050. Let three tests settle a decision, at one decision point](adrs/0050-the-three-tests-settle-a-decision.md).
+- [0051. Give "waits for the owner" one state, and let a script pick each batch](adrs/0051-a-script-picks-each-batch.md).
+- [0052. Let an approval PR change locked assertions alone](adrs/0052-an-approval-pr-for-locked-assertions-alone.md).
 
 ## Lab findings
 
@@ -88,3 +91,4 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **ADR:** a file in `docs/adrs` that records one decision.
 - **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
 - **Principle:** a skill whose description starts with `Principle:`. It settles a decision that the criteria and the docs leave open (ADR 0035).
+- **Choice:** an option that a builder takes without the owner, because it is the best on three tests. It best serves the issue's Goal, it is the easiest to maintain, and it fits the existing patterns. The PR body records it in a `factory-choice:` line (ADR 0050).
