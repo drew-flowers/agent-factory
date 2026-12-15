@@ -44,9 +44,12 @@ Report: $ARGUMENTS
 
    ## Depends on
    #<the PR's issue>, when step 3 found the fault in an open PR's work, or none
+
+   ## Risk
+   Only for a `risk:high` bug: its lines, as the paragraph below this block says.
    ```
 
-   Draft the criteria as `criteria-fit-the-purpose` says, with the quoted purpose as their purpose. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure.
+   Draft the criteria as `criteria-fit-the-purpose` says, with the quoted purpose as their purpose. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines and the owner's words as they are. Copy the broken issue's risk label, and use `risk:high` when unsure. For a `risk:high` bug, copy each line of the broken issue's `## Risk` section into the bug's `## Risk` section, as it is. When the broken line is in a spec or an ADR, or the broken issue has no `## Risk` section, write the lines as [`/shape`'s Risk labels](../shape/SKILL.md#risk-labels) says.
 5. **Place it.** File it where its fault is. Take the first of these that applies:
    1. The bug depends on an open PR's issue: its fault is only in that PR's work. File it in the milestone of that issue, or with no milestone when that issue has none. `run-milestone` builds it after that issue closes.
    2. The broken issue's milestone is still open (being built or in review): file it in that milestone.
