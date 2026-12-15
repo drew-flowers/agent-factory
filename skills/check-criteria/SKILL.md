@@ -15,7 +15,7 @@ Arguments: $ARGUMENTS. The first argument is the path of a file outside the clon
 ## Workflow
 
 1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design: no queue issue and no other issue.
-2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With no second argument, the build branch is the trunk, which `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints. With a milestone number `<M>`, run `git ls-remote --exit-code --heads origin milestone-<M>`. When it exits 0, the build branch is `milestone-<M>`. When it exits 2, origin has no such branch, and the build branch is the trunk. When it exits with another status, stop, and report its error to the caller in place of the report of step 6. With a second argument that is not a number, `<branch>`, run `git ls-remote --exit-code --heads origin <branch>`. When it exits 0, the build branch is `<branch>`. When it exits with another status, stop, and report its error to the caller in place of the report of step 6.
+2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With a second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh <second argument>`. With no second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh`. The build branch is the branch that the script prints. When the script exits with a status other than 0, stop, and report its error to the caller in place of the report of step 6.
 3. **Check out the build branch** in a scratch folder outside the clone:
 
    ```bash
