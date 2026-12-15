@@ -122,7 +122,12 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 - **Precedence.** First the criteria, the locked tests and the rules that the check runs. Then the owner's `factory-decision:` on the issue. Then the specs and the ADRs, then the steps of this skill and `REVIEW.md`. Then the principle skills, and last your own taste. A principle never changes what a criterion means. Step 7 says when its three tests settle a behaviour that a criterion's words don't give.
 - **Decide by them.** When a step sends you to step 7, step 7 decides, and the principles help you judge the options by its three tests. When a principle skill settles another choice, one that the criteria and the docs leave open, make that choice, and don't ask the owner. Ask the owner only in the cases that step 7 escalates.
 - **Cite only a changed choice.** When a principle changed a choice, write a line of its own in the PR body: `factory-principle: <name>: <the choice it changed, and the option it rejected>`. Cite `downstream-from-intent` only when no narrower principle changed the choice. Write no `factory-principle:` line for a principle that changed no choice. A PR with no citation is correct when no principle changed a choice.
-- **Escalate with them.** An escalation has a line `factory-considered: <names>: <why none of them settles the question>`. `<names>` is the name of each principle skill that you considered, with a comma between two names. It names at least one. `<why none of them settles the question>` names the case of step 7 that sends the question to the owner, such as which test no option wins, or how the options differ in intent. A considered principle changed nothing, so it gets no `factory-principle:` line.
+- **Escalate with them.** An escalation has a line `factory-considered: <names>: <why none of them settles the question>`. `<names>` is the name of each principle skill that you considered, with a comma between two names. It names at least one. `<why none of them settles the question>` says why item 4 of step 7 sends the question to the owner. It says each of these that holds:
+  - When no option is the best on all three tests, it says which test no option wins.
+  - When the options differ in intent, it says how they differ.
+  - When another case of item 4 holds, it names that case.
+
+  A considered principle changed nothing, so it gets no `factory-principle:` line.
 
 ## An issue with no lock
 
