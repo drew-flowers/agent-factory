@@ -42,9 +42,9 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    git for-each-ref --format='%(refname:lstrip=3)' 'refs/factory/locks/acceptance/<N>.*'
    ```
 
-   For each amendment `<k>`, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine.
+   For each amendment `<k>`, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). Fail if an amended test asserts less than its criterion requires, or was bent to fit the code. A fix that keeps the assertions and repairs the mechanics, such as disposal, setup or a build error, is fine. An amendment for a `factory-choice:` line of the PR body is fine when it adds assertions for the case that the choice gives the criterion, and removes or weakens none. Judge the choice itself as [Choices](#choices) says.
 6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
-7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric from step 1 and by the principle skill `from-first-principles`. Report only what the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric from step 1 and by the principle skill `from-first-principles`. Report only what the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
 8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
@@ -85,6 +85,16 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 - For each finding that you judge false, the comment quotes the finding and gives your reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
 - A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
 - When `audit.sh` exits 2, post no verdict. Return that `audit.sh` exited 2, and the reason that it printed: the issue waits.
+
+## Choices
+
+A `factory-choice:` line records an option that the builder took without the owner, at the decision point of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md`, step 7. Item 3 of that step lists the conditions under which a builder takes an option without the owner. Judge each line against each of these conditions, with this evidence:
+
+- For the three tests: the options that the line names, and the diff. When the diff adds a branch for one case, such as one issue, and an option that the line names changes one rule for every case instead, the choice breaks the third test.
+- For the specs and the ADRs: the specs and the ADRs on the base branch, read as step 1 says.
+- For the other open issues of the milestone: the criteria of each open issue of the PR's milestone other than the PR's own issue. `gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number` prints the milestone, and `gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=open"` lists its open issues.
+
+A line whose choice breaks a condition is a fail finding with the cause `criterion`. The finding names the condition, and the option, the spec or ADR line, or the criterion that shows the break. A line whose choice keeps each condition gets no finding.
 
 ## An issue with no lock
 
