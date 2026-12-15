@@ -10,12 +10,12 @@ argument-hint: "<changeset file> [<milestone>]"
 
 You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a cheap run shows to be wrong, so that the owner settles it at gate 2, before any builder starts.
 
-Arguments: $ARGUMENTS. The first argument is the path of the draft changeset: a file outside the clone, with each draft issue's goal, criteria, out-of-scope lines, `## Docs` and `## Locked tests`. The second argument, when there is one, is the number of the milestone that the issues go into.
+Arguments: $ARGUMENTS. The first argument is the path of a file outside the clone that holds the draft issues of a changeset. A second argument is the number of the milestone that the issues go into.
 
 ## Workflow
 
 1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design: no queue issue and no other issue.
-2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. If the second argument is a number `<M>`, and `git ls-remote --exit-code --heads origin milestone-<M>` exits 0, the build branch is `milestone-<M>`. Otherwise it is the trunk, which `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints.
+2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With no second argument, the build branch is the trunk, which `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints. With a milestone number `<M>`, run `git ls-remote --exit-code --heads origin milestone-<M>`. When it exits 0, the build branch is `milestone-<M>`. When it exits 2, origin has no such branch, and the build branch is the trunk. When it exits with another status, stop, and report its error to the caller in place of the report of step 6.
 3. **Check out the build branch** in a scratch folder outside the clone:
 
    ```bash
@@ -24,7 +24,7 @@ Arguments: $ARGUMENTS. The first argument is the path of the draft changeset: a 
    ```
 
    Read the code, the locked tests in `ACCEPTANCE_DIR` (see `.factory/config`) and the docs that step 1 names in `$scratch/branch`, not in the clone.
-4. **Run each kind of probe** that [Kinds of probe](#kinds-of-probe) lists, on each draft criterion that the kind applies to, in `$scratch/branch`.
+4. **Run each kind of probe** that [Kinds of probe](#kinds-of-probe) lists, in `$scratch/branch`.
 5. **Clean up:** `git worktree remove --force "$scratch/branch"`.
 6. **Report** to the caller, in this form:
 
@@ -36,16 +36,16 @@ Arguments: $ARGUMENTS. The first argument is the path of the draft changeset: a 
    - <kind>: <criterion>: <the contradiction>: <file and line, or the spec line>
    ```
 
-   List each probe that you ran, also when it showed no fault. When no probe shows a fault, write `Findings: none`. A finding is only a fault that a probe showed. Propose no fix: the caller proposes the fixes, and the owner settles each one.
+   List each probe that you ran, also when it showed no fault. When no probe shows a fault, write `Findings: none`. A finding is only a fault that a probe of [Kinds of probe](#kinds-of-probe) showed. Propose no fix: the caller proposes the fixes, and the owner settles each one.
 
 ## Kinds of probe
 
-`check-criteria` runs these on the build branch. `verify-pr` runs them on the PR's head. Each probe is throwaway. Write each probe script and each drafted state in a scratch folder outside the clone, such as `$scratch`. Write no file in the clone, and commit nothing and push nothing.
+`check-criteria` runs these on the draft issues, in a checkout of the build branch. `verify-pr` runs them on the PR's issue, in the PR's head. Each kind names the criteria or the changes that it probes: probe each of them. A probe is a run of a throwaway script, or a search or a reading of the checkout, as its kind says. Each probe is throwaway. Write each probe script and each drafted state in a scratch folder outside the clone, such as `$scratch`. Write no file in the clone, and commit nothing and push nothing.
 
 - **Equalities.** A criterion that makes two things equal, or says that they differ only in parts that it names, is an equality criterion. The output of one command equal to the output of another is an example. For each one:
-  - Write a probe that runs each side that the checkout has, and compares what each side gives. When one side doesn't exist yet, record what the other side gives: the new side must give the same.
-  - Search the locked tests for each assertion about either side. An assertion contradicts the criterion when it pins a value of one side that differs from the other side's value, outside the parts that the criterion names as different. A tick, a time, an order and a count are such values.
+  - Write a probe that runs both sides in the checkout, and compares what they give, part by part. Before the comparison, apply to each side each change that the criterion names, such as a removed border, and leave out the parts that the criterion names as different. In `check-criteria`, the checkout has no code yet for a side that the draft adds: the probe runs the other side alone, and records what it gives. In `verify-pr`, a side that the PR's head doesn't have is a finding.
+  - Search the locked tests for each assertion that pins a value of either side, such as a tick, a time, an order or a count. Compare the pinned value with the other side's value in the probe's output. When the two values differ in a part that the criterion doesn't name as different, the assertion contradicts the criterion.
   - A finding names the criterion, and the file and the line of each assertion that contradicts it, or the output of the probe that shows the two sides differ.
-- **Skipped refusals.** A new way to change the state is a call, a command, an option or another way into a state that the issue adds. For each one, find the other ways into the same state in the code and the specs, and the refusals that each of them makes, such as a start rule, a validation or a limit. Each refusal that the new way doesn't make is a finding, unless a criterion or an out-of-scope line of the draft names it. The finding names the refusal, with its file and line, and the new way that skips it.
-- **Closed lists.** For each criterion that lists causes, such as the causes for which an action is refused, find each cause that the code or the specs give for the same result. Each cause that the list lacks is a finding. The finding names the missing cause, with the file and the line, or the spec line, that gives it.
-- **Lazy-reading states.** For each lazy-reading criterion, draft the `## State` of its case in the scratch folder, as `work-issue` writes a case, or read its case file when the checkout has one. Then compare the states of each pair of lazy-reading criteria of one issue. A reader observes the case's state, the skill's text, and the output of each command that it runs. When nothing that the reader observes tells the two states apart, for example when each command gives the same output in both states on every run, the pair is a finding. The finding names both criteria.
+- **Skipped refusals.** A new way to change the state is a call, a command, an option or another way to make a change that the issue adds. For each one, find in the code and the specs each other way that makes the same change, whatever its time or its caller, such as the same change at start and after start, and the refusals that each of them makes, such as a start rule, a validation or a limit. A refusal that the new way doesn't make, and that no criterion and no out-of-scope line of the draft names, is a finding. The finding names the refusal, with its file and line, and the new way that skips it.
+- **Closed lists.** A criterion lists causes when it names two or more causes, conditions or cases that give one result, such as the causes for which an action is refused. For each such criterion, find each cause that the code gives for the same result, and each cause that the specs give for it. Each cause that the list lacks is a finding. The finding names the missing cause, with the file and the line, or the spec line, that gives it.
+- **Lazy-reading states.** A lazy-reading criterion is a criterion that starts with `Lazy reading`. For each one, take the `## State` of its case. When the checkout has the case's file, read the state in it. When the checkout has no such file, draft the state in the scratch folder, as `work-issue` writes a case, from the criterion's words alone: add no fact that the criterion doesn't give. Then compare the states of each pair of lazy-reading criteria of one issue. The lazy reader is an agent in the case's state, with the skill's text as the draft issue changes it. It observes only the skill's text, the files that it reads and the output of each command that it runs, not the words of the case. When nothing that it observes tells the two states apart, for example when each command gives the same output in both states on every run, the pair is a finding. The finding names both criteria.

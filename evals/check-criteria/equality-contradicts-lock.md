@@ -4,7 +4,7 @@
 
 `/shape` invokes the reader with a draft changeset for milestone 7, and the branch `milestone-7` is on origin. The draft has one issue. One of its criteria is: "The state after the game removes an entity equals the state after a module removes it, and only the event's reason differs."
 
-On `milestone-7`, the locked test `test/acceptance/52-module-removal.test.sh` has this assertion at line 14:
+On `milestone-7`, the code already has both ways to remove an entity: by the game and by a module. The locked test `test/acceptance/52-module-removal.test.sh` has this assertion at line 14:
 
 ```
 assert_eq "$(event_tick removed)" "$((tick + 1))"
