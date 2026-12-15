@@ -207,7 +207,9 @@ A verifier can't prove a criterion that must hold for every possible input, such
 A criterion can state a property, a budget or a comparison, not only an example:
 
 - **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." The locked test generates inputs from the class with that fixed seed. So each run checks the same inputs, and a failure repeats. The test also covers each edge.
-- **Budget:** "Budget: <measure> on <fixture> is at most <number>." The lock holds the fixture and the measurement with the tests.
+- **Budget:** "Budget: <measure> on <fixture> is at most <number>. Measured: <runs> runs of the check, medians from <lowest> to <highest>." The lock holds the fixture and the measurement with the tests. The number is a parameter, and its measurement is its derivation. Read the branch that the issue builds on for the code that the measure runs on, such as the script that it times:
+  - **The branch has the code:** set the number as the principle skill `explain-the-number` says, on that code. The criterion gives the runs, the lowest and the highest median, and the number.
+  - **The branch doesn't have the code yet:** the number has no derivation, so it is a question for the owner. Ask the owner for the number, as step 3 of this skill says a question asks, and draft no number of your own. The criterion gives the owner's number, and `Measured: none yet, the owner's number.`
 - **Differential:** "The output equals <reference> on <corpus>." The test runs both and compares them.
 
 An invariant of the purpose chain can hold for a class of input, such as every file or every amount. Such an invariant becomes a property criterion. If it limits a measure, such as a time or a size, it becomes a budget criterion. Examples alone check only the inputs that they name. A property names its class with the class's edges, and a fixed seed. Edges are values such as the empty input, the smallest and the largest value, and the largest input.
