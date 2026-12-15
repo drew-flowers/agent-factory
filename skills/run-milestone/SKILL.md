@@ -33,7 +33,7 @@ A batch holds up to `<P>` issues. When `FACTORY_PARALLEL` is set in the environm
    - First run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/decision.sh <N>` for each open `factory:needs-human` issue. It prints the owner's decision, a comment that starts with `factory-decision:`, and exits 0 if the owner answered the issue's newest escalation. Exit 1 means no decision yet. Exit 2 means it couldn't read GitHub: run it again. For an issue with a decision, read the issue's newest escalation, the last item that this prints:
 
      ```bash
-     gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments?per_page=100" --jq '.[] | select((.body // "") | startswith("factory-escalation:")) | {created_at, body}'
+     gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments?per_page=100" --jq '.[] | select((.body // "") | startswith("factory-escalation:")) | {id, created_at, body}'
      ```
 
      When the decision chooses an option of that escalation that has **Needs**, act as [A decision with Needs](#a-decision-with-needs) says. For any other decision, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). The issue then goes in a batch of its own, and its builder's brief holds the escalation and the decision.
@@ -63,26 +63,26 @@ Never write to a builder's branch except to rebase it and push it on `LAND: BEHI
 
 ## A decision with Needs
 
-An option of an escalation names the work that it needs outside its issue under **Needs**, as step 7 of `work-issue` says. When the owner's decision on issue `<N>` chooses such an option, the owner approves that work with one merge of one PR into `milestone-<M>`, the approval PR. Its head branch is `decision-<N>`. List the PRs of that branch:
+An option of an escalation names the work that it needs outside its issue under **Needs**, as step 7 of `work-issue` says. When the owner's decision on issue `<N>` chooses such an option, the owner approves that work with one merge of one PR into `milestone-<M>`, the approval PR. Its head branch is `decision-<N>-<E>`. `<E>` is the `id` of the escalation that the decision answers, the last item that the command of step 2 prints. List the PRs of that branch:
 
 ```bash
-gh api "repos/{owner}/{repo}/pulls?head={owner}:decision-<N>&base=milestone-<M>&state=all" --jq '.[] | {number, state, merged_at, created_at}'
+gh api "repos/{owner}/{repo}/pulls?head={owner}:decision-<N>-<E>&base=milestone-<M>&state=all" --jq '.[] | {number, state, merged_at}'
 ```
 
-The approval PR is the newest of them, if its `created_at` is later than the `created_at` of the issue's newest escalation. Otherwise issue `<N>` has no approval PR. Then act on the one case below that holds. Until the last item of the merged case, issue `<N>` keeps the label `factory:needs-human`, and no builder gets it or its decision.
+The PR that this lists is the approval PR. When it lists none, issue `<N>` has no approval PR. Then act on the one case below that holds. Until the last item of the merged case, issue `<N>` keeps the label `factory:needs-human`, and no builder gets it or its decision.
 
 - **No approval PR:** prepare it, and give no builder anything for this decision in this run.
   1. Draft the follow-up issue in `/shape`'s [issue format](../shape/SKILL.md#issue-format). Its criteria give each new behaviour that **Needs** names, as [/shape's Acceptance criteria](../shape/SKILL.md#acceptance-criteria) says. Give it a risk label as [/shape's Risk labels](../shape/SKILL.md#risk-labels) says, and a `## Risk` section with one line for each thing that makes it `risk:high`. Give it the label `factory:no-lock` as step 7 of [`/shape`](../shape/SKILL.md) says.
-  2. Make a worktree of the branch: `git worktree add -B decision-<N> ../<repo>-decision-<N> origin/milestone-<M>`. In it, draft the change to the specs or the ADRs that the decision makes, as the bullets of step 6 of [`/shape`](../shape/SKILL.md) say. Change each locked assertion that **Needs** names, so that it stops pinning its value. Change no other test.
-  3. Write the drafted issue to a file in a scratch folder outside the clone, and invoke the `check-criteria` skill with the file's path and `<M>`. For each finding that it reports, change a criterion of the draft or add one, so that the draft's criteria cover the case of the finding.
-  4. Commit, and push with `git push --force origin decision-<N>`. Open the PR with `gh api "repos/{owner}/{repo}/pulls" -f base=milestone-<M> -f head=decision-<N> -f title="Decision on #<N>: <the follow-up issue's title>" -F body=@<file>`. The body links the decision, and holds the drafted issue with its title, its labels and its body, and each finding of `check-criteria` with its fix. Invoke the `ste` skill on the body first. Remove the worktree.
+  2. Make a worktree of the branch: `git worktree add -B decision-<N>-<E> ../<repo>-decision-<N> origin/milestone-<M>`. In it, draft the change to the specs or the ADRs that the decision makes, as the bullets of step 6 of [`/shape`](../shape/SKILL.md) say. Change each locked assertion that **Needs** names, so that it stops pinning its value. Change no other test. Commit, and push with `git push --force origin decision-<N>-<E>`.
+  3. Write the drafted issue to a file in a scratch folder outside the clone, and invoke the `check-criteria` skill with the file's path and the branch `decision-<N>-<E>`, so that it reads the drafted docs and the changed assertions. For each finding that it reports, change a criterion of the draft or add one, so that the draft's criteria cover the case of the finding.
+  4. Open the PR with `gh api "repos/{owner}/{repo}/pulls" -f base=milestone-<M> -f head=decision-<N>-<E> -f title="Decision on #<N>: <the follow-up issue's title>" -F body=@<body file>`. Write the body to `<body file>` first, a new file in the scratch folder. The body links the decision, and holds the drafted issue with its title, its labels and its body, and each finding of `check-criteria` with its fix. Invoke the `ste` skill on the body before you open the PR. Remove the worktree.
   5. Notify the owner: their merge of the PR approves the drafted issue and the change to the docs. Leave the merge to the owner, and run no verifier and no gate on the PR.
 - **The approval PR is open:** the owner hasn't decided on it yet. Build neither issue `<N>` nor the drafted issue, and open no second PR.
 - **The approval PR is closed, and its `merged_at` is null:** post on issue `<N>` an escalation with the parts that step 7 of `work-issue` gives it. The rest of its first line asks the owner what to do now that the PR is closed without a merge. Build neither issue `<N>` nor the drafted issue. Issue `<N>` then has no decision, so step 2 skips it until the owner answers this escalation.
 - **The approval PR is merged:**
-  1. When no comment on the PR names the issue created from its draft, create that issue in milestone `<M>` with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --risk <low|high> "<title>" < <file>`, which gives it `factory:ready`. Add `--no-lock` when the draft has the label `factory:no-lock`. The file holds the draft's body from the PR body, with its `## Risk` section. Then comment on the PR: "Created #<K> from the drafted issue", with the number that `issue.sh` printed.
-  2. While issue `<K>` is open and its PR hasn't merged, issue `<K>` is this run's batch, alone. Build it as step 3 says. When its PR has merged, go on to item 3 in this run.
-  3. When the PR of issue `<K>` has merged, remove the label `factory:needs-human` from issue `<N>`. Then give issue `<N>`, its escalation and its decision to a fresh builder, as [Building a batch](#building-a-batch) says.
+  1. Issue `<K>` is the issue that a comment on the PR names as created from its draft: "Created #<K> from the drafted issue". When the PR has no such comment, create that issue in milestone `<M>` with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --risk <level> "<title>" < <file>`, which gives it `factory:ready`. `<level>` is `high` when the draft has the label `risk:high`, and `low` when it has `risk:low`. Add `--no-lock` when the draft has the label `factory:no-lock`. The file holds the draft's body from the PR body, with its `## Risk` section. Then comment on the PR: "Created #<K> from the drafted issue", with the number that `issue.sh` printed.
+  2. Until the PR of issue `<K>` has merged, issue `<N>` waits. This section doesn't decide when issue `<K>` is built: the rest of step 2 decides it, as for each other issue of the milestone.
+  3. When the PR of issue `<K>` has merged, the work that **Needs** names is done. Act on the decision of issue `<N>` as step 2 says for any other decision.
 
 ## A decision outside an issue
 
