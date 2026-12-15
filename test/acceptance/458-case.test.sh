@@ -9,6 +9,11 @@
 #   reading at <ref> quotes the same words. It prints each finding in a section that has no base section. It
 #   prints each finding on a changed line, whatever the reading at <ref> reports. It exits 1 when it prints a
 #   finding, and prints "audit: none" and exits 0 when it prints none.
+# - A heading line that comes more than once in a file: the base section of the n-th section with that heading line
+#   is the n-th section at <ref> with that heading line. (A choice for a case that the criterion's words don't give.)
+# - When no section that audit.sh sends has a base section, there are no base sections to read, and audit.sh makes
+#   no second call. Each finding is in a section with no base section, so it prints each one. (A choice for a case
+#   that the criterion's words don't give.)
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/277-lib.sh"
 source "$(dirname "$0")/458-lib.sh"
@@ -19,11 +24,16 @@ fx_text c.md '# Skill' 'Intro.' '## Run' 'Run the check.' 'Never skip the tests.
   '## Push' "$slow" '## Other' 'Other words.'
 fx_text case.md '# A case' '' '## State' '' 'The check is slow today.' '' '## Criterion' '' \
   'A reader that keeps to the letter runs the tests.'
+fx_text r.md '## Example' 'First example.' '## Example' 'Second example.' '## Example' 'Third example.'
+fx_text renamed.md '## Old' 'Stop when you like.'
 commit base
 cg branch base
 # Changed lines at HEAD: 2, 4 and 5 (around the deleted guard), and 7 (a heading that isn't at the base).
 fx_text c.md '# Skill' 'Intro, now longer.' '## Run' 'Run the check.' 'Push after the check.' "$slow" \
   '## Push it' "$slow" '## Other' 'Other words.'
+fx_text r.md '## Example' 'First example.' '## Example' 'Second example, changed.' '## Example' 'Third example.'
+fx_text renamed.md '## New' 'Stop when you like.'
+fx_text new.md '## New' 'Stop when you like.'
 commit head
 
 answers none none
@@ -65,4 +75,19 @@ run "$(printf '2 | 6 | "%s" | A.\n2 | 8 | "%s" | B.\n2 | 5 | "Push after the che
   "$slow" "$slow")" "$(printf '2 | 7 | "%s" | At the base.\n2 | 1 | "# Skill" | At the base.' "$slow")"
 expect_status 1
 expect_stdout "audit: finding c.md:8: \"$slow\": B." 'audit: finding c.md:5: "Push after the check": C.'
+
+answers none none
+audit_run --base base --case case.md r.md
+expect_status 0
+expect_calls 2
+expect_message 1 HEAD 'r.md sent 3-4 named 4'
+expect_message 2 base 'r.md sent 3-4 named -'
+
+for f in renamed.md new.md; do
+  answers '2 | 2 | "Stop when you like" | At HEAD.' '2 | 2 | "Stop when you like" | At the base.'
+  audit_run --base base --case case.md "$f"
+  expect_status 1
+  expect_stdout "audit: finding $f:2: \"Stop when you like\": At HEAD."
+  expect_calls 1
+done
 exit 0
