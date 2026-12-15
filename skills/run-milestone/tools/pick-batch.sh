@@ -33,22 +33,25 @@ DECISION="$(cd "$(dirname "$0")/../../work-issue/tools" && pwd)/decision.sh"
 # whole <value>: the value is a whole number of 1 or more.
 whole() { [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" =~ [1-9] ]]; }
 
-P=1
 config=""
 if [ -f .factory/config ]; then
   config="$(sed -n 's/^PARALLEL=//p' .factory/config | tail -n 1 | tr -d '\r')"
   config="${config#[\"\']}"; config="${config%[\"\']}"
 fi
-if [ -n "$config" ]; then
-  if whole "$config"; then P="$config"
-  else printf "pick-batch.sh: ignored PARALLEL='%s' in .factory/config, which isn't a whole number of 1 or more, and used <P> = 1\n" "$config" >&2
-  fi
-fi
+P=""
+bad_env=""
+bad_config=""
 if [ -n "${FACTORY_PARALLEL+set}" ]; then
-  if whole "$FACTORY_PARALLEL"; then P="$FACTORY_PARALLEL"
-  else printf "pick-batch.sh: ignored FACTORY_PARALLEL='%s', which isn't a whole number of 1 or more, and used <P> = %s\n" "$FACTORY_PARALLEL" "$P" >&2
-  fi
+  if whole "$FACTORY_PARALLEL"; then P="$FACTORY_PARALLEL"; else bad_env=1; fi
 fi
+if [ -z "$P" ] && [ -n "$config" ]; then
+  if whole "$config"; then P="$config"; else bad_config=1; fi
+fi
+P="${P:-1}"
+# ignored <setting>: name on standard error a setting that isn't a whole number of 1 or more, and <P>.
+ignored() { printf "pick-batch.sh: ignored %s, which isn't a whole number of 1 or more, and used <P> = %s\n" "$1" "$P" >&2; }
+[ -z "$bad_env" ] || ignored "FACTORY_PARALLEL='$FACTORY_PARALLEL'"
+[ -z "$bad_config" ] || ignored "PARALLEL='$config' in .factory/config"
 
 # get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.
 get() {
@@ -139,9 +142,11 @@ done
     }
     return 0
   }
+  # prefix(p, s): p is a prefix of s. The empty string is a prefix of each string.
+  function prefix(p, s) { return substr(s, 1, length(p)) == p }
   function overlap(a, b,   i, j) {
     for (i = 1; i <= tn[a]; i++) for (j = 1; j <= tn[b]; j++)
-      if (index(t[a, i], t[b, j]) == 1 || index(t[b, j], t[a, i]) == 1) return 1
+      if (prefix(t[a, i], t[b, j]) || prefix(t[b, j], t[a, i])) return 1
     return 0
   }
   END {
