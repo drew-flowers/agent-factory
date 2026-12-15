@@ -91,7 +91,19 @@ suppressions() {
   rm -f "$added"
 }
 
+# risk_lines: the reasons in the issue body on stdin, one a line: the non-empty lines of its "## Risk" section, up to
+# the next heading of level 1 or 2. Each loses a CR at its end, white space at either end, and then one list mark,
+# "- ", "* " or "+ ", at its start. Bytes that aren't valid UTF-8 pass as they are.
+risk_lines() {
+  LC_ALL=C awk '{ sub(/\r$/, "") }
+    /^##?([ \t]|$)/ { risk = ($0 ~ /^##[ \t]+Risk[ \t]*$/); next }
+    risk { gsub(/^[[:space:]]+|[[:space:]]+$/, ""); sub(/^[-*+]([ \t]|$)/, ""); sub(/^[[:space:]]+/, "")
+           if ($0 != "") print }'
+}
+
 # owner_rules: ask for each rule that sends a PR to the owner, or into a milestone branch flags it. Reads $labels.
+# A risk:high issue: a reason for each line of its "## Risk" section, or one that says it names no reason. It gets no
+# reason that it isn't risk:low.
 # A file renamed away counts under its old name.
 # The docs: the specs, the ADRs, the index and the roadmap.
 # Suppressions: lines that the PR adds, not removes, that match SUPPRESSIONS, a regex for a line that silences a
@@ -101,7 +113,7 @@ suppressions() {
 # An issue with no lock: reads $nolock.
 # A regex setting that grep -E can't read: PROTECTED or SUPPRESSIONS, when it isn't empty.
 owner_rules() {
-  local hit="" docs="" sups="" mds="" f s rc
+  local hit="" docs="" sups="" mds="" f s rc body reasons line
   for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}"; do
     [ -n "${s#*=}" ] || continue
     rc=0; grep -qE -- "${s#*=}" < /dev/null 2> /dev/null || rc=$?
@@ -109,8 +121,16 @@ owner_rules() {
   done
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
-    grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
-    grep -qx 'risk:high' <<<"$labels" && ask "issue #$n is risk:high"
+    if grep -qx 'risk:high' <<<"$labels"; then
+      body="$(gh api "$R/issues/$n" --jq '.body // ""')" || { echo "can't read the body of issue #$n" >&2; exit 1; }
+      reasons=0
+      while IFS= read -r line; do
+        ask "issue #$n is risk:high: $line"; reasons=1
+      done < <(risk_lines <<<"$body")
+      [ "$reasons" = 1 ] || ask "issue #$n is risk:high and names no reason"
+    else
+      grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
+    fi
     [ -z "$nolock" ] || ask "issue #$n has no locked tests"
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
