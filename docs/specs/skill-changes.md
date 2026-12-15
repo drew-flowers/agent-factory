@@ -15,6 +15,8 @@ The factory proves that a change to a skill's text does what the change is for, 
 - The reader is one call to a small model, Haiku by default, with no tools and no repo. It sees the text, the standards and, for a criterion, the case. One such call cost about $0.001 in the lab, against a full agent session and a grader for each run of an eval. So the reading runs on every PR that changes a skill's text, not only on an issue that changes only prose.
 - The audit doesn't start an agent that acts, so it needs no fixture, no sandbox and no fake `gh`.
 - No automated suite starts a real Claude session: not `.factory/check.sh`, CI or the gate. The builder and the verifier run the audit. A test of the audit puts a fake `claude` first on `PATH`.
+- A PR's audit reports only the traps that the PR makes. Such a trap is in words that the PR adds or changes, or in other words that a case finds only after the change. A script finds the changed lines and the context around them. So the builder and the verifier choose no range. See [ADR 0053](../adrs/0053-a-prs-audit-reports-only-its-change.md).
+- A sweep finds the old traps on purpose. It reads a whole skill, with each of its cases. A PR's audit files no queue issue for an old trap.
 - The builder and the verifier each run the audit once on a version of the text, for each case. They don't run it again on the same text for a different answer. In the lab, the findings were the same in each of 3 runs. The builder runs it again after it changes the text.
 
 ### What would feel wrong
@@ -39,13 +41,17 @@ The factory proves that a change to a skill's text does what the change is for, 
 
 ### The audit
 
-`skills/audit/tools/audit.sh` reads skill text lazily: `audit.sh [--case <file>] <file>[:<from>-<to>]...`.
+`skills/audit/tools/audit.sh` reads skill text lazily: `audit.sh [--base <ref>] [--case <file>] <file>[:<from>-<to>]...`.
 
 1. It sends the standards and the text to one `claude -p` call, with no tools, no session persistence and its own system prompt. `FACTORY_AUDIT_MODEL` in the environment names the model, Haiku by default. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
 2. With `--case`, it also sends a case: a state, and a criterion that says what a reader that keeps to the letter does in that state. The reader then says whether the text makes it do that, or lets it keep to the letter and do otherwise.
 3. It prints `audit: none` when the reader finds nothing. Otherwise it prints one line for each finding: `audit: finding <file>:<line>: "<the exact words>": <why>`. A finding quotes words that are in the text. If a finding quotes words that aren't in the text, the answer is an error, and `audit.sh` exits 2.
 4. It exits 0 for none, 1 for findings, and 2 for an error, such as no `claude`, a usage limit or an answer that it can't read.
-5. It runs on Linux, on macOS, and in Git Bash on Windows. It gives `python3` each path in a form that `python3` can open there.
+5. With `--base <ref>`, it audits the change from `<ref>` to `HEAD` in each file that it names:
+   - It sends each `##` section that holds a changed line, whole, and marks each changed line. A file with no changed line sends nothing.
+   - It reports a finding only on a changed line.
+   - With `--case`, it also reads the same sections of the file at `<ref>` with the case. It also reports a finding on an unchanged line when the reading at `<ref>` doesn't report the same words.
+6. It runs on Linux, on macOS, and in Git Bash on Windows. It gives `python3` each path in a form that `python3` can open there.
 
 ### Criteria
 
@@ -56,19 +62,23 @@ A criterion about what a skill's text makes an agent do is a lazy reading or a h
 
 ### The builder
 
-- Before the PR, the builder runs `audit.sh` on each part of `skills/**/*.md` that the PR changes. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
+- Before the PR, the builder runs `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
 - If the builder judges a finding false, it doesn't change the text for it. The PR body quotes the finding and gives the reason.
 - When `audit.sh` exits 2, the builder goes to the decision point of [Escalations](factory.md#escalations), such as to run it again. It opens no PR without an audit.
 - The PR body lists each `audit:` line.
 
 ### The verifier
 
-The verifier runs `audit.sh` on each part of `skills/**/*.md` that the PR changes, whatever the issue's labels. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included.
+The verifier runs the trunk's `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes, whatever the issue's labels. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included.
 
 - **fail** when a finding stands. Each finding has the cause `code`, because the skill's text is the product. The verifier also fails a lazy-reading case whose file doesn't set up the state that the criterion gives, with the cause `test`.
 - **human** when no finding stands and the issue has human checks. The verdict is also `human`, never `pass`, when the builder answered a finding as false and the verifier agrees. The verdict lists that finding for the owner.
 - **pass** when no finding stands and the issue has no human check.
 - When `audit.sh` exits 2, the verifier gives no verdict and says why. The issue waits.
+
+### The sweep
+
+A sweep clears the old traps of one skill. It runs `audit.sh` on each Markdown file of the skill, whole, once with no case and once with each case in `<EVALS_DIR>/<skill>/`. The builder fixes each finding, or answers it as false with a reason in the PR body, as for a PR's audit. The verifier runs the same audits.
 
 An issue that changes only prose has the label `factory:no-lock`. Its PR may change only Markdown files. See [the gate](merge-gate.md#an-issue-with-no-lock).
 

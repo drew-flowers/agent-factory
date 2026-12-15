@@ -68,6 +68,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0050. Let three tests settle a decision, at one decision point](adrs/0050-the-three-tests-settle-a-decision.md).
 - [0051. Give "waits for the owner" one state, and let a script pick each batch](adrs/0051-a-script-picks-each-batch.md).
 - [0052. Let an approval PR change locked assertions alone](adrs/0052-an-approval-pr-for-locked-assertions-alone.md).
+- [0053. A PR's audit reports only its change](adrs/0053-a-prs-audit-reports-only-its-change.md).
 
 ## Lab findings
 
