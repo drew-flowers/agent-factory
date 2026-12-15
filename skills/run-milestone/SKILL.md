@@ -55,6 +55,10 @@ Builders work in parallel, each in its own checkout. You verify and gate one PR 
 
 Never write to a builder's branch except to rebase it and push it on `LAND: BEHIND`, as above, and never fix code yourself: the builder and the verifier stay separate.
 
+## A decision outside an issue
+
+The owner can unblock the run in a conversation with you, or by a PR that the owner merges for the run, after an escalation, `LAND: NEEDS OWNER` or `LAND: REFUSED`. Then do what [work-issue's A decision outside the issue](../work-issue/SKILL.md#a-decision-outside-the-issue) says, on the blocked issue, before you act on the decision, such as before you run the gate again.
+
 ## Problems you notice
 
 File a problem you notice as a queue issue, as [work-issue's Problems you notice](../work-issue/SKILL.md#problems-you-notice) says. `/shape` designs it later, so it never goes in the milestone PR.
