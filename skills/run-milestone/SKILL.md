@@ -37,7 +37,7 @@ A batch holds up to `<P>` issues. `pick-batch.sh` in step 2 takes `<P>` from the
      gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments?per_page=100" --jq '.[] | select((.body // "") | startswith("factory-escalation:")) | {id, created_at, body}'
      ```
 
-     When the decision chooses an option of that escalation that has **Needs**, act as [A decision with Needs](#a-decision-with-needs) says, which also says when issue `<N>` gets a builder. When that section creates an issue, run `pick-batch.sh` again, and act on the lines that it prints then. For a decision that chooses an option with no **Needs**, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). Then the batch of this run is issue `<N>` alone, and its builder's brief holds the escalation and the decision. The other issues wait for a later run.
+     When the decision chooses an option of that escalation that has **Needs**, act as [A decision with Needs](#a-decision-with-needs) says, which also says when issue `<N>` gets a builder. When that section creates an issue, run `pick-batch.sh` again, and act on the lines that it prints then. For each other decision, remove the label (`gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"`). Each other decision chooses an option with no **Needs**, or chooses no option. Then the batch of this run is issue `<N>` alone, and its builder's brief holds the escalation and the decision. The other issues wait for a later run.
    - `batch <N> resume`, or `batch <N> ready`: issue `<N>` is in the batch. A `resume` line means that an earlier run stopped part way through the issue.
    - `skip <N> <reason>`: give issue `<N>` to no builder in this run.
 
