@@ -126,9 +126,18 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `/bug` quotes the purpose behind the line that a bug breaks, and its criteria cover that purpose (#222). `/bug` can file a bug against a PR that has a pass and hasn't merged (#244). `/lab` states the derivation of a number that depends on feel (#222).
     - One pass of `from-first-principles` over the shipped skills, except `ste`. The skills do the same things after it.
     Not: a harness to measure a principle (ADR 0038). A flag for a principle that no run cites. Principles for one repo only.
-12. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+12. **Escalations only for intent**: done when a run of a milestone asks the owner only about intent, and each decision costs the owner one touch. The milestone PR lists each escalation with its question and its decision, so the owner can judge which ones the factory could have avoided. To try it, build the next milestone of a project with the plugin, and read its escalations.
+    Scope:
+    - Before gate 2, `check-criteria` checks the draft criteria in a fresh context, with the verifier's kinds of probe. The owner settles each finding at gate 2. See [ADR 0045](adrs/0045-check-the-criteria-in-a-fresh-context.md). (#380)
+    - One decision, one approval. An option of an escalation names the work that it needs outside the issue. When the owner chooses it, `run-milestone` drafts the follow-up issue and the change to the specs or the ADRs that the decision makes. It opens one PR into the milestone branch. The owner's merge approves both. See [ADR 0046](adrs/0046-one-decision-one-approval.md). (#381)
+    - The first line of an escalation states its question. The owner can give a decision in a conversation, or by a PR that the owner merges for the run. The agent records each such decision on the blocked issue. The counts list each escalation with its question and its decision. See [ADR 0047](adrs/0047-escalations-state-their-question.md). (#382, #383)
+    - Each `risk:high` issue names its reasons, and the gate's flag quotes them. See [ADR 0048](adrs/0048-a-flag-names-its-reason.md). (#384)
+    - A budget's limit clears its measured spread. See [ADR 0049](adrs/0049-a-limit-clears-its-measured-spread.md). (#385)
+    - `audit.sh` runs in Git Bash on Windows. (#379)
+    Not: a label for the kind of an escalation, or a count of escalations by kind (ADR 0047). A project setting that narrows `risk:high` (ADR 0048). Budgets that earlier milestones locked. CI on Windows.
+13. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-13. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+14. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -136,7 +145,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-14. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+15. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

@@ -26,4 +26,4 @@ The owner decided that principles grow from real runs, and that the factory does
 
 ## Status
 
-Accepted.
+Accepted. [ADR 0047](0047-escalations-state-their-question.md) changes one rule: `/shape` proposes a fix for tooling after one decision.

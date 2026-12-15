@@ -45,6 +45,7 @@ The factory proves that a change to a skill's text does what the change is for, 
 2. With `--case`, it also sends a case: a state, and a criterion that says what a reader that keeps to the letter does in that state. The reader then says whether the text makes it do that, or lets it keep to the letter and do otherwise.
 3. It prints `audit: none` when the reader finds nothing. Otherwise it prints one line for each finding: `audit: finding <file>:<line>: "<the exact words>": <why>`. A finding quotes words that are in the text. If a finding quotes words that aren't in the text, the answer is an error, and `audit.sh` exits 2.
 4. It exits 0 for none, 1 for findings, and 2 for an error, such as no `claude`, a usage limit or an answer that it can't read.
+5. It runs on Linux, on macOS, and in Git Bash on Windows. It gives `python3` each path in a form that `python3` can open there.
 
 ### Criteria
 

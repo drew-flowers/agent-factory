@@ -78,7 +78,7 @@ An issue that changes only prose has no locked tests. Its criteria are lazy read
 Into the trunk, these rules send a PR to the owner. Into a milestone branch, the PR merges and the gate flags the rule for the milestone review:
 
 - `AUTO_MERGE` is off (into the trunk only).
-- The issue isn't `risk:low`, or is `risk:high`.
+- The issue isn't `risk:low`, or is `risk:high`. The flag quotes the lines of the issue's `## Risk` section. A `risk:high` issue with no such section gets a flag that says it names no reason. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - The PR touches a path that matches `PROTECTED`.
 - The PR touches the docs: a file under `SPECS_DIR` or `ADRS_DIR`, or the index or the roadmap in `DOCS_DIR`.
 - The PR adds a line that matches `SUPPRESSIONS`, a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. An empty `SUPPRESSIONS` turns this rule off. See [rules](rules.md).
