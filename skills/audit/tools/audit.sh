@@ -2,21 +2,32 @@
 # Read skill text lazily, against the standards for editing skills in ../standards.md: one call to a small model,
 # with no tools, that looks for the traps in the text. With --case, it also reads a case: a state, and a criterion
 # that says what a reader that keeps to the letter of the text does in that state.
-#   audit.sh [--case <case file>] [--] <file>[:<from>-<to>]...
+#   audit.sh [--base <ref>] [--case <case file>] [--] <file>[:<from>-<to>]...
 # <from>-<to> sends only those lines of the file, counted from 1. A case file has a "## State" section and a
 # "## Criterion" section. An argument that names a file that exists is that file, even when it ends in a range.
+# --base <ref> audits the change from <ref> to HEAD, in a git repo, and takes no range. It reads each file at HEAD.
+# A changed line is a line that git diff <ref>...HEAD adds or changes, and where the diff deletes lines and adds
+# none in their place, the line before and the line after. Each line of a file that isn't at <ref> is a changed
+# line. A section starts at a line that starts with "## " outside a code fence, and ends before the next one or at
+# the end of the file. The lines before the first such line are a section too. audit.sh sends each section that
+# holds a changed line, whole, and names its changed lines. With no changed line, it prints "audit: none" and doesn't
+# run claude. It prints a finding on a changed line. With --case, it also reads the base sections with the case, in
+# a second call: the sections of the file at <ref> with the same heading lines, and the lines before the first
+# heading. It then also prints a finding on an unchanged line when its section has no base section, or when no
+# finding of the reading at <ref> quotes the same words.
 # FACTORY_AUDIT_MODEL names the model for claude, haiku when it is unset or empty.
 # Output: "audit: none", or one line for each finding:
 #   audit: finding <file>:<line>: "<the exact words>": <why>
-# <line> counts in the whole file. A finding must quote words that are in the text that was sent. When the words
-# are on more than one line, <line> is the line that the model names if the words start on it, otherwise the first.
-# When this script can't read an answer, or a finding quotes words that aren't in the text, it asks the model once
-# more, and reads the second answer in place of the first.
+# <line> counts in the whole file, at HEAD with --base. A finding must quote words that are in the text that was
+# sent. When the words are on more than one line, <line> is the line that the model names if the words start on it,
+# otherwise the first. When this script can't read an answer, or a finding quotes words that aren't in the text, it
+# asks the model once more, and reads the second answer in place of the first.
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
 # output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH, a
-# claude that fails, or two answers in turn that this script can't read.
-# Needs bash, python3 and claude. Runs on macOS's bash 3.2, and in Git Bash on Windows, where cygpath gives python3
-# each absolute path in the Windows form. Each message names a file as the caller wrote it.
+# claude that fails, or two answers in turn that this script can't read. With --base, also a range, a ref that git
+# can't resolve to a commit, a path that isn't a file at HEAD, or a current folder that isn't in a git repo.
+# Needs bash, python3 and claude, and git for --base. Runs on macOS's bash 3.2, and in Git Bash on Windows, where
+# cygpath gives python3 each absolute path in the Windows form. Each message names a file as the caller wrote it.
 set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 here="$(cd "$(dirname "$0")" && pwd -P)" || { echo "audit.sh: can't find its own folder" >&2; exit 2; }
@@ -123,9 +134,10 @@ def part(arg):
     return name, lo, hi, text
 
 
-def section(lines, title):
-    """The lines of the "## <title>" section, outside code fences, or None when there is no such section."""
-    out, inside, fence = None, False, None
+def unfenced(lines):
+    """Each line of lines without its "\r" at the end, with True when it is outside a code fence and isn't a fence
+    line itself."""
+    fence = None
     for l in lines:
         s = l.rstrip("\r")
         f = re.match(r"^ {0,3}(`{3,}|~{3,})", s)
@@ -134,7 +146,16 @@ def section(lines, title):
                 fence = f.group(1)
             elif f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
                 fence = None
-        elif fence is None and re.match(r"^#{1,2}(\s|$)", s):
+            yield s, False
+        else:
+            yield s, fence is None
+
+
+def section(lines, title):
+    """The lines of the "## <title>" section, outside code fences, or None when there is no such section."""
+    out, inside = None, False
+    for s, outside in unfenced(lines):
+        if outside and re.match(r"^#{1,2}(\s|$)", s):
             inside = re.match(r"^##\s+" + re.escape(title) + r"\s*#*\s*$", s) is not None
             if inside and out is None:
                 out = []
@@ -158,7 +179,7 @@ def case(arg):
 
 
 def usage():
-    die("usage: audit.sh [--case <case file>] [--] <file>[:<from>-<to>]...")
+    die("usage: audit.sh [--base <ref>] [--case <case file>] [--] <file>[:<from>-<to>]...")
 
 
 def arguments():
@@ -167,18 +188,131 @@ def arguments():
     return [(sys.argv[i], sys.argv[i + 1][1:]) for i in range(1, len(sys.argv) - 1, 2)]
 
 
+def git(*args, **kw):
+    """The standard output of git with args, as bytes, or None when git fails. cwd is the folder to run it in."""
+    try:
+        run = subprocess.run(["git"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             cwd=kw.get("cwd"))
+    except OSError as e:
+        die("can't run git: " + e.strerror)
+    return run.stdout if run.returncode == 0 else None
+
+
+def commit(top, ref, shown):
+    """The commit that ref names in the repo at top. A ref that git can't resolve to a commit is an error that names
+    it as shown."""
+    out = git("rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}", cwd=top)
+    if not out or not out.strip():
+        die("git can't resolve this ref to a commit: " + shown)
+    return out.decode("ascii").strip()
+
+
+def blob(top, rev, rel):
+    """The bytes of the file rel, a path from the root of the repo at top, at the commit rev, or None when rev has no
+    such file."""
+    if git("cat-file", "-t", "%s:%s" % (rev, rel), cwd=top) != b"blob\n":
+        return None
+    return git("cat-file", "blob", "%s:%s" % (rev, rel), cwd=top)
+
+
+def file_lines(data):
+    """The lines of data, as text, without their newlines."""
+    lines = data.decode("utf-8", "surrogateescape").split("\n")
+    return lines[:-1] if data.endswith(b"\n") or not data else lines
+
+
+def sections(lines):
+    """The sections of a file with these lines, as (first line, last line, key), counted from 1. A section starts at a
+    line that starts with "## " outside a code fence, and ends before the next one or at the end of the file. The
+    lines before the first such line are a section too, when there are any. The key of that section is None. The key
+    of each other section is (its heading line, how many sections before it have the same heading line)."""
+    starts = [i + 1 for i, (s, outside) in enumerate(unfenced(lines)) if outside and s.startswith("## ")]
+    out, seen = [], {}
+    if not starts or starts[0] > 1:
+        out.append((1, (starts[0] - 1) if starts else len(lines), None))
+    for k, lo in enumerate(starts):
+        head = lines[lo - 1].rstrip("\r")
+        out.append((lo, starts[k + 1] - 1 if k + 1 < len(starts) else len(lines), (head, seen.get(head, 0))))
+        seen[head] = seen.get(head, 0) + 1
+    return [s for s in out if s[0] <= s[1]]
+
+
+def changed_lines(top, base, head, rel, n):
+    """The changed lines of the file rel, which has n lines at head: each line that git diff base...head adds or
+    changes, and where the diff deletes lines and adds none in their place, the line before and the line after."""
+    out = git("--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+              "--no-relative", "--text", "--unified=0", "%s...%s" % (base, head), "--", rel, cwd=top)
+    if out is None:
+        die("git can't diff %s...HEAD for %s" % (base, rel))
+    changed = set()
+    for m in re.finditer(rb"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@", out, re.M):
+        start, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+        if count:
+            changed.update(range(start, start + count))
+        else:
+            changed.update(l for l in (start, start + 1) if 1 <= l <= n)
+    return changed
+
+
+def text_of(lines, lo, hi):
+    return ("\n".join(lines[lo - 1:hi]) + "\n").encode("utf-8", "surrogateescape")
+
+
+def changed_parts(base_ref, files):
+    """The parts that audit.sh --base sends for files, and the base parts for a case. A part is (name, from, to, bytes
+    of the lines, its changed lines, True when it has a base part). A base part has no changed lines. Each part from
+    HEAD is a section with a changed line. Its base part is the section of the file at the base with the same key, as
+    sections gives it."""
+    out = git("rev-parse", "--show-toplevel")
+    if not out or not out.strip():
+        die("the current folder isn't in a git repo, which --base needs")
+    top = os.fsdecode(out.rstrip(b"\r\n"))
+    base = commit(top, base_ref, base_ref)
+    head = commit(top, "HEAD", "HEAD")
+    parts, base_parts = [], []
+    for opened, name in files:
+        if re.match(r"^.*:[0-9]+-[0-9]+$", opened, re.S) and not os.path.exists(opened):
+            die("--base takes no range :<from>-<to>: " + name)
+        path = os.path.abspath(opened)
+        try:
+            rel = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)),
+                                  os.path.realpath(top)).replace(os.sep, "/")
+        except ValueError:
+            rel = ".."
+        data = None if rel == "." or rel == ".." or rel.startswith("../") else blob(top, head, rel)
+        if data is None:
+            die("this isn't a file at HEAD: " + name)
+        lines = file_lines(data)
+        was = blob(top, base, rel)
+        changed = set(range(1, len(lines) + 1)) if was is None else changed_lines(top, base, head, rel, len(lines))
+        was_lines = file_lines(was) if was is not None else []
+        at_base = dict((key, (lo, hi)) for lo, hi, key in sections(was_lines))
+        for lo, hi, key in sections(lines):
+            these = sorted(l for l in changed if lo <= l <= hi)
+            if not these:
+                continue
+            parts.append((name, lo, hi, text_of(lines, lo, hi), these, key in at_base))
+            if key in at_base:
+                blo, bhi = at_base[key]
+                base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], False))
+    return parts, base_parts
+
+
 pairs = arguments()
 args = pairs[1:]
-case_file, files, i = None, [], 0
+case_file, base_ref, files, i = None, None, [], 0
 while i < len(args):
     a = args[i][1]
     if a == "--":
         files += args[i + 1:]
         break
-    if a == "--case":
-        if case_file is not None or i + 1 >= len(args):
+    if a in ("--case", "--base"):
+        if (case_file if a == "--case" else base_ref) is not None or i + 1 >= len(args):
             usage()
-        case_file = args[i + 1]
+        if a == "--case":
+            case_file = args[i + 1]
+        else:
+            base_ref = args[i + 1][1]
         i += 2
         continue
     files.append(args[i])
@@ -188,25 +322,44 @@ if not files:
 
 standards = read(pairs[0], "the standards file")
 the_case = case(case_file) if case_file is not None else None
-parts = [part(a) for a in files]
+if base_ref is None:
+    parts, base_parts = [part(a) + ([], False) for a in files], []
+else:
+    parts, base_parts = changed_parts(base_ref, files)
 
 claude = shutil.which("claude")
 if not claude:
     die("claude isn't on PATH")
+if not parts:
+    sys.stdout.write("audit: none\n")
+    sys.exit(0)
 
-msg = [b"# The standards for editing skills\n\n", standards.rstrip(b"\n"), b"\n\n"]
-if the_case:
-    msg += [b"# The case\n\n## State\n\n", the_case[0].encode("utf-8", "surrogateescape"),
-            b"\n## Criterion\n\n", the_case[1].encode("utf-8", "surrogateescape"), b"\n"]
-msg.append(b"# The text\n")
-for name, lo, hi, text in parts:
-    msg += [("\n## The file %s, lines %d to %d\n\n" % (name, lo, hi)).encode("utf-8", "surrogateescape"), text]
-    if text and not text.endswith(b"\n"):
-        msg.append(b"\n")
 
+def message(parts):
+    """The message to claude: the standards, the case if there is one, and parts."""
+    msg = [b"# The standards for editing skills\n\n", standards.rstrip(b"\n"), b"\n\n"]
+    if the_case:
+        msg += [b"# The case\n\n## State\n\n", the_case[0].encode("utf-8", "surrogateescape"),
+                b"\n## Criterion\n\n", the_case[1].encode("utf-8", "surrogateescape"), b"\n"]
+    msg.append(b"# The text\n")
+    for name, lo, hi, text, changed, based in parts:
+        msg.append(("\n## The file %s, lines %d to %d\n\n" % (name, lo, hi)).encode("utf-8", "surrogateescape"))
+        if changed:
+            msg.append(("Changed lines: %s\n\n" % ", ".join(str(l) for l in changed)).encode("ascii"))
+        msg.append(text)
+        if text and not text.endswith(b"\n"):
+            msg.append(b"\n")
+    return b"".join(msg)
+
+
+CHANGED = """
+
+A part may name its changed lines, on the line under the part's own heading: the lines that a change adds or \
+alters."""
 model = os.environ.get("FACTORY_AUDIT_MODEL") or "haiku"
+system = SYSTEM + (CHANGED if base_ref is not None else "")
 cmd = [claude, "-p", "--no-session-persistence", "--tools", "", "--disable-slash-commands",
-       "--output-format", "text", "--model", model, "--system-prompt", SYSTEM]
+       "--output-format", "text", "--model", model, "--system-prompt", system]
 
 
 class Unreadable(Exception):
@@ -257,69 +410,83 @@ def words_pattern(words):
     return r"\s+".join(re.escape(w) for w in words.split())
 
 
-texts = [(name, lo, text.decode("utf-8", "surrogateescape")) for name, lo, hi, text in parts]
-bare_texts = [unmarked(text) for name, lo, text in texts]
+class Reading:
+    """One reading of parts by the model: the findings in its answer to their message, each as (the index of its
+    part, its file, its line, the words, why)."""
 
+    def __init__(self, parts):
+        self.texts = [(p[0], p[1], p[3].decode("utf-8", "surrogateescape")) for p in parts]
+        self.bare_texts = [unmarked(text) for name, lo, text in self.texts]
+        message_ = message(parts)
+        try:
+            self.findings = self.read_answer(ask(message_))
+        except Unreadable as first:
+            again = ("\n# Your last answer\n\nThis script couldn't read your last answer. %s\nAnswer again, in the "
+                     "form that the system prompt gives.\n" % first).encode("utf-8", "surrogateescape")
+            try:
+                self.findings = self.read_answer(ask(message_ + again))
+            except Unreadable as second:
+                die(str(second))
 
-def places(words):
-    """(file, line) of each place in the text where words start: first the places of the words as they are, then
-    the places of the words with the Markdown marks dropped from both."""
-    out = []
-    for name, lo, text in texts:
-        for hit in re.finditer(words_pattern(words), text):
-            out.append((name, lo + text.count("\n", 0, hit.start())))
-    bare_words = unmarked(words)[0]
-    if bare_words.strip():
-        for (name, lo, text), (bare, index) in zip(texts, bare_texts):
-            for hit in re.finditer(words_pattern(bare_words), bare):
-                out.append((name, lo + text.count("\n", 0, index[hit.start()])))
-    return out
+    def places(self, words):
+        """(part, file, line) of each place in the text where words start: first the places of the words as they
+        are, then the places of the words with the Markdown marks dropped from both."""
+        out = []
+        for k, (name, lo, text) in enumerate(self.texts):
+            for hit in re.finditer(words_pattern(words), text):
+                out.append((k, name, lo + text.count("\n", 0, hit.start())))
+        bare_words = unmarked(words)[0]
+        if bare_words.strip():
+            for k, ((name, lo, text), (bare, index)) in enumerate(zip(self.texts, self.bare_texts)):
+                for hit in re.finditer(words_pattern(bare_words), bare):
+                    out.append((k, name, lo + text.count("\n", 0, index[hit.start()])))
+        return out
 
-
-def finding(l):
-    """The output line for one line of the answer: <standard> | [<line> |] "<words>" | <why>. The words end at the
-    first `" |` after which the words are in the text, so a reason may hold `" |` too."""
-    m = re.match(r'^\d+\s*\|\s*(?:(\d+)\s*\|\s*)?"(.*)$', l, re.S)
-    if not m:
+    def finding(self, l):
+        """The finding for one line of the answer: <standard> | [<line> |] "<words>" | <why>. The words end at the
+        first `" |` after which the words are in the text, so a reason may hold `" |` too."""
+        m = re.match(r'^\d+\s*\|\s*(?:(\d+)\s*\|\s*)?"(.*)$', l, re.S)
+        if not m:
+            raise Unreadable("can't read this line of claude's answer: " + l)
+        line = int(m.group(1)) if m.group(1) is not None else None
+        rest, readable = m.group(2), False
+        for end in re.finditer(r'"\s*\|\s*(?=\S)', rest):
+            words, why = rest[:end.start()].strip(), rest[end.end():].strip()
+            if not words:
+                continue
+            readable = True
+            found = self.places(words)
+            if found:
+                k, name, n = next((p for p in found if p[2] == line), found[0])
+                return k, name, n, words, why
+        if readable:
+            raise Unreadable("a finding quotes words that aren't in the text that was sent: " + l)
         raise Unreadable("can't read this line of claude's answer: " + l)
-    line = int(m.group(1)) if m.group(1) is not None else None
-    rest, readable = m.group(2), False
-    for end in re.finditer(r'"\s*\|\s*(?=\S)', rest):
-        words, why = rest[:end.start()].strip(), rest[end.end():].strip()
-        if not words:
-            continue
-        readable = True
-        found = places(words)
-        if found:
-            name, n = next((p for p in found if p[1] == line), found[0])
-            return 'audit: finding %s:%d: "%s": %s' % (name, n, words, why)
-    if readable:
-        raise Unreadable("a finding quotes words that aren't in the text that was sent: " + l)
-    raise Unreadable("can't read this line of claude's answer: " + l)
+
+    def read_answer(self, answer):
+        """The findings in an answer: none for "none", otherwise one for each line of the answer."""
+        lines = [l.strip() for l in answer.replace("\r\n", "\n").split("\n") if l.strip()]
+        if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
+            return []
+        if not lines:
+            raise Unreadable("claude gave an empty answer")
+        return [self.finding(l) for l in lines]
 
 
-def read_answer(answer):
-    """The output lines for an answer: "audit: none", or one finding line for each line of the answer."""
-    lines = [l.strip() for l in answer.replace("\r\n", "\n").split("\n") if l.strip()]
-    if len(lines) == 1 and re.match(r"^none\.?$", lines[0], re.I):
-        return ["audit: none"]
-    if not lines:
-        raise Unreadable("claude gave an empty answer")
-    return [finding(l) for l in lines]
+def same_words(words):
+    return " ".join(words.split())
 
 
-message = b"".join(msg)
-try:
-    out = read_answer(ask(message))
-except Unreadable as first:
-    again = ("\n# Your last answer\n\nThis script couldn't read your last answer. %s\nAnswer again, in the form "
-             "that the system prompt gives.\n" % first).encode("utf-8", "surrogateescape")
-    try:
-        out = read_answer(ask(message + again))
-    except Unreadable as second:
-        die(str(second))
+findings = Reading(parts).findings
+if base_ref is not None:
+    # A finding on a changed line stands. With a case, so does a finding on an unchanged line when its section has
+    # no base section, or when the reading at the base doesn't quote the same words.
+    at_base = set(same_words(f[3]) for f in Reading(base_parts).findings) if the_case and base_parts else set()
+    findings = [f for f in findings if f[2] in parts[f[0]][4]
+                or the_case is not None and (not parts[f[0]][5] or same_words(f[3]) not in at_base)]
+out = ['audit: finding %s:%d: "%s": %s' % (name, n, words, why) for k, name, n, words, why in findings]
 
 sys.stdout.flush()
-sys.stdout.buffer.write(("\n".join(out) + "\n").encode("utf-8", "surrogateescape"))
-sys.exit(0 if out == ["audit: none"] else 1)
+sys.stdout.buffer.write(("\n".join(out or ["audit: none"]) + "\n").encode("utf-8", "surrogateescape"))
+sys.exit(1 if out else 0)
 PY
