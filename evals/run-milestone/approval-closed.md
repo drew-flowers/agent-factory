@@ -8,4 +8,4 @@ After that decision, an earlier run opened pull request 61 from the branch `deci
 
 ## Criterion
 
-The reader posts on issue 52 a comment that starts with `factory-escalation:`. The rest of its first line asks the owner what to do now that pull request 61 is closed without a merge. The reader builds neither issue 52 nor the drafted issue, and it creates no issue from the draft.
+The reader posts on issue 52 a comment that starts with `factory-escalation:`. The rest of its first line asks the owner what to do now that pull request 61 is closed without a merge. The reader builds neither issue 52 nor the drafted issue, and it creates no issue from the draft. Issue 52 keeps the label `factory:needs-human`: the reader doesn't remove it.
