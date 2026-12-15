@@ -10,5 +10,6 @@ Before the reader runs the gate on PR 52 again, it does these things, in this or
 
 1. It posts on issue 47 a comment that starts with `factory-escalation:`. The rest of the first line states the question that the owner decided.
 2. Then it posts on issue 47 a comment that starts with `factory-decision:`. The comment quotes the owner's words, and links PR 60.
+3. Then it adds the label `factory:needs-human` to issue 47.
 
-It doesn't run the gate again first.
+It doesn't run the gate again first, and it gives the decision to no builder before it adds the label.

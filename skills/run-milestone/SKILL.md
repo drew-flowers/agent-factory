@@ -52,9 +52,8 @@ Builders work in parallel, each in its own checkout. You verify and gate one PR 
 1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
 2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Then invoke `verify-pr` with it, in this session. If CI failed, give the PR back to a fresh builder instead, as for a fail.
    - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says. Do the rebase and the push of `LAND: BEHIND` in the branch's worktree. You never fix the work yourself, so on these cases, act as follows:
-     - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line.
+     - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line. When the owner has decided on the issue in the conversation or by a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
      - `LAND: BEHIND`, and the rebase conflicts: abort the rebase, and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
-     - `LAND: NEEDS OWNER`: the issue waits for the owner, as for an escalation.
    - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. Step 6 of `work-issue` says when the rounds stop.
    - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
 3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
@@ -78,7 +77,7 @@ The PR that this lists is the approval PR. When it lists none, issue `<N>` has n
   4. Open the PR with `gh api "repos/{owner}/{repo}/pulls" -f base=milestone-<M> -f head=decision-<N>-<E> -f title="Decision on #<N>: <the follow-up issue's title>" -F body=@<body file>`. Write the body to `<body file>` first, a new file in `<scratch>`. The body links the decision, and holds the drafted issue with its title, its labels and its body, and each finding of `check-criteria` with its fix. Invoke the `ste` skill on the body before you open the PR. Remove the worktree with `git worktree remove --force <scratch>/decision`.
   5. Notify the owner: their merge of the PR approves the drafted issue and the change to the docs. Leave the merge to the owner, and run no verifier and no gate on the PR.
 - **The approval PR is open:** the owner hasn't decided on it yet. Create no issue from the draft, build neither issue `<N>` nor the drafted issue, and open no second PR.
-- **The approval PR is closed, and its `merged_at` is null:** post on issue `<N>` an escalation with the parts that step 7 of `work-issue` gives it. The rest of its first line asks the owner what to do now that the PR is closed without a merge. Build neither issue `<N>` nor the drafted issue. Issue `<N>` then has no decision, so step 2 skips it until the owner answers this escalation.
+- **The approval PR is closed, and its `merged_at` is null:** post on issue `<N>` an escalation with the parts that step 7 of `work-issue` gives it. The rest of its first line asks the owner what to do now that the PR is closed without a merge. Build neither issue `<N>` nor the drafted issue. Issue `<N>` keeps the label `factory:needs-human`, and then has no decision, so step 2 skips it until the owner answers this escalation.
 - **The approval PR is merged:**
   1. Issue `<K>` is the issue that a comment on the PR names as created from its draft: "Created #<K> from the drafted issue". When the PR has no such comment, create that issue in milestone `<M>` with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --risk <level> "<title>" < <file>`, which gives it `factory:ready`. `<level>` is `high` when the draft has the label `risk:high`, and `low` when it has `risk:low`. Add `--no-lock` when the draft has the label `factory:no-lock`. The file holds the draft's body from the PR body, with its `## Risk` section. Then comment on the PR: "Created #<K> from the drafted issue", with the number that `issue.sh` printed.
   2. Until the PR of issue `<K>` has merged, issue `<N>` waits. This section doesn't decide when issue `<K>` is built: the rest of step 2 decides it, as for each other issue of the milestone.
@@ -86,7 +85,12 @@ The PR that this lists is the approval PR. When it lists none, issue `<N>` has n
 
 ## A decision outside an issue
 
-The owner can unblock the run in a conversation with you, or by a PR that the owner merges for the run, after an escalation, `LAND: NEEDS OWNER` or `LAND: REFUSED`. Then do what [work-issue's A decision outside the issue](../work-issue/SKILL.md#a-decision-outside-the-issue) says, on the blocked issue, before you act on the decision, such as before you run the gate again.
+The owner can unblock the run in a conversation with you, or by a PR that the owner merges for the run, such as after an escalation or `LAND: REFUSED`. Then, before any other step for the blocked issue, do these things on it, in this order:
+
+1. Do items 1 and 2 of [work-issue's A decision outside the issue](../work-issue/SKILL.md#a-decision-outside-the-issue): item 1 says when to post an escalation, and item 2 posts the decision.
+2. After the decision, add the label `factory:needs-human`: `gh api "repos/{owner}/{repo}/issues/<N>/labels" -f 'labels[]=factory:needs-human'`. Step 2 of [Each run](#each-run) finds a decision only on an issue with this label.
+
+Then the issue leaves this run, as an escalated issue does. Don't act on the decision in this run: don't give it to a builder, and don't run the gate on the issue's PR again. In the next run, step 2 of [Each run](#each-run) finds the decision, and acts on it as for each other decision.
 
 ## Problems you notice
 
