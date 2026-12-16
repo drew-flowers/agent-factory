@@ -39,13 +39,20 @@ base="$(q .base.ref)"
 branch="$(q .head.ref)"
 cantfetch() { echo "can't fetch PR $PR" >&2; exit 1; }
 git fetch -q --no-tags origin "$trunk" "$base" || cantfetch
-# head_src: the ref on origin that holds the PR's head: GitHub's pull ref, or, when GitHub didn't create it,
-# the PR's head branch if the head is in this repo. A fork's branch isn't on origin. Fails when it's neither.
+# head_src: what to fetch from origin for the PR's head: GitHub's pull ref, or, when GitHub didn't create it,
+# the PR's head branch if the head is in this repo and the branch is on origin. A fork's branch isn't on origin.
+# A merged PR may have neither, because the branch is deleted after the merge: then its head sha, which GitHub
+# still serves. Fails when it's none of these.
 head_src() {
   if git ls-remote --exit-code origin "refs/pull/$PR/head" >/dev/null 2>&1; then
     echo "refs/pull/$PR/head"
-  elif [ "$(q '(.head.repo.full_name // "") == .base.repo.full_name')" = true ]; then
+  elif [ "$(q '(.head.repo.full_name // "") == .base.repo.full_name')" = true ] \
+    && git ls-remote --heads origin "refs/heads/$branch" | awk -v r="refs/heads/$branch" '$2 == r { f = 1 } END { exit !f }'
+  then
     echo "refs/heads/$branch"
+  elif [ "$(q .merged)" = true ]; then
+    local sha
+    sha="$(q .head.sha)" && [ -n "$sha" ] && echo "$sha"
   else
     return 1
   fi
