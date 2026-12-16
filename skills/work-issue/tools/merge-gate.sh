@@ -39,7 +39,7 @@ base="$(q .base.ref)"
 branch="$(q .head.ref)"
 cantfetch() { echo "can't fetch PR $PR" >&2; exit 1; }
 git fetch -q --no-tags origin "$trunk" "$base" || cantfetch
-# head_src: the ref on origin that holds the PR's head: GitHub's pull ref, or, when GitHub didn't create it (#268),
+# head_src: the ref on origin that holds the PR's head: GitHub's pull ref, or, when GitHub didn't create it,
 # the PR's head branch if the head is in this repo. A fork's branch isn't on origin. Fails when it's neither.
 head_src() {
   if git ls-remote --exit-code origin "refs/pull/$PR/head" >/dev/null 2>&1; then
