@@ -77,8 +77,9 @@ When you can't prove a criterion, the answer is `human`, never `pass`. The gate 
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Give it `--base origin/<base>`, with `<base>` from step 1. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Each finding that `audit.sh --base` prints is the PR's, as the principle skill `findings-are-about-the-diff` says. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Give it `--base origin/<base>`, with `<base>` from step 1. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
 
+- Sort each finding of your run as the principle skill `findings-are-about-the-diff` says. The bullets below don't apply to an old fault.
 - Judge each finding of your run. Read the words that it quotes against the standard that it names, and against the builder's reason if the PR body quotes the finding. The finding stands when the words break the standard as the finding says.
 - Each finding that stands is a fail finding, with the cause `code`, because the skill's text is the product.
 - For each finding that you judge false, the comment quotes the finding and gives your reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.

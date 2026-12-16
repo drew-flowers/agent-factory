@@ -140,7 +140,7 @@ Then go on from step 5, which audits the changed text with the cases. The verifi
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh` and `--base origin/<base>`. Each finding that `audit.sh --base` prints is the PR's, as `findings-are-about-the-diff` says. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh` and `--base origin/<base>`. Sort each finding as `findings-are-about-the-diff` says. Then, for the PR's findings:
 
 1. For each finding that you judge false, change no text for it. Quote it in the PR body with the reason why the quoted words don't break the standard that it names. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
 2. Fix the text for each other finding, then run each audit again on the changed text.
