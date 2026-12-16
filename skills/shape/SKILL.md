@@ -21,7 +21,7 @@ The trunk is the branch the factory merges work into. `bash ${CLAUDE_SKILL_DIR}/
 
 ## Workflow
 
-The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. Every design gets the purpose chain of step 3, from a one-line fix to a new product. A small change is a request that one issue builds, and whose chain has no link that you marked `(agent)`. A small change skips the design conversation, steps 4 and 5, but not the chain. Say that you skip them, and list your assumptions at step 7.
+The request can be anything from one small change to a whole project or a brain dump of ideas in no order. Sorting it is your job. Every design gets the purpose chain of step 3, from a one-line fix to a new product. A small change is a request that one issue builds, and whose chain has no link that you marked `(agent)`. The owner decides whether a request is a small change: at step 3, when the chain has no link that you marked `(agent)`, ask the owner whether the request is a small change that skips the design conversation, steps 4 and 5, and wait for their answer. A small change that the owner agreed to skips steps 4 and 5, but not the chain, and you list your assumptions at step 7.
 
 1. **Read** the docs index, `docs/README.md`, and then only the specs and ADRs the request touches. Read the roadmap, `docs/roadmap.md`, when the request is about setting goals. `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR` in `.factory/config` move these, and the paths below mean wherever they point. Read them from the open milestone branch if there is one, because it holds the newest docs. Also read `CLAUDE.md`, the code the request touches, open issues with their labels and milestones (`gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, labels: [.labels[].name], milestone: .milestone.title}'`), GitHub milestones (`gh api "repos/{owner}/{repo}/milestones"`), and, if `CLAUDE.md` has a `## Lab` section, the lab's `LAB.md` and the journal of any topic the request names.
 
@@ -35,12 +35,12 @@ The request can be anything from one small change to a whole project or a brain 
 2. **Sort the request** into separate ideas, and propose where each one goes:
    - Into a planned milestone: widen its scope in the roadmap.
    - Into a detailed milestone whose issues haven't started: edit or add issues.
-   - Into a milestone being built or in review: new issues in it. Started issues never change.
+   - Into a milestone being built or in review: new issues in it. A started issue changes only as [Changing existing issues](#changing-existing-issues) says.
    - Its own deliverable: a new roadmap milestone, placed in order.
    - A change to the plan: reorder, merge, split or cut milestones.
    - Not ready to place: a queue issue.
 
-   Place ideas on the roadmap, and detail milestones, only when the owner's request is about setting goals. Otherwise an idea that isn't part of the request stays in the queue, and you don't ask about it.
+   Place ideas on the roadmap, and detail milestones, only when the owner's request is about setting goals: it asks what to build, in which order, or in which milestone. Otherwise an idea that isn't part of the request, and that step 1 doesn't propose, stays in the queue, and you don't ask about it.
 
    A lab topic marked `ready` arrives already designed: its handoff is the owner's agreed design, so play it back at step 3. Its invariants become criteria, and what it judges by feel becomes a human check. Its reference material can inform an issue, but never replaces the issue's criteria.
 
@@ -55,16 +55,16 @@ The request can be anything from one small change to a whole project or a brain 
 
    - **Research first.** Build the chain from the spec's Core, the ADRs, the code, closed issues and the history. Treat the owner's words as the source of truth for what they asked. Note the source of each link: a doc that you quote, a file that you name, or a guess that you mark `(agent)`.
    - **If the area's spec has no Core,** draft one from the code and the docs, mark it `(agent)`, and play it back with the chain. The owner approves it, and step 6 records it in the spec.
-   - **Play the chain back** as a hypothesis, in two parts. First give the links that you marked `(agent)`, because they are the questions. Then give the links that name a doc or a file. In each part, give the links in the chain's order, from the purpose down. A small change's playback is one line: `This serves <a Core line>. It keeps <an invariant>.`
+   - **Play the chain back** as a hypothesis, in two parts. First give the links that you marked `(agent)`, because they are the questions. Then give the links that name a doc or a file. In each part, give the links in the chain's order, from the purpose down. A small change's playback is one line: `This serves <a Core line>. It keeps <an invariant>.` Below it, ask the owner the question that the start of this section gives.
    - **Ask one question at a time,** from the highest link that isn't settled. Don't ask about a link until the link above it is settled. Decide each open detail that isn't about intent as the section "Principles" of `work-issue` says. That section also says what intent is. Mark each such decision `(agent)` in the playback. For each decision that a principle changed, write the `factory-principle:` line that the section gives a citation. Write it in the playback, on the line below the decision.
    - **Each question names its link,** and says why the intent, the repo and the principle skills don't settle it. It has the `factory-considered:` line that the section "Principles" of `work-issue` gives an escalation. It asks the owner to recognise, not to recall. It offers two versions to choose between, or one real scenario. Or it asks: "If this does everything here and misses the point, what was the point?"
-   - **Offer the more ambitious version** once the chain is settled, for every request, from a one-line fix to a new product. First state the request as scoped: what it asks for, and no more. Then judge, from the chain, whether a more ambitious version would serve the purpose better: a bigger outcome, the same outcome built deeper, or both. For a bug, it can be an analysis of the root cause that leads to a refactor. The aim is the version that serves the purpose best, not the biggest one.
-     - **If one does,** state it after the scoped version, and mark it `(agent)`. Name the link of the chain that it serves, and say how it serves that link better than the scoped version does. List the checks that it would need: the criteria that would prove it. Then ask the owner to choose one version, or something between, and wait for the answer. How ambitious the work is belongs to the owner, even when they leave the details to you, so don't choose for them. Design and record only the version that they choose.
-     - **If the scoped change already serves the purpose,** say so in one line, and offer no other version.
+   - **Weigh a more ambitious version** once the chain is settled, for every request, from a one-line fix to a new product. First state the request as scoped: what it asks for, and no more. Then judge, from the chain, which version serves the purpose best: the scoped one, or a more ambitious one, with a bigger outcome, the same outcome built deeper, or both. For a bug, a more ambitious version can be an analysis of the root cause that leads to a refactor. The aim is the version that serves the purpose best, not the biggest one. Give the owner your judgement in one of two forms:
+     - **A more ambitious version serves the purpose better:** state it after the scoped version, and mark it `(agent)`. Name the link of the chain that it serves, and say how it serves that link better than the scoped version does. List the checks that it would need: the criteria that would prove it. Then ask the owner to choose one version, or something between, and wait for the answer. How ambitious the work is belongs to the owner, even when they leave the details to you, so don't choose for them. Design and record only the version that they choose.
+     - **The scoped version serves the purpose best:** say so in one line. The line names the link of the chain that the scoped change serves in full. Offer no other version. The owner reads the line, and can ask for a more ambitious version.
    - **Apply each answer** as `clarifications-keep-their-scope` says. Take each example in the request or in an answer as `criteria-fit-the-purpose` says.
    - **Record each question** in the queue issue, under `## Questions`, with the link that it is about and the owner's answer.
 
-   The queue issue's body holds the chain and, from step 4, the working design. Then a later session can continue from it, even a cloud session that starts from a fresh clone. The owner can also read it in the GitHub app. If the request named no queue issue and isn't a small change, create one. Give it no milestone and no `factory:ready` label, so no builder takes it:
+   The queue issue's body holds the chain and, from step 4, the working design. Then a later session can continue from it, even a cloud session that starts from a fresh clone. The owner can also read it in the GitHub app. If the request named no queue issue, and the owner didn't agree at step 3 that it is a small change, create one. Give it no milestone and no `factory:ready` label, so no builder takes it:
 
    ```bash
    bash ${CLAUDE_SKILL_DIR}/tools/queue.sh new --source owner "Design: <topic>" <<'EOF'
@@ -85,9 +85,9 @@ The request can be anything from one small change to a whole project or a brain 
    End each body that you send with the issue's `factory-source:` line, the last line of its body.
 4. **Design with the owner** whatever changes behaviour, from the chain down. Keep the working design in the queue issue's body, below the chain. An idea that step 2 places in a planned milestone, as a line of its scope, needs no design yet: list it as an assumption.
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
-   - **Sort each open decision.** For intent, ask as step 3 says. Decide each other open decision as step 3 says, and list it as an assumption that the owner can veto. Look up anything the repo can answer.
+   - **Sort each open decision.** For intent, ask as step 3 says. Decide each other open decision as step 3 says, and list it as an assumption that the owner can veto. Before you ask the owner a question, look for its answer in the repo: the docs, the code, the config and the history.
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place, and apply each answer as step 3 says, until no marks remain.
-   - **If a question depends on feel, or on how systems behave together,** end the design there and suggest `/lab <topic>`. The owner runs `/shape` again with the topic's handoff. If the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype instead, and they run `/shape` again after trying it.
+   - **For a question that depends on feel, or on how systems behave together,** ask the owner whether to run `/lab <topic>` for it, and wait for their answer. When the owner chooses a lab, end the design there: the owner runs `/shape` again with the topic's handoff. When the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype, and the owner runs `/shape` again after trying it.
 5. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Apply each answer as step 3 says. When an answer changes the design, return to step 4.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads the docs too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
@@ -95,7 +95,7 @@ The request can be anything from one small change to a whole project or a brain 
 6. **Record it** in the docs, and keep them short. Start each new file from the templates in `${CLAUDE_SKILL_DIR}/templates/`:
    - **Specs** (`docs/specs/<area>.md`): edit the spec of each area the design changes, or add one for an area that has no spec. Its **Intent** starts with a **Core**: one or two sentences, with the quantity that matters. It quotes nobody, because a quote isn't a distillation of what the owner meant. It says what must be true and what would feel wrong, in words the owner approved. Follow the principle skill `from-first-principles` in each spec that you change.
    - **ADRs** (`docs/adrs/NNNN-<slug>.md`): one for each decision, including decisions against things, with the options rejected. Number it after the last one. Don't edit a merged ADR except its status: a changed decision is a new ADR, and the old one's status becomes "Superseded by NNNN".
-   - **Diagrams:** in the spec, only those worth correcting if the code changed.
+   - **Diagrams:** in the spec, only the diagrams of behaviour that [Diagrams](#diagrams) lists.
    - **The index** (`docs/README.md`): a line for each new spec or ADR.
    - **The roadmap:** see [Roadmap](#roadmap).
 
@@ -103,10 +103,10 @@ The request can be anything from one small change to a whole project or a brain 
 
    If the design came from a lab topic, set its status to `handed off` in its journal and in `LAB.md`, and commit that in the lab. Close the queue issue with `bash ${CLAUDE_SKILL_DIR}/tools/queue.sh close <queue issue number>`.
 7. **Split into issues and agree the changeset (gate 2).**
-   - **Detail the next milestone** only when the owner's request is about setting goals, and only if it has no GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
-   - **Size each issue by behaviour.** An issue is one change that a user or a caller could notice, with as many criteria as it needs. It leaves the product working. Never make an issue of a layer, such as the data model, the storage, the tests or the docs. Each layer goes into the issue whose behaviour needs it. Never split a behaviour to fit a number of lines. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1, fill in each issue's **Touches** so independent issues can be built together.
+   - **Detail the next milestone** when step 2 says to, and only if no issue is in its GitHub milestone yet and every milestone before it is merged to the trunk or open for review. Detail no further ahead: later milestones change as earlier ones are reviewed.
+   - **Size each issue by behaviour.** An issue is one change that a user or a caller could notice, with as many criteria as it needs. It leaves the product working. Never make an issue of a layer, such as the data model, the storage, the tests or the docs. Each layer goes into the issue whose behaviour needs it. Never split a behaviour to fit a number of lines. Every transition and branch in the design must map to a criterion or an out-of-scope line. If `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1, give each issue a `## Touches` section, as [Issue format](#issue-format) says, so independent issues can be built together.
    - Give each issue a `## Docs` section that names the specs and ADRs it builds on, so the builder and the verifier read only those.
-   - Give an issue that changes only prose, such as a skill's text, the label `factory:no-lock`. Its criteria follow [Acceptance criteria](#acceptance-criteria), and its builder makes no lock. Its PR may change only Markdown files and files in `EVALS_DIR`, so an issue that also changes code or a script keeps locked tests for that.
+   - Give the label `factory:no-lock` to each issue whose design changes only Markdown files and files in `EVALS_DIR`, such as a change to a skill's text. Its criteria are lazy readings and human checks, as [Acceptance criteria](#acceptance-criteria) says, and its builder makes no lock. An issue whose design also changes code or a script gets no such label, and keeps locked tests.
    - **Draft each issue's goal** as `criteria-fit-the-purpose` says, and its criteria as [Acceptance criteria](#acceptance-criteria) says.
    - **Weigh each promise** in the draft criteria, as [Promises](#promises) says. The changeset gives each criterion the marks that that section gives it.
    - **Look for locked tests that the change breaks.** Read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
@@ -158,7 +158,7 @@ Show behaviour, not architecture, because that's what the owner will want to cor
 - Screens and layout: ASCII wireframe.
 - Stored data: entity diagram.
 
-Sketch in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the queue issue and the specs. Mark gaps and inventions with `?`. A transition with no event or a state with no way out is a question for the owner. If the session can publish a private page the owner can comment on, offer that for a complex design, but don't depend on it.
+Sketch in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the queue issue and the specs. Mark gaps and inventions with `?`. A transition with no event or a state with no way out is a question for the owner. When the session has a tool that publishes a private page that the owner can comment on, offer the owner such a page for the design. The queue issue holds the design too, so the work goes on when the owner declines the page.
 
 ## Issue format
 
@@ -179,7 +179,7 @@ What this issue doesn't do.
 The specs and ADRs this issue builds on, by path, such as `docs/specs/<area>.md` and `docs/adrs/NNNN-<slug>.md`.
 
 ## Touches
-Only when `PARALLEL` in `.factory/config` or `FACTORY_PARALLEL` in the environment is above 1: the paths or globs this issue will likely change.
+The paths or globs that this issue changes. Step 7 says which issues have this section.
 
 ## Locked tests
 Only when a locked test expects a behaviour that this issue changes: each test's path, and what the owner must change or retire in it before the issue starts.
@@ -188,7 +188,7 @@ Only when a locked test expects a behaviour that this issue changes: each test's
 Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks for.
 ```
 
-`run-milestone` builds issues together only when their **Touches** don't overlap, so include shared files that every change of this kind edits, such as a project file, a route table or a registry. A wrong guess costs a rebuild, not a bad merge. Leave the section out when you can't predict it, and the issue is built on its own.
+**Touches** names each path or glob that the design changes for the issue, and each shared file that every change of this kind edits, such as a project file, a route table or a registry. `run-milestone` reads it to choose which issues it builds together. A wrong guess costs a rebuild, not a bad merge.
 
 ## Acceptance criteria
 
@@ -205,17 +205,15 @@ A criterion about what prose makes an agent do, such as what a skill's text make
 - **Lazy reading:** "Lazy reading `<skill>/<case>`: given <state>, a reader that keeps only to the letter of the changed text <does or doesn't do something>." The builder writes the case, and `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh` reads the changed text with it, against the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. So the result must show in what the text makes the reader do. Example: "Lazy reading `deploy/confirms-production`: given a request to deploy to production, a reader that keeps only to the letter of `deploy` asks the owner to confirm before it runs the deploy command."
 - **Human check:** "Human check: the owner <does something> and sees <result>." The verifier can't pass it, and lists it for the owner. An issue with a human check is `risk:high`, as [Risk labels](#risk-labels) says.
 
-A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So such a criterion names the inputs it covers, and the rest go under Out of scope. Give a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever.
+A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So each criterion names the inputs it covers: a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever. An invariant of the purpose chain that holds for a class of input, such as every file or every amount, covers that whole class: its criterion is a property, or a budget when the invariant limits a measure, such as a time or a size. Out of scope names the inputs that no criterion covers.
 
-A criterion can state a property, a budget or a comparison, not only an example:
+A criterion of an issue with locked tests states an example, a property, a budget or a comparison:
 
-- **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." The locked test generates inputs from the class with that fixed seed. So each run checks the same inputs, and a failure repeats. The test also covers each edge.
+- **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." Edges are values such as the empty input, the smallest and the largest value, and the largest input. The fixed seed makes each run check the same inputs, so a failure repeats.
 - **Budget:** "Budget: <measure> on <fixture> is at most <number>. Measured: <runs> runs of the check, medians from <lowest> to <highest>." The lock holds the fixture and the measurement with the tests. The number is a parameter, and its measurement is its derivation. Read the branch that the issue builds on for the code that the measure runs on, such as the script that it times:
   - **The branch has the code:** set the number as the principle skill `explain-the-number` says, on that code. The criterion gives the runs, the lowest and the highest median, and the number.
   - **The branch doesn't have the code yet:** the number has no derivation, so it is a question for the owner. Ask the owner for the number, as step 3 of this skill says a question asks, and draft no number of your own. The criterion gives the owner's number, and `Measured: none yet, the owner's number.`
 - **Differential:** "The output equals <reference> on <corpus>." The test runs both and compares them.
-
-An invariant of the purpose chain can hold for a class of input, such as every file or every amount. Such an invariant becomes a property criterion. If it limits a measure, such as a time or a size, it becomes a budget criterion. Examples alone check only the inputs that they name. A property names its class with the class's edges, and a fixed seed. Edges are values such as the empty input, the smallest and the largest value, and the largest input.
 
 ## Promises
 

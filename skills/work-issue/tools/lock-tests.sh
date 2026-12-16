@@ -6,7 +6,8 @@
 # stops with exit 1, and no answer only warns.
 # Before it commits, it runs the check and refuses while anything fails but the new tests.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
-# On a rerun, it pushes a lock commit already on the branch only if that commit changes only the tests.
+# A first lock only adds tests: it refuses one that changes a file already in ACCEPTANCE_DIR at the base.
+# On a rerun, it pushes a lock commit already on the branch only if that commit only adds tests.
 # When it, or the workflow, says to start the branch again from the base, it prints the push that replaces the old
 # branch on origin, with --force-with-lease. It never makes that push itself.
 # With no tag yet, a rerun after code commits asks again for the lock of the branch's first commit, its lock commit.
@@ -153,21 +154,39 @@ first_on_base() {
   exit 1
 }
 
-# only_tests <commit>: a first lock's commit changes only files in ACCEPTANCE_DIR. Exit 1, with nothing
-# pushed or posted, naming each file outside ACCEPTANCE_DIR that <commit> changes. A file moved into ACCEPTANCE_DIR
+# changed_tests <git diff arguments>...: set kept to the files in ACCEPTANCE_DIR that the diff modifies, deletes,
+# renames, or changes the mode or the type of: each change but an added file. One a line, indented. A renamed file
 # counts by its old name.
+changed_tests() {
+  local f
+  kept=""
+  while IFS= read -r -d '' f; do kept="$kept  $f"$'\n'; done \
+    < <(git diff --no-renames --diff-filter=a --name-only -z "$@" -- ":(literal)$ACCEPTANCE_DIR")
+}
+
+# only_tests <commit>: a first lock's commit only adds files in ACCEPTANCE_DIR. Exit 1, with nothing pushed or
+# posted, naming each file outside ACCEPTANCE_DIR that <commit> changes, and each file in ACCEPTANCE_DIR that it
+# changes but doesn't add. A file moved into ACCEPTANCE_DIR counts by its old name.
 only_tests() {
   local f files=() s=0 sha
   sha="$(git rev-parse "$1")"
   git diff --quiet --no-renames "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR" || s=$?
-  [ "$s" != 0 ] || return 0
-  [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
-  while IFS= read -r -d '' f; do files+=("$f"); done \
-    < <(git diff --no-renames --name-only -z "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR")
-  echo "$sha, the commit \"Add acceptance tests for #$n\", changes files outside $ACCEPTANCE_DIR:" >&2
-  printf '  %s\n' "${files[@]}" >&2
-  echo "A first lock may change only the tests. Start the branch again from its base: keep the tests, lock them," \
-    "and only then commit code." >&2
+  [ "$s" = 0 ] || [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
+  changed_tests "$sha^" "$sha"
+  [ "$s" = 1 ] || [ -n "$kept" ] || return 0
+  if [ "$s" = 1 ]; then
+    while IFS= read -r -d '' f; do files+=("$f"); done \
+      < <(git diff --no-renames --name-only -z "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR")
+    echo "$sha, the commit \"Add acceptance tests for #$n\", changes files outside $ACCEPTANCE_DIR:" >&2
+    printf '  %s\n' "${files[@]}" >&2
+  fi
+  if [ -n "$kept" ]; then
+    echo "$sha, the commit \"Add acceptance tests for #$n\", changes files that are in $ACCEPTANCE_DIR at $base:" >&2
+    printf '%s' "$kept" >&2
+    echo "Keep each of them as it is at $base: a first lock only adds tests." >&2
+  fi
+  echo "A first lock may change only the tests, and only add them. Start the branch again from its base: keep" \
+    "the tests, lock them, and only then commit code." >&2
   restart_push
   exit 1
 }
@@ -231,6 +250,14 @@ fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
 first_on_base HEAD
+changed_tests --cached HEAD
+if [ -n "$kept" ]; then
+  git reset -q -- "$ACCEPTANCE_DIR"
+  echo "the tests to lock change files that are in $ACCEPTANCE_DIR at $base:" >&2
+  printf '%s' "$kept" >&2
+  echo "Keep each of them as it is at $base: a first lock only adds tests. Then run lock-tests.sh again." >&2
+  exit 1
+fi
 check_first
 git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"

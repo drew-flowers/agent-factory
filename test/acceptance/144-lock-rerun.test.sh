@@ -11,8 +11,8 @@
 # the branch at the lock commit or not at all, and that stays so too. Each case runs lock-tests.sh once, and checks
 # both what it prints and what it leaves on origin and the issue.
 # The tests-only commit adds issue 5's test, and in some cases also: a test in a folder under ACCEPTANCE_DIR, a
-# test whose name has a space, the deletion of an earlier test, or a changed mode of an earlier test. Or
-# ACCEPTANCE_DIR is another folder, the issue has a milestone, or the branch is on origin already.
+# test whose name has a space. Or ACCEPTANCE_DIR is another folder, the issue has a milestone, or the branch is on
+# origin already.
 # Each case starts from one of three saved fixtures that setup_case in 144-lib.sh makes: "plain", "other-dir" and
 # "milestone", with the clone on the issue branch.
 source "$(dirname "$0")/../lib/factory.sh"
@@ -54,8 +54,6 @@ tests_only() {
   case "$1" in
     nested) mkdir -p "$WORK/$dir/deep"; printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/$dir/deep/5.test.sh" ;;
     spaced) printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/$dir/5 more.test.sh" ;;
-    deletes) g rm -q "$dir/1.test.sh" ;;
-    mode) chmod +x "$WORK/$dir/1.test.sh" ;;
   esac
   lock_commit
   [ "$1" != pushed ] || g push -q origin "$BRANCH"
@@ -81,7 +79,7 @@ done
 for c in $CODE_CASES; do
   ( hand_made "$c" ) || { echo "case: hand-made, $c" >&2; exit 1; }
 done
-for c in plain nested spaced deletes mode other-dir milestone pushed; do
+for c in plain nested spaced other-dir milestone pushed; do
   ( tests_only "$c" ) || { echo "case: tests only, $c" >&2; exit 1; }
 done
 exit 0
