@@ -1,8 +1,9 @@
 # Creates the lock tag for an issue's acceptance tests. lock-tests.sh comments `factory-lock: <commit>` on the
 # issue, and this workflow tags that commit acceptance/<N>, or the next free acceptance/<N>.<k> for an amendment.
 # It checks that the author has write access, that the commit is on origin, and that the tag is new. It never
-# moves a tag. For a first lock, it also checks that the tests come before the code. A refusal is a reply that
-# starts "factory-lock refused:".
+# moves a tag. For a first lock, it also checks that the tests come before the code, and that the lock only adds
+# tests: it changes no file that is already in ACCEPTANCE_DIR. A refusal is a reply that starts
+# "factory-lock refused:".
 # A workflow makes the tags, because cloud sessions can't push them. GitHub runs the default branch's copy of
 # this file.
 name: factory-lock
@@ -70,6 +71,11 @@ jobs:
               || refuse "the tests must come before the code, and $commit isn't one commit on top of \`$base\`. $again"
             { [ -n "$dir" ] && git diff --quiet "$parent" "$commit" -- . ":(exclude,literal)$dir"; } \
               || refuse "a first lock's commit may change only files in \`$dir\`, and $commit changes others. $again"
+            kept=""
+            while IFS= read -r -d '' f; do kept="$kept \`$f\`,"; done \
+              < <(git diff --no-renames --diff-filter=a --name-only -z "$parent" "$commit" -- ":(literal)$dir")
+            [ -z "$kept" ] \
+              || refuse "a first lock's commit may only add files to \`$dir\`, and $commit changes these files that are in it at \`$base\`:${kept%,}. Keep each of them as it is at \`$base\`. $again"
           fi
           git push -q origin "$commit:refs/tags/$tag" || refuse "couldn't create $tag. Another lock may have taken it: comment again."
           echo "locked: $tag at $commit"
