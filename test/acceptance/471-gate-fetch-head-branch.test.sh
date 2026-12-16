@@ -137,12 +137,6 @@ done
 # Criterion 2's exception: the PR is merged, and origin has neither its pull ref nor its head branch, as after the
 # gate merged it and deleted the branch. The gate fetches the PR's head sha, makes the calls that are left, and
 # decides as it does with the pull ref: the same output and status, and the same state of GitHub after it.
-# fresh_clone: make the clone again from origin over git's transport, so that it holds only what origin's refs reach.
-# A commit that only the PR's head sha names is then on origin, and not in the clone.
-fresh_clone() {
-  rm -rf "$WORK"
-  git clone -q --no-local "$ORIGIN" "$WORK" 2>/dev/null || fail "clone origin again"
-}
 merged() { fx_state '.pulls["9"].merged = true | .pulls["9"].state = "closed"'; }
 # gate_merged: run the gate, not dry, so that it makes the calls after the merge. Keep the state of GitHub after it.
 gate_merged() {
@@ -157,13 +151,19 @@ expect_line "GATE: ALREADY MERGED"
 expect_line "exit 0"
 state_is '.issues["471"].labels | map(.name) | index("factory:review") | not'
 cp "$OUT" "$AUX/merged.out"; cp "$AUX/state" "$AUX/merged.state"
+# The fixture for the exception, made once: merged, no pull ref, no branch, and the clone made again from origin
+# over git's transport, so that it holds only what origin's refs reach. A commit that only the PR's head sha names
+# is then on origin, and not in the clone. Only GitHub's state differs between the cases.
+fx_restore ready
+merged
+no_pull_ref
+del_branch
+rm -rf "$WORK"
+git clone -q --no-local "$ORIGIN" "$WORK" 2>/dev/null || fail "clone origin again"
+fx_save gone
 for head in branch fork; do
-  fx_restore ready
-  merged
-  no_pull_ref
-  del_branch
+  fx_restore gone
   [ "$head" = branch ] || fx_state '.pulls["9"].head.repo = {full_name: "fork/r"}'
-  fresh_clone
   ! git -C "$WORK" cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || fail "the clone holds the PR's head before the gate"
   gate_merged
   diff "$AUX/merged.out" "$OUT" > "$AUX/diff" \
@@ -174,12 +174,8 @@ done
 
 # Criterion 2's exception: the fetch of the PR's head sha fails, such as for a commit that origin no longer has.
 missing="$(git hash-object --stdin <<<"a commit that origin doesn't have")"
-fx_restore ready
-merged
-no_pull_ref
-del_branch
+fx_restore gone
 fx_state --arg sha "$missing" '.pulls["9"].head.sha = $sha'
-fresh_clone
 gate_merged
 cant_fetch "merged, no pull ref, no branch, and origin hasn't the head sha"
 state_is '.issues["471"].labels | map(.name) | index("factory:review")'
