@@ -31,13 +31,24 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    wt="$(mktemp -d)/pr-<PR>" && git worktree add -q --detach "$wt" refs/factory/pr-<PR> && echo "$wt"
    ```
 
-   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`. For an issue with a lock, find its locks as [The lock](#the-lock) says.
+   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`.
 
    Then also find the evidence for each criterion. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says. For each other issue, the evidence that a criterion holds is a test that fails when the criterion doesn't hold, or a run of the product, as the project's `CLAUDE.md` describes, whose output you observe. A test that passes without proving its criterion, such as one that asserts too little or mocks the behaviour under test, is a fail finding with the cause `test`. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric that step 1 read from the base as the project's `REVIEW.md`.
 
-   For a `type:bug` issue, also show the bug was real. Check out the tests of `<latest lock>`, as [The lock](#the-lock) defines it, into the base the PR started from, and run the check there:
+   A property criterion ("for every <input> in <class>, <rule> holds") needs a test that generates inputs from that class with a fixed seed. If the criterion names a seed, the test uses it. The test also covers each edge that the criterion names. Read how the test seeds its generator, and find the default of that generator. A generator with no seed, or with a seed from the time, the process or another value that changes between runs, checks other inputs on each run. Then a failure doesn't repeat. That's a fail finding with the cause `test`, even when the test passes. A budget criterion's test is weak unless it keeps what step 2 of `work-issue` gives a budget criterion in `ACCEPTANCE_DIR`.
+
+   For an issue with a lock, find its locks. Its tests are locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has. That tag could be stale, or someone could have made it here by hand. So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
+
+   ```bash
+   git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
+   git for-each-ref --format='%(refname:lstrip=3)' 'refs/factory/locks/acceptance/<N>.*'
+   ```
+
+   `<latest lock>` is the amendment with the highest number in that list, or `acceptance/<N>` if the list is empty.
+
+   For a `type:bug` issue, also show the bug was real. Check out the tests of `<latest lock>` into the base the PR started from, and run the check there:
 
    ```bash
    git worktree add --detach /tmp/base-<PR> "$(git merge-base origin/<base> HEAD)"
@@ -48,7 +59,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    Fail the PR unless the check fails there, and each failure is an assertion of a new test that shows the symptom in the issue's Reproduction.
 
    Sort each failure that this step finds, those of the probes included, as the principle skill `findings-are-about-the-diff` says. Report each of the PR's failures, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
-5. **Judge any amended tests.** For an issue with a lock, take each amendment `<k>` in the list that [The lock](#the-lock) gives. Read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). An amendment is fine in two cases. In the first, it fixes a test that is wrong, as the section "Wrong tests" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a wrong test, and changes no other assertion. In the second, it adds assertions for the case that a `factory-choice:` line of the PR body gives the criterion, and removes or weakens none. Judge the choice itself as [Choices](#choices) says. Each other amendment is a fail finding with the cause `test`, such as an amended test that asserts less than its criterion requires, or that was bent to fit the code.
+5. **Judge any amended tests.** For an issue with a lock, take each amendment `<k>` in the list that step 4 gives. Read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). An amendment is fine in two cases. In the first, it fixes a test that is wrong, as the section "Wrong tests" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a wrong test, and changes no other assertion. In the second, it adds assertions for the case that a `factory-choice:` line of the PR body gives the criterion, and removes or weakens none. Judge the choice itself as [Choices](#choices) says. Each other amendment is a fail finding with the cause `test`, such as an amended test that asserts less than its criterion requires, or that was bent to fit the code.
 6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
 7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. The findings of this step are each fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
 8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
@@ -57,7 +68,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    factory-verdict: <pass|fail|human> <full-commit-sha> <lock>
    ```
 
-   `<lock>` is `<latest lock>`, as [The lock](#the-lock) defines it: the newest lock on origin, whose tests steps 4 and 5 judge. For an issue with no lock, `<lock>` is `none`.
+   `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, `<lock>` is `none`.
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says.
 
@@ -86,17 +97,6 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 Each return after step 2 adds `<worktree>`, with a verdict or with none, such as a stop of [Skill text](#skill-text), first removes it from the clone: `git worktree remove --force <worktree>`.
 
 A verdict is `pass` only when each criterion is proven. The gate may merge on your word with nobody reading the code.
-
-## The lock
-
-An issue with a lock has its tests locked by the lock tag `acceptance/<N>`, and each fix to them by a lock tag `acceptance/<N>.1`, then `.2`. Only tags on origin count: a branch of the same name isn't a lock, and neither is a tag that only this clone has. That tag could be stale, or someone could have made it here by hand. So fetch origin's lock tags into refs of your own, and read only those. The fetch replaces any refs that an earlier fetch left there. Then list the amendments by their plain names, such as `acceptance/<N>.1`:
-
-```bash
-git fetch -q --no-tags --prune --refmap= origin '+refs/tags/acceptance/*:refs/factory/locks/acceptance/*'
-git for-each-ref --format='%(refname:lstrip=3)' 'refs/factory/locks/acceptance/<N>.*'
-```
-
-`<latest lock>` is the amendment with the highest number in that list, or `acceptance/<N>` if the list is empty.
 
 ## Skill text
 
