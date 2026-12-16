@@ -25,10 +25,9 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    git fetch --tags origin "+refs/heads/<branch>:refs/factory/pr-<PR>"
    ```
 
-   When both fetches fail, or, after either fetch, `git rev-parse refs/factory/pr-<PR>` doesn't print `<head>`, post no verdict, and return the reason. Otherwise put the ref in a worktree at `/tmp/pr-<PR>`. The first command removes a worktree that an earlier run left at that path:
+   When both fetches fail, or, after either fetch, `git rev-parse refs/factory/pr-<PR>` doesn't print `<head>`, post no verdict, and return the reason. Otherwise remove the PR's worktree that an earlier run left, as the paragraph after step 9 says, then put the ref in a worktree at `/tmp/pr-<PR>`:
 
    ```bash
-   git worktree remove --force /tmp/pr-<PR> 2>/dev/null
    git worktree add --detach /tmp/pr-<PR> refs/factory/pr-<PR>
    ```
 
