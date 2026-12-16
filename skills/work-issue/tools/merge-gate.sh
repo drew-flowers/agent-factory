@@ -212,7 +212,7 @@ finish() {
     fi
     if ! posted="$(list "$R/issues/$PR/comments" '.[].body')"; then
       failed+=("read the comments of PR $PR, to post the factory-flags: comment")
-    elif ! tr -d '\r' <<<"$posted" | grep -q '^factory-flags:'; then
+    elif ! grep -q '^factory-flags:' <<<"$posted"; then
       gh api -X POST "$R/issues/$PR/comments" -f body="factory-flags: $(printf '%s; ' "${flags[@]}")" >/dev/null \
         || failed+=("post the factory-flags: comment on PR $PR")
     fi
