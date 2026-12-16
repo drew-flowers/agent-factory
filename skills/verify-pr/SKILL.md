@@ -12,7 +12,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
 ## Workflow
 
-1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and each doc whose entry in the index names a thing that the issue changes, such as a script, a skill, a label or a setting. Then read the review rubric from the base too: `bash ${CLAUDE_SKILL_DIR}/tools/review.sh <base>` prints the base's `REVIEW.md`. When it exits 0 and prints nothing, the base has none: use `${CLAUDE_SKILL_DIR}/../shape/templates/REVIEW.md`. When it exits with another status, post no verdict, and return the reason that it printed. Judge by that rubric, never by the `REVIEW.md` of the PR's head.
+1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and each doc whose entry in the index names a thing that the issue's text names, such as a script, a skill, a label or a setting. Then read the review rubric from the base too: `bash ${CLAUDE_SKILL_DIR}/tools/review.sh <base>` prints the base's `REVIEW.md`. When it exits 0 and prints nothing, the base has none: use `${CLAUDE_SKILL_DIR}/../shape/templates/REVIEW.md`. When it exits with another status, post no verdict, and return the reason that it printed. Judge by that rubric, never by the `REVIEW.md` of the PR's head.
 2. **Check out the PR's exact commit in a worktree of its own,** outside the clone. The clone stays on the commit that it is on, because it can hold the skills that you follow, such as when its `.claude/skills` links to its `skills/`. So the steps that judge the PR stay the plugin's own. `<head>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .head.sha`, and `<branch>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .head.ref`. Fetch GitHub's pull ref for the PR:
 
    ```bash
@@ -79,13 +79,12 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says.
 
-   - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds.
-   - **fail**: a criterion isn't met, a step above gives a fail finding, or the rubric counts a fault as a finding. Say exactly what's wrong, as the rubric asks of a finding.
+   - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds. The gate may merge on a pass with nobody reading the code.
+   - **fail**: a criterion isn't met, a criterion that no case of `human` below covers isn't proven, a step above gives a fail finding, or the rubric counts a fault of the PR as a finding. Say exactly what's wrong, as the rubric asks of a finding.
    - **human**: no finding is a fail finding, and one of these holds. List each check that a person must make, and what they must see.
-     - No test or command that you can run shows whether a criterion holds, such as when it depends on taste or feel.
-     - You suspect a fault that no command or test shows, as the rubric says.
-     - The issue has a human check.
-     - You judge a finding of [Skill text](#skill-text) false.
+     - The issue has a human check, or a criterion that asks for taste or feel, such as "reads well".
+     - You have a suspicion: a fault that no command or test shows. The rubric gives `human` for it.
+     - A finding of [Skill text](#skill-text) is false, as that section defines a false finding.
 
    A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
 
@@ -103,14 +102,12 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
 Each return after step 2 adds `<worktree>`, with a verdict or with none, such as a stop of [Skill text](#skill-text), first removes it from the clone: `git worktree remove --force <worktree>`.
 
-A verdict is `pass` only when each criterion is proven. The gate may merge on your word with nobody reading the code.
-
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run this plugin's `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, never a copy in the PR's checkout, so the PR can't change the audit that judges it. Give it `--base origin/<base>`, with `<base>` from step 1. Run it once with no case, and once with each case of the skill whose text the PR changes, as the section "When to run it" of the audit skill says. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
+A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, the plugin's copy, as step 2 says, so the PR can't change the audit that judges it. Give it `--base origin/<base>`, with `<base>` from step 1. For each skill whose text the PR changes, run it once with no case, and once with each case in `<EVALS_DIR>/<skill>/` of the worktree, as the section "When to run it" of the audit skill says. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
 
 - Sort each finding of your run as the principle skill `findings-are-about-the-diff` says. That skill says where an old fault goes. Judge each of the PR's findings as the next three bullets say.
-- A finding is false only when the standard that it names shows that its quoted words don't break that standard. Read the quoted words against that standard, and against the builder's reason when the PR body quotes the finding.
+- A finding is false only when the standard that it names shows that its quoted words don't break that standard. Read the quoted words against that standard. When the PR body quotes the finding with a reason, read the reason too: it makes the finding false only when that standard shows it.
 - Each finding that isn't false stands. It is a fail finding, with the cause `code`, because the skill's text is the product.
 - For each false finding, the comment quotes the finding and gives the reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
 - A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
