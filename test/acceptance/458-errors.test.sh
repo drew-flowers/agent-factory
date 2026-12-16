@@ -9,8 +9,8 @@
 #   outside the repo, and a file that the base has and HEAD doesn't. The error names the path.
 # - a current folder that isn't in a git repo.
 # The causes without --base: no value after --base, a second --base, no file, a case file that doesn't exist or
-# has no sections, no claude on PATH (also when no file has a changed line), a claude that fails, and two answers
-# in turn that audit.sh can't read.
+# has no sections, no claude on PATH when a file has a changed line, a claude that fails, and two answers in turn
+# that audit.sh can't read.
 source "$(dirname "$0")/../lib/factory.sh"
 source "$(dirname "$0")/277-lib.sh"
 source "$(dirname "$0")/458-lib.sh"
@@ -69,10 +69,8 @@ refused nostate.md --base base --case nostate.md skill.md
 
 nopath="$(no_claude_path)"
 PATH="$nopath" command -v claude >/dev/null && fail "the test's PATH still has claude"
-for f in skill.md same.md; do
-  PATH="$nopath" audit_run --base base "$f"
-  expect_error claude
-done
+PATH="$nopath" audit_run --base base skill.md
+expect_error claude
 
 answers none
 echo 3 > "$B/exit"
