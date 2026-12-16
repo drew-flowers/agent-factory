@@ -308,6 +308,7 @@ else
       fi
     fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
+    held="$(while IFS= read -r f; do [ -n "$f" ] && git cat-file -e "$latest:$f" 2>/dev/null && printf '%s\n' "$f"; done <<<"$locked")"
     while IFS= read -r f; do
       [ -z "$f" ] && continue
       [ "$(git rev-parse -q --verify "$latest:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] || no "locked test changed: $f"
@@ -404,7 +405,7 @@ if [ ${#fail[@]} -eq 0 ]; then
         if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
         elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
         fi
-      done <<<"${locked:-}"
+      done <<<"${held:-}"
     fi
   else
     no "check failed on a clean checkout"; tail -12 "$script.log"
