@@ -12,7 +12,7 @@ argument-hint: "--base <base> [--case <case file>] <file>..."
 
 Audit a change to a skill's text before it goes to review, and when you review it. Run from the root of the checkout that holds the change. `<base>` is the remote ref of the branch that the change goes into, such as `origin/<branch>`.
 
-1. Run `audit.sh --base <base>` once, on each file of `skills/**/*.md` that the change adds or changes, all files in one run. `git diff --name-only <base>...HEAD -- 'skills/*.md'` lists them.
+1. Run `audit.sh --base <base>` once, on each file of `skills/**/*.md` that the change adds or changes, all files in one run. `git diff --name-only --diff-filter=d <base>...HEAD -- 'skills/*.md'` lists them.
 2. For each skill whose text the change changes, run `audit.sh --base <base>` again with each case in `<EVALS_DIR>/<skill>/` of the checkout, one run for each case, on that skill's changed files. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The cases include the ones that the change adds.
 
 ```bash
