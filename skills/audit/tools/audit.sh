@@ -224,8 +224,11 @@ def commit(top, ref, shown):
 
 def blob(top, rev, rel):
     """The bytes of the file rel, a path from the root of the repo at top, at the commit rev, or None when rev has no
-    such file."""
-    if git("cat-file", "-t", "%s:%s" % (rev, rel), cwd=top) != b"blob\n":
+    such file. A file is a regular file in the tree of rev: a symlink, a folder or a submodule there isn't one, so
+    the audit never reads a link's target path as the text of a skill."""
+    entry = git("--literal-pathspecs", "ls-tree", "-z", "--full-tree", rev, "--", rel, cwd=top) or b""
+    mode, path = entry.partition(b" ")[0], entry.partition(b"\t")[2]
+    if mode not in (b"100644", b"100755") or path != rel.encode("utf-8", "surrogateescape") + b"\0":
         return None
     return git("cat-file", "blob", "%s:%s" % (rev, rel), cwd=top)
 
