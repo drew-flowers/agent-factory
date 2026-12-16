@@ -5,7 +5,9 @@
 #   pull ref. That includes the tries again when the fetched tip isn't the PR's head sha, and the refusal
 #   "fetched head doesn't match the PR" after them.
 # - Given origin has no refs/pull/<n>/head, and the PR's head branch isn't on origin, or the PR's head is in another
-#   repo, then the gate stops with "can't fetch PR <n>".
+#   repo, then the gate stops with "can't fetch PR <n>". The exception: when the PR is merged, and origin has neither
+#   its pull ref nor its head branch, the gate fetches the PR's head sha from origin, and makes the calls that are
+#   left, as for any merged PR. When that fetch fails, the gate stops with "can't fetch PR <n>".
 # - Given that the fetch of the trunk or of the base fails, the gate stops with "can't fetch PR <n>".
 # - Given origin has refs/pull/<n>/head, the gate fetches it and doesn't read the head branch.
 # "Decides as it does" is checked by comparing the gate's whole output and exit status without the pull ref with
@@ -131,6 +133,56 @@ for repo in '{full_name: "fork/r"}' '{full_name: "o/r-fork"}' 'null'; do
   gate_sleeping
   cant_fetch "no pull ref, and the head repo $repo"
 done
+
+# Criterion 2's exception: the PR is merged, and origin has neither its pull ref nor its head branch, as after the
+# gate merged it and deleted the branch. The gate fetches the PR's head sha, makes the calls that are left, and
+# decides as it does with the pull ref: the same output and status, and the same state of GitHub after it.
+# fresh_clone: make the clone again from origin over git's transport, so that it holds only what origin's refs reach.
+# A commit that only the PR's head sha names is then on origin, and not in the clone.
+fresh_clone() {
+  rm -rf "$WORK"
+  git clone -q --no-local "$ORIGIN" "$WORK" 2>/dev/null || fail "clone origin again"
+}
+merged() { fx_state '.pulls["9"].merged = true | .pulls["9"].state = "closed"'; }
+# gate_merged: run the gate, not dry, so that it makes the calls after the merge. Keep the state of GitHub after it.
+gate_merged() {
+  PATH="$AUX/bin:$PATH" fx_gate 9
+  printf 'exit %s\n' "$STATUS" >> "$OUT"
+  jq -S 'del(.pulls["9"].head)' "$FAKE_GH_STATE" > "$AUX/state"
+}
+fx_restore ready
+merged
+gate_merged
+expect_line "GATE: ALREADY MERGED"
+expect_line "exit 0"
+state_is '.issues["471"].labels | map(.name) | index("factory:review") | not'
+cp "$OUT" "$AUX/merged.out"; cp "$AUX/state" "$AUX/merged.state"
+for head in branch fork; do
+  fx_restore ready
+  merged
+  no_pull_ref
+  del_branch
+  [ "$head" = branch ] || fx_state '.pulls["9"].head.repo = {full_name: "fork/r"}'
+  fresh_clone
+  ! git -C "$WORK" cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || fail "the clone holds the PR's head before the gate"
+  gate_merged
+  diff "$AUX/merged.out" "$OUT" > "$AUX/diff" \
+    || fail "merged, no pull ref and no branch ($head): the gate decided otherwise than with the pull ref: $(cat "$AUX/diff")"
+  diff "$AUX/merged.state" "$AUX/state" > "$AUX/diff" \
+    || fail "merged, no pull ref and no branch ($head): the calls after the merge differ from those with the pull ref: $(cat "$AUX/diff")"
+done
+
+# Criterion 2's exception: the fetch of the PR's head sha fails, such as for a commit that origin no longer has.
+missing="$(git hash-object --stdin <<<"a commit that origin doesn't have")"
+fx_restore ready
+merged
+no_pull_ref
+del_branch
+fx_state --arg sha "$missing" '.pulls["9"].head.sha = $sha'
+fresh_clone
+gate_merged
+cant_fetch "merged, no pull ref, no branch, and origin hasn't the head sha"
+state_is '.issues["471"].labels | map(.name) | index("factory:review")'
 
 # Criterion 3: the base isn't on origin, with the pull ref and without it.
 for ref in with without; do
