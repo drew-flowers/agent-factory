@@ -13,7 +13,25 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 ## Workflow
 
 1. **Read the requirement.** Get the issue number from the PR's `Closes #N`, then read the issue, and the specs and ADRs that its `## Docs` section names. Read them from the PR's base branch, not from the PR's head, so the PR can't change the docs that judge it. `<base>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .base.ref`. Run `git fetch origin <base>`, then read each one with `git show origin/<base>:<path>`. If the issue has no `## Docs` section, read the docs index there, and only the docs the issue needs. Then read the review rubric from the base too: `bash ${CLAUDE_SKILL_DIR}/tools/review.sh <base>` prints the base's `REVIEW.md`. When it exits 0 and prints nothing, the base has none: use `${CLAUDE_SKILL_DIR}/../shape/templates/REVIEW.md`. When it exits with another status, post no verdict, and return the reason that it printed. Judge by that rubric, never by the `REVIEW.md` of the PR's head.
-2. **Check out the PR's exact commit:** `git fetch --tags origin "+refs/pull/<PR>/head:refs/factory/pr-<PR>" && git switch --detach refs/factory/pr-<PR>`, then record `git rev-parse HEAD`.
+2. **Check out the PR's exact commit in a worktree of its own,** outside the clone. The clone stays on the commit that it is on, because it can hold the skills that you follow, such as when its `.claude/skills` links to its `skills/`. So the steps that judge the PR stay the plugin's own. `<head>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .head.sha`, and `<branch>` is `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .head.ref`. Fetch GitHub's pull ref for the PR:
+
+   ```bash
+   git fetch --tags origin "+refs/pull/<PR>/head:refs/factory/pr-<PR>"
+   ```
+
+   When that fetch fails, fetch the PR's head branch from origin:
+
+   ```bash
+   git fetch --tags origin "+refs/heads/<branch>:refs/factory/pr-<PR>"
+   ```
+
+   When both fetches fail, or, after either fetch, `git rev-parse refs/factory/pr-<PR>` doesn't print `<head>`, post no verdict, and return the reason. Otherwise put the ref in a new worktree, in a new temporary directory:
+
+   ```bash
+   wt="$(mktemp -d)/pr-<PR>" && git worktree add -q --detach "$wt" refs/factory/pr-<PR> && echo "$wt"
+   ```
+
+   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`. Report each fault that a probe shows, with the other failures that this step finds. The probes add to the evidence that the rest of this step asks for, and replace none of it. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says, and not by the rest of this step. For any other issue, find evidence that each criterion holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric from step 1 as the project's `REVIEW.md`. Report every failure that you find, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
@@ -72,6 +90,8 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    Post with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`.
 
 9. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
+
+Each return after step 2 adds `<worktree>`, with a verdict or with none, such as a stop of [Skill text](#skill-text), first removes it from the clone: `git worktree remove --force <worktree>`.
 
 When you can't prove a criterion, the answer is `human`, never `pass`. The gate may merge on your word with nobody reading the code.
 
