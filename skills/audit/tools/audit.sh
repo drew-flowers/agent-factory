@@ -10,12 +10,12 @@
 # none in their place, the line before and the line after. Each line of a file that isn't at <ref> is a changed
 # line. A section starts at a line that starts with "## " outside a code fence, and ends before the next one or at
 # the end of the file. The lines before the first such line are a section too. audit.sh sends each section that
-# holds a changed line, whole, and names its changed lines. With no changed line, it prints "audit: none" and doesn't
-# run claude. It prints a finding on a changed line. With --case, it also reads the base sections with the case, in
-# a second call: the sections of the file at <ref> with the same heading lines, and the lines before the first
-# heading. The n-th section with a heading line has the n-th at <ref>, or the last at <ref> when <ref> has fewer. It
-# then also prints a finding on an unchanged line when its section has no base section, or when no finding of the
-# reading at <ref> quotes the same words.
+# holds a changed line, whole, and names its changed lines. With no changed line, it prints "audit: none", and
+# neither runs claude nor needs it on PATH. It prints a finding on a changed line. With --case, it also reads the
+# base sections with the case, in a second call: the sections of the file at <ref> with the same heading lines, and
+# the lines before the first heading. The n-th section with a heading line has the n-th at <ref>, or the last at
+# <ref> when <ref> has fewer. It then also prints a finding on an unchanged line when its section has no base
+# section, or when no finding of the reading at <ref> quotes the same words.
 # FACTORY_AUDIT_MODEL names the model for claude, haiku when it is unset or empty.
 # Output: "audit: none", or one line for each finding:
 #   audit: finding <file>:<line>: "<the exact words>": <why>
@@ -24,12 +24,13 @@
 # otherwise the first. When this script can't read an answer, or a finding quotes words that aren't in the text, it
 # asks the model once more, and reads the second answer in place of the first.
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
-# output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH, a
-# claude that fails, or two answers in turn that this script can't read. With --base, also a range, a ref that git
-# can't resolve to a commit, a path that isn't a file at HEAD, a current folder that isn't in a git repo, or no merge
-# base between <ref> and HEAD, such as in a shallow clone.
-# Needs bash, python3 and claude, and git for --base. Runs on macOS's bash 3.2, and in Git Bash on Windows, where
-# cygpath gives python3 each absolute path in the Windows form. Each message names a file as the caller wrote it.
+# output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH when
+# there is text to send, a claude that fails, or two answers in turn that this script can't read. With --base, also a
+# range, a ref that git can't resolve to a commit, a path that isn't a file at HEAD, a current folder that isn't in a
+# git repo, or no merge base between <ref> and HEAD, such as in a shallow clone.
+# Needs bash and python3, claude when there is text to send, and git for --base. Runs on macOS's bash 3.2, and in
+# Git Bash on Windows, where cygpath gives python3 each absolute path in the Windows form. Each message names a file
+# as the caller wrote it.
 set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 here="$(cd "$(dirname "$0")" && pwd -P)" || { echo "audit.sh: can't find its own folder" >&2; exit 2; }
@@ -373,12 +374,12 @@ if base_ref is None:
 else:
     parts, base_parts = changed_parts(base_ref, files)
 
-claude = shutil.which("claude")
-if not claude:
-    die("claude isn't on PATH")
 if not parts:
     sys.stdout.write("audit: none\n")
     sys.exit(0)
+claude = shutil.which("claude")
+if not claude:
+    die("claude isn't on PATH")
 
 
 def message(parts):
