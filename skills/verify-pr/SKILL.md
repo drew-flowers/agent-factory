@@ -25,13 +25,13 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    git fetch --tags origin "+refs/heads/<branch>:refs/factory/pr-<PR>"
    ```
 
-   When both fetches fail, or, after either fetch, `git rev-parse refs/factory/pr-<PR>` doesn't print `<head>`, post no verdict, and return the reason. Otherwise remove the PR's worktree that an earlier run left, as the paragraph after step 9 says, then put the ref in a worktree at `/tmp/pr-<PR>`:
+   When both fetches fail, or, after either fetch, `git rev-parse refs/factory/pr-<PR>` doesn't print `<head>`, post no verdict, and return the reason. Otherwise put the ref in a new worktree, in a new temporary directory:
 
    ```bash
-   git worktree add --detach /tmp/pr-<PR> refs/factory/pr-<PR>
+   wt="$(mktemp -d)/pr-<PR>" && git worktree add -q --detach "$wt" refs/factory/pr-<PR> && echo "$wt"
    ```
 
-   Steps 3 to 8 run with `/tmp/pr-<PR>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
+   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`. Report each fault that a probe shows, with the other failures that this step finds. The probes add to the evidence that the rest of this step asks for, and replace none of it. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says, and not by the rest of this step. For any other issue, find evidence that each criterion holds: a test that really exercises it, or run the product as the project's `CLAUDE.md` describes and observe it. Look for tests that pass without proving the criterion, such as ones that assert too little or mock the behaviour under test. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric from step 1 as the project's `REVIEW.md`. Report every failure that you find, so the builder can fix them all in one round. List what you probed, so the next round doesn't have to repeat it.
 
@@ -91,7 +91,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
 9. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
 
-Before each return, with a verdict or with none, such as a stop of step 1, step 2 or [Skill text](#skill-text), remove the PR's worktree from the clone: `git worktree remove --force /tmp/pr-<PR>`.
+Each return after step 2 adds `<worktree>`, with a verdict or with none, such as a stop of [Skill text](#skill-text), first removes it from the clone: `git worktree remove --force <worktree>`.
 
 When you can't prove a criterion, the answer is `human`, never `pass`. The gate may merge on your word with nobody reading the code.
 
