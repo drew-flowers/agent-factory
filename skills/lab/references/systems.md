@@ -9,7 +9,7 @@ Notes for experiments where several systems share state and act on each other, s
 - **Update from a snapshot.** Read the old state and write a new one (double buffering). Updating in place makes results depend on update order, which shows up as a bias towards whatever updates first.
 - **Use units and keep track of quantities.** Conserve jobs, requests and capacity, or change them only through named sources and sinks. A total that drifts is a bug. Check it every tick as a sanity check.
 - **Limit rates per tick.** Nothing transfers more than its source holds in one tick: a queue can't release more jobs than it contains, and a worker can't finish more than its capacity. Breaking this causes oscillation and values going negative. Take smaller steps, or move a fraction of the difference per tick.
-- **Start with the fewest systems that answer the question.** Ask the owner to stub each other system, as step 4 of `SKILL.md` says, and name each stubbed system on the card.
+- **Start with the fewest systems that answer the question.** Step 4 of `SKILL.md` says what to do with each other system that the question pulls in.
 
 ## Check that systems really interact
 
