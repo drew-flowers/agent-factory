@@ -36,8 +36,24 @@ q() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path> <jq filter>: the filter's output for every page of the list at <path>, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
 base="$(q .base.ref)"
-git fetch -q --no-tags origin "$trunk" "$base" "+refs/pull/$PR/head:refs/factory/pr-$PR" \
-  || { echo "can't fetch PR $PR" >&2; exit 1; }
+branch="$(q .head.ref)"
+cantfetch() { echo "can't fetch PR $PR" >&2; exit 1; }
+git fetch -q --no-tags origin "$trunk" "$base" || cantfetch
+# head_src: the ref on origin that holds the PR's head: GitHub's pull ref, or, when GitHub didn't create it (#268),
+# the PR's head branch if the head is in this repo. A fork's branch isn't on origin. Fails when it's neither.
+head_src() {
+  if git ls-remote --exit-code origin "refs/pull/$PR/head" >/dev/null 2>&1; then
+    echo "refs/pull/$PR/head"
+  elif [ "$(q '(.head.repo.full_name // "") == .base.repo.full_name')" = true ]; then
+    echo "refs/heads/$branch"
+  else
+    return 1
+  fi
+}
+src="$(head_src)" || cantfetch
+# fetch_head: fetch the PR's head from $src into refs/factory/pr-<PR>.
+fetch_head() { git fetch -q --no-tags origin "+$src:refs/factory/pr-$PR"; }
+fetch_head || cantfetch
 # same <file> <rev:path>: the file is that blob byte for byte, or with every line ending in CRLF, as a
 # Windows checkout may write it.
 same() {
@@ -65,11 +81,10 @@ unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS EVALS_DIR
 eval "$config"
 EVALS_DIR="${EVALS_DIR:-evals}"
 
-branch="$(q .head.ref)"
 for _ in 1 2 3 4 5; do
   head="$(q .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
-  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; git fetch -q --no-tags origin "+refs/pull/$PR/head:refs/factory/pr-$PR"
+  sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; fetch_head
 done
 fail=(); human=(); nolock=""
 no() { fail+=("$1"); }
