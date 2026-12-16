@@ -26,7 +26,8 @@
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
 # output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH, a
 # claude that fails, or two answers in turn that this script can't read. With --base, also a range, a ref that git
-# can't resolve to a commit, a path that isn't a file at HEAD, or a current folder that isn't in a git repo.
+# can't resolve to a commit, a path that isn't a file at HEAD, a current folder that isn't in a git repo, or no merge
+# base between <ref> and HEAD, such as in a shallow clone.
 # Needs bash, python3 and claude, and git for --base. Runs on macOS's bash 3.2, and in Git Bash on Windows, where
 # cygpath gives python3 each absolute path in the Windows form. Each message names a file as the caller wrote it.
 set -u
@@ -303,6 +304,11 @@ def changed_parts(base_ref, files):
     top = os.fsdecode(out.rstrip(b"\r\n"))
     base = commit(top, base_ref, base_ref)
     head = commit(top, "HEAD", "HEAD")
+    # A changed line comes from git diff <ref>...HEAD, which diffs from the merge base. A shallow clone, or a ref with
+    # no history in common with HEAD, has none, and only the caller can fetch the history that holds it.
+    if not git("merge-base", base, head, cwd=top):
+        die("git finds no merge base between %s and HEAD: fetch more history, such as with git fetch --unshallow"
+            % base_ref)
     parts, base_parts, sent = [], [], set()
     for opened, name in files:
         if re.match(r"^.*:[0-9]+-[0-9]+$", opened, re.S) and not os.path.exists(opened):
