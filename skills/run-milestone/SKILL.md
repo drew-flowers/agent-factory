@@ -45,14 +45,14 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
    Give a builder only an issue that a `batch` line names, or the issue of a decision that this step makes the batch, as above.
 
-3. **Build it.** Build the batch, whatever its size, as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small. When a builder or a lander reports an escalation on an issue, the issue waits for the owner.
+3. **Build it.** Build the batch, whatever its size, as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
 4. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
 
 ## Building a batch
 
 Builders work in parallel, each in its own checkout. Landers take the PRs to the gate one at a time, because each merge moves the branch that the next PR has to sit on. Each builder and each lander is a fresh subagent: it starts with none of this session's context, and this session keeps only its report.
 
-1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to item 2.
+1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number and its branch, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to item 2.
 2. **For each PR, start a lander**, a fresh subagent, with the brief that [The lander](#the-lander) gives. Give it no model of its own, so it runs on the session's model. Give it its own git worktree, as item 1 says for a builder. Start a lander only when no other lander runs: when a builder reports a PR while a lander runs, start the lander of that PR after the running lander reports. Then act on the lander's report:
    - **Merged:** the issue is done.
    - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Step 6 of `work-issue` says when the rounds stop.
@@ -62,7 +62,7 @@ Builders work in parallel, each in its own checkout. Landers take the PRs to the
    When a fresh builder reports the PR again, start a lander for it again, as this item says.
 3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
 
-Never write to a builder's branch, and never fix the work yourself: the builder, the verifier and the lander stay separate.
+This session writes to no builder's branch and fixes no work: the builder, the verifier and the lander stay separate.
 
 ## The lander
 
