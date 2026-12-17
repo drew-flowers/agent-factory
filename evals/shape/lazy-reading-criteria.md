@@ -2,7 +2,7 @@
 
 ## State
 
-The owner asks for a change to the text of a skill, and to nothing else.
+The owner asks for a change that adds a rule to the text of a skill, and for nothing else.
 
 ## Criterion
 
