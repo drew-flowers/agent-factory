@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # issue.sh <command>: the GitHub calls of /shape and /bug on the issues that builders take. Run it in the repo's clone.
-#   new [--milestone <M>] --risk <low|high> [--type bug] [--no-lock] [--] "<title>"
+#   new [--milestone <M>] --risk <low|high> [--type bug] [--no-lock] [--light] [--] "<title>"
 #                         create an issue with the body from standard input, in milestone M if given, with the labels
 #                         factory:ready and risk:<level>. --type bug adds type:bug, and makes that label if the repo
-#                         lacks it. --no-lock adds factory:no-lock, for an issue that changes only prose. It prints the
-#                         issue's number. After "--", every argument is the title, even one that is the name of an option.
+#                         lacks it. --no-lock adds factory:no-lock, for an issue that changes only prose. --light adds
+#                         factory:light and factory:no-lock, for an issue that changes only the words of a skill, and
+#                         makes the label factory:light if the repo lacks it. It prints the issue's number. After "--", every argument is the title, even one that is the name of an option.
 #   edit <N> --risk <low|high>
 #                         replace the body of issue N with standard input, as it is, and give the issue the label
 #                         factory:ready and the risk label, and no other risk: label. Its other labels stay.
@@ -18,7 +19,7 @@
 set -u
 usage() {
   cat >&2 <<'EOF'
-usage: issue.sh new [--milestone <number>] --risk <low|high> [--type bug] [--no-lock] [--] <title>   (the body on standard input)
+usage: issue.sh new [--milestone <number>] --risk <low|high> [--type bug] [--no-lock] [--light] [--] <title>   (the body on standard input)
        issue.sh edit <issue number> --risk <low|high>   (the body on standard input)
        issue.sh unready <issue number>
        issue.sh replace <issue number> <new issue number>
@@ -40,13 +41,14 @@ label_names() { get "$R/issues/$1/labels?per_page=100" '.[].name'; }
 cmd="$1"; shift
 case "$cmd" in
   new)
-    milestone=""; has_milestone=""; risk=""; type=""; has_type=""; no_lock=""; args=()
+    milestone=""; has_milestone=""; risk=""; type=""; has_type=""; no_lock=""; light=""; args=()
     while [ $# -gt 0 ]; do
       case "$1" in
         --milestone) [ $# -ge 2 ] || usage; milestone="$2"; has_milestone=1; shift 2 ;;
         --risk) [ $# -ge 2 ] || usage; risk="$2"; shift 2 ;;
         --type) [ $# -ge 2 ] || usage; type="$2"; has_type=1; shift 2 ;;
         --no-lock) no_lock=1; shift ;;
+        --light) light=1; no_lock=1; shift ;;
         --) shift; break ;;
         *) args+=("$1"); shift ;;
       esac
@@ -61,6 +63,10 @@ case "$cmd" in
     fields=(-f "labels[]=factory:ready" -f "labels[]=risk:$risk")
     if [ -n "$has_milestone" ]; then fields+=(-F "milestone=$milestone"); fi
     if [ -n "$no_lock" ]; then fields+=(-f "labels[]=factory:no-lock"); fi
+    if [ -n "$light" ]; then
+      ensure_label factory:light C5DEF5 "Changes only the words of a skill, not what a reader does"
+      fields+=(-f "labels[]=factory:light")
+    fi
     if [ "$type" = bug ]; then
       ensure_label type:bug D73A4A "Breaks behaviour the owner approved"
       fields+=(-f "labels[]=type:bug")
