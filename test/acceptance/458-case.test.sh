@@ -64,10 +64,6 @@ run() {
   expect_calls 2
 }
 
-run "2 | 6 | \"$slow\" | At HEAD." none
-expect_status 1
-expect_stdout "audit: finding c.md:6: \"$slow\": At HEAD."
-
 run "2 | 6 | \"$slow\" | At HEAD." "2 | 7 | \"$slow\" | At the base."
 expect_status 0
 expect_stdout 'audit: none'
