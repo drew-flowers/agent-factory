@@ -18,6 +18,7 @@ Locked tests keep the code in line with the specs. Each one tests a criterion th
 ## Behaviour
 
 - A lock is a tag: `acceptance/<N>` for the first lock, and `acceptance/<N>.<k>` for each amendment. See [ADR 0005](../adrs/0005-locks-are-tags-made-by-a-workflow.md).
+- Before the builder locks its tests, it checks each new test against the project's rules for tests in `REVIEW.md`. Examples are no probe and no duplicate of a locked test. The builder fixes each test that breaks a rule. See [ADR 0056](../adrs/0056-check-the-rules-for-tests-before-the-lock.md).
 - `lock-tests.sh` runs the check first, and refuses while anything fails but the new tests. See [ADR 0010](../adrs/0010-check-before-locking.md).
 - `lock-tests.sh` runs only on an `issue-<N>-...` branch, and refuses when the tests in `ACCEPTANCE_DIR` didn't change. `FACTORY_LOCK_WAIT` must be a whole number of seconds.
 - `lock-tests.sh --amend "<reason>"` unlocks locked tests that are wrong, so the builder can fix them and lock them again. It refuses when nothing is locked yet, when the tests are already unlocked, and after two amendments. Then the builder escalates. The next lock becomes `acceptance/<N>.<k>`, and its comment holds the reason.

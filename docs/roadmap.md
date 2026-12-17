@@ -150,10 +150,20 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The fake `gh` keeps carriage returns. (#437)
     - A first lock changes no file that is already in `ACCEPTANCE_DIR`. (#334)
     - The gate fetches a PR whose pull ref GitHub didn't create. (#268)
-    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 17.
-15. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 18.
+15. **Less of the owner's plan**: done when a milestone run uses less of the owner's Claude plan for each merged issue, with no more escalations for each issue than in milestones 12 to 14. The milestone PR shows the usage of each issue in tokens and in dollars at list prices. To try it, run the next milestone. Then compare its usage lines with milestones 12 to 14. Those used about $10 to $15 for each issue, and up to $24 for one turn of the coordinating session.
+    Scope:
+    - The coordinating session stays small. A builder builds each issue, a batch of one included. A fresh lander takes each PR through CI, the verifier and the gate, and reports one line. `/shape` tells the owner to start `/loop /run-milestone` in a new session. See [ADR 0054](adrs/0054-a-lander-takes-each-pr-to-the-gate.md).
+    - `FACTORY_BUILDER_MODEL` names the model of an issue's first builder, `sonnet` by default. Each later builder of the issue, the lander, the verifier, `/shape` and `check-criteria` use the session's model. See [ADR 0055](adrs/0055-the-first-builder-uses-a-cheaper-model.md).
+    - The builder checks its new tests against the project's rules for tests in `REVIEW.md` before it locks them. See [ADR 0056](adrs/0056-check-the-rules-for-tests-before-the-lock.md). (#504, #506)
+    - `check-criteria` reports the conflicts between criteria, and between a criterion and a spec, that it missed in #458 and #471. (#505)
+    - `audit.sh --base` reports no finding on a line that the PR doesn't change and that is the same on the base. (#498)
+    - `factory:light`, for a change to prose that changes no rule. The owner approves it at gate 2. See [ADR 0057](adrs/0057-a-light-label-for-wording.md).
+    - Usage in the counts. See [ADR 0058](adrs/0058-usage-in-the-counts.md).
+    Not: fewer rounds before an escalation. A lower limit adds escalations, and the owner's time comes first. Usage of `/shape`.
+16. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-16. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+17. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -161,7 +171,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-17. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+18. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

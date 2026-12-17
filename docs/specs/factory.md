@@ -6,7 +6,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ### Core
 
-The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The other measure is how often the owner must step in between.
+The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The second measure is how often the owner must step in between. The third is how much of the owner's Claude plan each merged issue uses. It goes down only where the owner steps in no more often.
 
 ### Derived from the core
 
@@ -26,8 +26,9 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`check-criteria`** checks draft criteria in a fresh context, before the owner approves them. It runs before gate 2, and on the follow-up issue that `run-milestone` drafts for a decision (see [Escalations](#escalations)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0046](../adrs/0046-one-decision-one-approval.md).
-- **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
+- **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. It coordinates only: a builder builds each issue, and a lander takes each PR to the gate, so its own context stays small. See [ADR 0054](../adrs/0054-a-lander-takes-each-pr-to-the-gate.md). When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
+- **The lander** is a fresh subagent that `run-milestone` starts for one PR, on the session's model. It waits for CI, invokes `/verify-pr`, and runs `land.sh`, as `/work-issue` says. It reports one line: merged, a fail verdict with its findings, or an escalation.
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
@@ -121,7 +122,18 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### Settings
 
 - The settings are in `.factory/config` on the trunk.
-- A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
+- A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`, and `FACTORY_BUILDER_MODEL`, which has no setting in `.factory/config`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
+
+- `FACTORY_BUILDER_MODEL` names the model of the first builder of each issue: `sonnet` when it is unset or empty. Each later builder of the issue uses the session's model. See [ADR 0055](../adrs/0055-the-first-builder-uses-a-cheaper-model.md).
+
+### Usage
+
+- At the end of each run, `run-milestone` posts a `factory-usage:` comment on each issue of the batch. It gives the usage of each builder and lander of the issue in that run, by role and by model. The comment on the first issue of the batch also gives the run's own usage, with the role `coordination`.
+- A script reads the usage from the transcripts that Claude Code keeps for the session and its subagents, on the machine where the session runs. When it finds no transcript, the comment says `usage: unknown`, and the run goes on.
+- `counts.sh` totals the comments in the `## Counts` section of the milestone PR. It gives one line for each issue, with its rounds, one line for coordination, and a total.
+- Each line gives tokens for each model: input, cache writes, cache reads and output. It also gives an estimate in dollars at API list prices.
+- The list prices are in one file of the plugin, with the date of the prices.
+- The usage of `/shape` isn't counted. See [ADR 0058](../adrs/0058-usage-in-the-counts.md).
 
 ### Cloud sessions
 

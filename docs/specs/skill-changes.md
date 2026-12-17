@@ -62,14 +62,14 @@ A criterion about what a skill's text makes an agent do is a lazy reading or a h
 
 ### The builder
 
-- Before the PR, the builder runs `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
+- Before the PR, the builder runs `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes. Except for a [light change](#a-light-change), it runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included. It fixes each finding and runs the audit again.
 - If the builder judges a finding false, it doesn't change the text for it. The PR body quotes the finding and gives the reason.
 - When `audit.sh` exits 2, the builder goes to the decision point of [Escalations](factory.md#escalations), such as to run it again. It opens no PR without an audit.
 - The PR body lists each `audit:` line.
 
 ### The verifier
 
-The verifier runs the trunk's `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes, whatever the issue's labels. It runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included.
+The verifier runs the trunk's `audit.sh --base <the PR's base>` on each file of `skills/**/*.md` that the PR changes, whatever the issue's labels. Except for a [light change](#a-light-change), it runs it again with each case in `<EVALS_DIR>/<skill>/` of each skill that the PR changes, the issue's own cases included.
 
 - **fail** when a finding stands. Each finding has the cause `code`, because the skill's text is the product. The verifier also fails a lazy-reading case whose file doesn't set up the state that the criterion gives, with the cause `test`.
 - **human** when no finding stands and the issue has human checks. The verdict is also `human`, never `pass`, when the builder answered a finding as false and the verifier agrees. The verdict lists that finding for the owner.
@@ -81,6 +81,15 @@ The verifier runs the trunk's `audit.sh --base <the PR's base>` on each file of 
 A sweep clears the old traps of one skill. It runs `audit.sh` on each Markdown file of the skill, whole, once with no case and once with each case in `<EVALS_DIR>/<skill>/`. The builder fixes each finding, or answers it as false with a reason in the PR body, as for a PR's audit. The verifier runs the same audits.
 
 An issue that changes only prose has the label `factory:no-lock`. Its PR may change only Markdown files. See [the gate](merge-gate.md#an-issue-with-no-lock).
+
+### A light change
+
+A light change changes the words of a skill, and not what a reader of the text does. Examples are a change of wording, a move of text and a fix of a typo. See [ADR 0057](../adrs/0057-a-light-label-for-wording.md).
+
+- `/shape` proposes the label `factory:light` for such an issue at gate 2, and the owner approves it with the changeset. `issue.sh new --light` gives the issue both `factory:light` and `factory:no-lock`. Only the label makes an issue light.
+- Its criteria name each file and the change in it. It has no lazy-reading criterion.
+- The builder writes no case. It runs `audit.sh --base <the PR's base>` once on each changed file, with no case.
+- The verifier runs the same audit once, with no case, and checks that the diff makes only the changes that the criteria name. It fails a light PR whose diff changes what a reader does, with the cause `criterion`.
 
 See [ADR 0036](../adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 
