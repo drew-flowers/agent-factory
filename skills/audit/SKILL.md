@@ -15,7 +15,7 @@ Audit a change to a skill's text before it goes to review, and when you review i
 1. Run `audit.sh --base <base>` once, on each file of `skills/**/*.md` that the change adds or changes, all files in one run. `git diff --name-only --diff-filter=d <base>...HEAD -- 'skills/*.md'` lists them.
 2. For each skill whose text the change changes, run `audit.sh --base <base>` again with each case in `<EVALS_DIR>/<skill>/` of the checkout, one run for each case, on that skill's changed files. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. The cases include the ones that the change adds.
 
-A change whose issue has the label `factory:light` changes only the words of a skill, and not what a reader of it does. It gets the run of item 1 alone: run no audit with a case.
+A change whose issue has the label `factory:light` gets the run of item 1 alone: run no audit with a case.
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/tools/audit.sh --base <base> <file>...

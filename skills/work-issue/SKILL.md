@@ -137,7 +137,7 @@ An issue labelled `factory:no-lock` changes only prose, such as a skill's text. 
 1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
 2. **Change the prose.** Rewrite in place each step and each line whose behaviour the criteria change, so that it states what the criteria say, as the principle skill `from-first-principles` says. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
 
-An issue that also has the label `factory:light` changes only the words of a skill, and not what a reader of it does. Its criteria name each file and the change in it, and it has no lazy-reading criterion. Write no case for it: do step 2 alone.
+An issue that also has the label `factory:light` has no lazy-reading criterion. Write no case for it: do step 2 alone.
 
 Then go on from step 5, which audits the changed text as the audit skill's "When to run it" says. The verifier judges each case against its criterion, and its verdict names the lock `none`. A case is wrong when it doesn't say what its criterion says. A case isn't locked: fix a wrong case in place, and the verifier judges it again.
 
@@ -147,7 +147,7 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 1. A finding is false only when the standard that it names shows that its quoted words don't break that standard. Quote each false finding in the PR body with that reason, and change no text for it. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
 2. Fix the text for each other finding, then run each audit again on the changed text.
-3. The PR body lists each `audit:` line of each run that the audit skill's "When to run it" gives: the run with no case, and, for an issue without the label `factory:light`, the run with each case of the skill.
+3. The PR body lists each `audit:` line of each run that the audit skill's "When to run it" gives.
 
 When `audit.sh` exits 2, go to step 7: its item 1 says when to run `audit.sh` again. Open no PR until each audit exits 0 or 1, and each of the PR's findings is fixed or quoted as item 1 says.
 
