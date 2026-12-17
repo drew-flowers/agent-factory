@@ -137,7 +137,7 @@ An issue labelled `factory:no-lock` changes only prose, such as a skill's text. 
 1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
 2. **Change the prose.** Rewrite in place each step and each line whose behaviour the criteria change, so that it states what the criteria say, as the principle skill `from-first-principles` says. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
 
-An issue that also has the label `factory:light` has no lazy-reading criterion. Write no case for it: do step 2 alone.
+For an issue that also has the label `factory:light`, write no case: do step 2 alone.
 
 Then go on from step 5, which audits the changed text as the audit skill's "When to run it" says. The verifier judges each case against its criterion, and its verdict names the lock `none`. A case is wrong when it doesn't say what its criterion says. A case isn't locked: fix a wrong case in place, and the verifier judges it again.
 
