@@ -60,7 +60,9 @@ Builders work in parallel, each in its own checkout. Landers take the PRs to the
    - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on.
 
    When a fresh builder reports the PR again, start a lander for it again, as this item says.
-3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
+
+   When a builder or a lander reports, remove its worktree with `git worktree remove --force <path>`, before you start the next subagent of that issue. A worktree that holds the PR's branch, or that is at the path of the next worktree, makes the next subagent's `git worktree add` or check-out of the branch fail.
+3. When every issue in the batch is merged or escalated, remove each worktree that is left, and the run ends.
 
 This session writes to no builder's branch and fixes no builder's work: the builder, the verifier and the lander stay separate.
 
