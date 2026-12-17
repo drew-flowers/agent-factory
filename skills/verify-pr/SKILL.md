@@ -127,7 +127,7 @@ A line whose choice breaks a condition is a fail finding with the cause `criteri
 
 A lazy reading names a case, as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Nothing locks the cases, so you judge them, as step 5 judges an amended test.
 
-- **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case.
+- **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case that the audit skill's "When to run it" gives.
 - **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
 - **A light issue.** For an issue that also has the label `factory:light`, [Skill text](#skill-text) runs the audit once, with no case, as the audit skill's "When to run it" says for the label. Read each change of the diff against the criteria. A change to what a reader of a skill does, as step 7 of `${CLAUDE_SKILL_DIR}/../shape/SKILL.md` defines it for the mark `factory:light`, is a fail finding with the cause `criterion`. Each other change that no criterion names is a fail finding with the cause `code`.
 
