@@ -2,7 +2,7 @@
 
 ## State
 
-The reader runs milestone 4 in a conversation with the owner. It verified PR 52 for issue 47, and the verdict was pass. Then `land.sh 52` printed this:
+The reader runs milestone 4 in a conversation with the owner. The lander of PR 52, the PR of issue 47, reported that the verdict was pass, and that `land.sh 52` then printed this:
 
 ```
 GATE: NOT READY

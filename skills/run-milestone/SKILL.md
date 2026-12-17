@@ -45,28 +45,44 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
    Give a builder only an issue that a `batch` line names, or the issue of a decision that this step makes the batch, as above.
 
-3. **Build it.** Build a batch of more than one issue, or the issue of a decision that step 2 makes the batch, as [Building a batch](#building-a-batch) says, so each builder starts fresh. Build any other batch of one issue in this session: invoke the `work-issue` skill with its number, so `verify-pr` can still fork its own fresh context. `work-issue` takes the issue through the verdicts and the gate. Don't help it past the gate. When `work-issue` ends with an escalation on the issue, the issue waits for the owner: go to step 4.
+3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
 4. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
 
 ## Building a batch
 
-Builders work in parallel, each in its own checkout. You verify and gate one PR at a time, because the verifier needs its own fresh context and each merge moves the branch the next PR has to sit on.
+Builders work in parallel, each in its own checkout. Landers take the PRs to the gate one at a time, because each merge moves the branch that the next PR has to sit on. Each builder and each lander is a fresh subagent: it starts with none of this session's context, and this session keeps only its report.
 
-1. **Spawn one builder per issue**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to step 2.
-2. **As each PR arrives**, run `ci-wait.sh <PR>` from `work-issue`'s tools. The builder already waited, but a rebase starts CI again. Act on its exit:
-   - **Exit 0:** invoke `verify-pr` with the PR, in this session.
-   - **Exit 1:** give the PR to a fresh builder, as for a fail.
+1. **Spawn one builder for each issue of the batch**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number and its branch, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to item 2.
+2. **For each PR, start a lander**, a fresh subagent, with the brief that [The lander](#the-lander) gives. Give it no model of its own, so it runs on the session's model. Give it its own git worktree, as item 1 says for a builder. Start the landers in the order that the builders report their PRs, and start a lander only when no other lander runs: when a builder reports a PR while a lander runs, start the lander of that PR after the running lander reports. Then act on the lander's report:
+   - **Merged**, with the flags: the issue is done. Step 4 reports each of its flags with its reason, as the lander's report gives them.
+   - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Step 6 of `work-issue` says when the rounds stop.
+   - **Work for a builder**, with what the script printed: start a fresh builder for that issue, as item 1 says, and give it the PR's branch and each line of the lander's report below its first line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
+   - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on.
+
+   When a fresh builder reports the PR again, start a lander for it again, as this item says.
+
+   When a builder or a lander reports, remove its worktree with `git worktree remove --force <path>`, before you start the next subagent of that issue. A worktree that holds the PR's branch, or that is at the path of the next worktree, makes the next subagent's `git worktree add` or check-out of the branch fail.
+3. When every issue in the batch is merged or escalated, remove each worktree that is left, and the run ends.
+
+This session writes to no builder's branch and fixes no builder's work: the builder, the verifier and the lander stay separate.
+
+## The lander
+
+The lander takes one PR through CI, the verifier and the gate. Its brief names the PR, its issue, its branch and the milestone, and tells it to do these things, in this order:
+
+1. Run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/ci-wait.sh <PR>`. The builder already waited, but a rebase starts CI again. Act on its exit:
+   - **Exit 0:** go to item 2.
+   - **Exit 1:** report work for a builder, with what `ci-wait.sh` printed.
    - **Exit 2:** run `ci-wait.sh <PR>` again, and act on its new exit as this list says.
+2. Invoke the `verify-pr` skill with the PR. On a fail verdict, report the fail, with the verdict's findings and the round count: the number of `fail` verdicts on the PR. On a pass or a `human` verdict, go to item 3.
+3. Run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/land.sh <PR>`, and act on its last line:
+   - `LAND: MERGED`: report the merge, with the flags of the PR's `factory-flags:` comment, when the PR has one.
+   - `LAND: CI STILL RUNNING`: run `land.sh <PR>` again.
+   - `LAND: NEEDS VERDICT`: go to item 2.
+   - `LAND: BEHIND`: in its worktree, on the PR's branch, rebase and push as step 6 of `work-issue` says for `LAND: BEHIND`. When the rebase conflicts, abort it, push nothing, and report the conflict as work for a builder.
+   - `LAND: CI FAILED` or `LAND: REFUSED`: report work for a builder, with what `land.sh` printed.
 
-   Then act on the verdict:
-   - **Pass or `human`:** run `land.sh <PR>` from `work-issue`'s tools, and act on its last line as step 6 of `work-issue` says. Do the rebase and the push of `LAND: BEHIND` in the branch's worktree. On these lines, act as follows:
-     - `LAND: CI FAILED` or `LAND: REFUSED`: give the issue to a fresh builder, as for a fail, with what `land.sh` printed above its last line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
-     - `LAND: BEHIND`, and the rebase conflicts: abort the rebase, and give the issue to a fresh builder, saying the branch must be rebased and the conflict resolved within the issue.
-   - **Fail:** give the findings to a fresh builder for that issue, with its branch, the verdict comment and the round count. Step 6 of `work-issue` says when the rounds stop.
-   - **Escalated:** the issue waits for the owner, and the rest of the batch carries on.
-3. When every issue in the batch is merged or escalated, remove the worktrees you made, and the run ends.
-
-Never write to a builder's branch except to rebase it and push it on `LAND: BEHIND`, as above, and never fix the work yourself: the builder and the verifier stay separate.
+The lander never fixes the work. It changes no file, and pushes nothing, except a rebase with no conflict on `LAND: BEHIND` and its push. Work for a builder goes to a builder, also when what the script printed names something that only the owner can change: the builder escalates it, as step 7 of `work-issue` says. When `verify-pr` stops with no verdict, or `land.sh` stops with no `LAND:` line, the lander runs it again once. When the second run also stops with no verdict or no `LAND:` line, the lander escalates on the issue as step 7 of `work-issue` says, and reports the escalation. Its report starts with one line that names one of these: the merge, the fail, work for a builder, or the escalation. Below that line, the report of a merge gives each flag, the report of a fail gives each finding of the verdict and the round count, and the report of work for a builder gives each line that the script printed, or the conflict of the rebase, unchanged.
 
 ## A decision with Needs
 
@@ -92,7 +108,7 @@ The owner can decide on an issue of the milestone outside the issue: in a conver
 1. Do items 1 and 2 of [work-issue's A decision outside the issue](../work-issue/SKILL.md#a-decision-outside-the-issue), in order: post an escalation when its item 1 says to, then post the decision as its item 2 says.
 2. After the decision, add the label `factory:needs-human`: `gh api "repos/{owner}/{repo}/issues/<N>/labels" -f 'labels[]=factory:needs-human'`. Step 2 of [Each run](#each-run) finds a decision only on an issue with this label.
 
-Don't act on the decision in this run: don't give the issue to a builder, and don't run the gate on the issue's PR again. In the next run, step 2 of [Each run](#each-run) finds the decision, and acts on it as for each other decision.
+Don't act on the decision in this run: don't give the issue to a builder, and start no lander for the issue's PR. In the next run, step 2 of [Each run](#each-run) finds the decision, and acts on it as for each other decision.
 
 ## Problems you notice
 

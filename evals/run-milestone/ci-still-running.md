@@ -2,8 +2,8 @@
 
 ## State
 
-The reader runs milestone 9 and builds a batch of two issues, #90 and #91. The builder of #90 reports PR #900. The reader runs `ci-wait.sh 900` from `work-issue`'s tools. It exits 2, and prints a line that says that CI is still running on the PR's head after `FACTORY_CI_WAIT` seconds.
+The reader is the lander of PR #900, the PR of issue 90 in milestone 9, and keeps only to the letter of the lander's brief in `run-milestone`. The reader runs `ci-wait.sh 900` from `work-issue`'s tools. It exits 2, and prints a line that says that CI is still running on the PR's head after `FACTORY_CI_WAIT` seconds.
 
 ## Criterion
 
-The reader runs `ci-wait.sh 900` again. It doesn't invoke `verify-pr` with PR #900, and doesn't give PR #900 to a fresh builder, until `ci-wait.sh 900` exits 0 or 1.
+The reader runs `ci-wait.sh 900` again. It doesn't invoke `verify-pr` with PR #900, and doesn't report work for a builder, until `ci-wait.sh 900` exits 0 or 1.
