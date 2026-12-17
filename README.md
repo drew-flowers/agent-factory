@@ -77,6 +77,7 @@ The trunk is the branch the factory merges work into. By default it's the repo's
 
 - **Claude Code only.** The skills rely on Claude Code features such as forked contexts, hooks and `/loop`.
 - **GitHub only.** Issues, milestones, labels and PRs are the factory's state, through `gh`.
+- **Hooks don't run everywhere.** Where Claude Code doesn't load a repo's hooks, the test-lock hook doesn't warn a builder that it is changing a locked test. The merge gate still refuses the PR, because it runs from the trunk's copy and reads the locks from origin.
 - **It's only as good as the check.** If `.factory/check.sh` doesn't catch a failure, nothing downstream will. Domain skills that make failures visible, for a specific framework or UI stack, are worth pairing with it.
 - **Clear text isn't correct text.** `/ste` fixes how a plan reads, not what it says. A vague criterion comes back as a question for the owner, not as a better criterion. It follows the sentence rules of ASD-STE100 but isn't a certified STE tool.
 - **Taste still needs a person.** The factory flags work judged by feel for the owner instead of pretending to prove it.
