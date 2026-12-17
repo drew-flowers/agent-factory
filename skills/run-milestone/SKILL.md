@@ -70,7 +70,7 @@ The lander takes one PR through CI, the verifier and the gate. Its brief names t
 
 1. Run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/ci-wait.sh <PR>`. The builder already waited, but a rebase starts CI again. Act on its exit:
    - **Exit 0:** go to item 2.
-   - **Exit 1:** report work for a builder, with what `ci-wait.sh` printed, except as the paragraph below this list says.
+   - **Exit 1:** report work for a builder, with what `ci-wait.sh` printed.
    - **Exit 2:** run `ci-wait.sh <PR>` again, and act on its new exit as this list says.
 2. Invoke the `verify-pr` skill with the PR. On a fail verdict, report the fail, with the verdict's findings and the round count: the number of `fail` verdicts on the PR. On a pass or a `human` verdict, go to item 3.
 3. Run `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/land.sh <PR>`, and act on its last line:
@@ -78,9 +78,9 @@ The lander takes one PR through CI, the verifier and the gate. Its brief names t
    - `LAND: CI STILL RUNNING`: run `land.sh <PR>` again.
    - `LAND: NEEDS VERDICT`: go to item 2.
    - `LAND: BEHIND`: in its worktree, check out the PR's branch, run `git fetch origin`, rebase the branch on `origin/milestone-<M>`, and push it with `git push --force-with-lease`. Then run `land.sh <PR>` again. If the rebase conflicts, abort the rebase, and report work for a builder: the branch must be rebased, and the conflict resolved within the issue.
-   - `LAND: CI FAILED` or `LAND: REFUSED`: report work for a builder, with what `land.sh` printed, except as the paragraph below this list says.
+   - `LAND: CI FAILED` or `LAND: REFUSED`: report work for a builder, with what `land.sh` printed.
 
-The lander never fixes the work. It changes no file, and pushes nothing, except the rebase and the push of `LAND: BEHIND`. When what a script prints names something that only the owner can change, as item 1 of step 7 of `work-issue` says, the lander escalates on the issue as step 7 of `work-issue` says, and reports the escalation. Its report is one line: the merge; the fail, with its findings and the round count; work for a builder, with what the script printed; or the escalation.
+The lander never fixes the work. It changes no file, and pushes nothing, except the rebase and the push of `LAND: BEHIND`. Work for a builder goes to a builder, also when what the script printed names something that only the owner can change: the builder escalates it, as step 7 of `work-issue` says. When `land.sh` exits 2, the lander acts as the start of this skill says for a script that exits 2, and when that ends in an escalation on the issue, it reports the escalation. Its report is one line: the merge; the fail, with its findings and the round count; work for a builder, with what the script printed; or the escalation.
 
 ## A decision with Needs
 
