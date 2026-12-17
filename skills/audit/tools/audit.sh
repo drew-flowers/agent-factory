@@ -15,7 +15,9 @@
 # base sections with the case, in a second call: the sections of the file at <ref> with the same heading lines, and
 # the lines before the first heading. The n-th section with a heading line has the n-th at <ref>, or the last at
 # <ref> when <ref> has fewer. It then also prints a finding on an unchanged line when its section has no base
-# section, or when no finding of the reading at <ref> quotes the same words.
+# section. When its section has a base section, and no finding of the reading at <ref> quotes the same words, it
+# asks the model whether those words are a trap at <ref>, in one more call for each such finding, with the case and
+# the base section. It prints the finding when no finding of that answer quotes the same words.
 # FACTORY_AUDIT_MODEL names the model for claude, haiku when it is unset or empty.
 # Output: "audit: none", or one line for each finding:
 #   audit: finding <file>:<line>: "<the exact words>": <why>
@@ -25,9 +27,9 @@
 # asks the model once more, and reads the second answer in place of the first.
 # Exit status: 0 for none, 1 for findings, 2 for an error, with the reason on standard error and nothing on standard
 # output: a usage error, a file or a range that can't be read, a case without its sections, no claude on PATH when
-# there is text to send, a claude that fails, or two answers in turn that this script can't read. With --base, also a
-# range, a ref that git can't resolve to a commit, a path that isn't a file at HEAD, a current folder that isn't in a
-# git repo, or no merge base between <ref> and HEAD, such as in a shallow clone.
+# there is text to send, a claude that fails in any call, or two answers in turn to one call that this script can't
+# read. With --base, also a range, a ref that git can't resolve to a commit, a path that isn't a file at HEAD, a
+# current folder that isn't in a git repo, or no merge base between <ref> and HEAD, such as in a shallow clone.
 # Needs bash and python3, claude when there is text to send, and git for --base. Runs on macOS's bash 3.2, and in
 # Git Bash on Windows, where cygpath gives python3 each absolute path in the Windows form. Each message names a file
 # as the caller wrote it.
@@ -83,6 +85,11 @@ Answer with one line for each finding, and nothing else:
 The line number is the number of the line in its file that holds the words. Each part of the text names the number \
 of its first line. Quote the words exactly as they are in the text, from one line of the text. If there is no \
 finding, answer with the one word: none"""
+
+WORDS = """
+
+The user message may end with a part "# The words", which quotes words from the text. Then judge only those words: \
+answer with one finding that quotes them when they are a trap, and with the one word none when they aren't."""
 
 
 def die(msg):
@@ -295,10 +302,11 @@ def text_of(lines, lo, hi):
 
 def changed_parts(base_ref, files):
     """The parts that audit.sh --base sends for files, and the base parts for a case. A part is (name, from, to, bytes
-    of the lines, its changed lines, True when it has a base part). A base part has no changed lines. Each part from
-    HEAD is a section with a changed line. Its base part is a section of the file at the base with the same heading
-    line: the n-th section with a heading line at HEAD has the n-th at the base, or the last at the base when the base
-    has fewer. A base part that more than one part shares is sent once."""
+    of the lines, its changed lines, the index of its base part in the base parts, or None when it has none). A base
+    part has no changed lines and no base part. Each part from HEAD is a section with a changed line. Its base part is
+    a section of the file at the base with the same heading line: the n-th section with a heading line at HEAD has the
+    n-th at the base, or the last at the base when the base has fewer. A base part that more than one part shares is
+    sent once."""
     out = git("rev-parse", "--show-toplevel")
     if not out or not out.strip():
         die("the current folder isn't in a git repo, which --base needs")
@@ -310,7 +318,7 @@ def changed_parts(base_ref, files):
     if not git("merge-base", base, head, cwd=top):
         die("git finds no merge base between %s and HEAD: fetch more history, such as with git fetch --unshallow"
             % base_ref)
-    parts, base_parts, sent = [], [], set()
+    parts, base_parts, sent = [], [], {}
     for opened, name in files:
         if re.match(r"^.*:[0-9]+-[0-9]+$", opened, re.S) and not os.path.exists(opened):
             die("--base takes no range :<from>-<to>: " + name)
@@ -336,12 +344,14 @@ def changed_parts(base_ref, files):
             these = sorted(l for l in changed if lo <= l <= hi)
             if not these:
                 continue
-            parts.append((name, lo, hi, text_of(lines, lo, hi), these, bool(olds)))
+            at = None
             if olds:
                 blo, bhi = olds[min(nth, len(olds) - 1)]
                 if (name, blo, bhi) not in sent:
-                    sent.add((name, blo, bhi))
-                    base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], False))
+                    sent[(name, blo, bhi)] = len(base_parts)
+                    base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], None))
+                at = sent[(name, blo, bhi)]
+            parts.append((name, lo, hi, text_of(lines, lo, hi), these, at))
     return parts, base_parts
 
 
@@ -370,7 +380,7 @@ if not files:
 standards = read(pairs[0], "the standards file")
 the_case = case(case_file) if case_file is not None else None
 if base_ref is None:
-    parts, base_parts = [part(a) + ([], False) for a in files], []
+    parts, base_parts = [part(a) + ([], None) for a in files], []
 else:
     parts, base_parts = changed_parts(base_ref, files)
 
@@ -406,17 +416,19 @@ alters."""
 model = os.environ.get("FACTORY_AUDIT_MODEL") or "haiku"
 system = SYSTEM + (CHANGED if base_ref is not None else "")
 cmd = [claude, "-p", "--no-session-persistence", "--tools", "", "--disable-slash-commands",
-       "--output-format", "text", "--model", model, "--system-prompt", system]
+       "--output-format", "text", "--model", model, "--system-prompt"]
 
 
 class Unreadable(Exception):
     """An answer that this script can't read, or a finding that quotes words that aren't in the text."""
 
 
-def ask(message):
-    """The model's answer to message, as text. A claude that can't run or fails is an error, not an answer."""
+def ask(message, words):
+    """The model's answer to message, as text. With words, the system prompt says how to judge the words that the
+    message quotes. A claude that can't run or fails is an error, not an answer."""
     try:
-        run = subprocess.run(cmd, input=message, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        run = subprocess.run(cmd + [system + (WORDS if words else "")], input=message, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE)
     except OSError as e:
         die("can't run claude: " + e.strerror)
     if run.returncode != 0:
@@ -459,19 +471,21 @@ def words_pattern(words):
 
 class Reading:
     """One reading of parts by the model: the findings in its answer to their message, each as (the index of its
-    part, its file, its line, the words, why)."""
+    part, its file, its line, the words, why). With words, the message asks only whether those words are a trap."""
 
-    def __init__(self, parts):
+    def __init__(self, parts, words=None):
         self.texts = [(p[0], p[1], p[3].decode("utf-8", "surrogateescape")) for p in parts]
         self.bare_texts = [unmarked(text) for name, lo, text in self.texts]
         message_ = message(parts)
+        if words is not None:
+            message_ += ("\n# The words\n\n\"%s\"\n" % words).encode("utf-8", "surrogateescape")
         try:
-            self.findings = self.read_answer(ask(message_))
+            self.findings = self.read_answer(ask(message_, words is not None))
         except Unreadable as first:
             again = ("\n# Your last answer\n\nThis script couldn't read your last answer. %s\nAnswer again, in the "
                      "form that the system prompt gives.\n" % first).encode("utf-8", "surrogateescape")
             try:
-                self.findings = self.read_answer(ask(message_ + again))
+                self.findings = self.read_answer(ask(message_ + again, words is not None))
             except Unreadable as second:
                 die(str(second))
 
@@ -524,13 +538,23 @@ def same_words(words):
     return " ".join(words.split())
 
 
+def new_at_base(f):
+    """True when the finding f, on an unchanged line of a part with a base part, isn't a trap at the base: the
+    reading at the base doesn't quote its words, and neither does the answer to one more call that asks the model
+    about those words in the base part. The reading at the base varies from run to run, so it can miss old words."""
+    words = same_words(f[3])
+    if words in at_base:
+        return False
+    return words not in set(same_words(g[3]) for g in Reading([base_parts[parts[f[0]][5]]], f[3]).findings)
+
+
 findings = Reading(parts).findings
 if base_ref is not None:
     # A finding on a changed line stands. With a case, so does a finding on an unchanged line when its section has
-    # no base section, or when the reading at the base doesn't quote the same words.
+    # no base section, or when it isn't a trap at the base.
     at_base = set(same_words(f[3]) for f in Reading(base_parts).findings) if the_case and base_parts else set()
     findings = [f for f in findings if f[2] in parts[f[0]][4]
-                or the_case is not None and (not parts[f[0]][5] or same_words(f[3]) not in at_base)]
+                or the_case is not None and (parts[f[0]][5] is None or new_at_base(f))]
 out = ['audit: finding %s:%d: "%s": %s' % (name, n, words, why) for k, name, n, words, why in findings]
 
 sys.stdout.flush()
