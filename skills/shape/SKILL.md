@@ -124,7 +124,7 @@ The request can be anything from one small change to a whole project or a brain 
 
    - If a milestone's branch already exists, merge the trunk into it so it's current: `git switch milestone-<M> && git pull && git merge origin/<trunk> && git push`.
    - In dependency order, create issues with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh new --milestone <M> --risk <low|high> "<issue title>" < <file>`, which prints the issue's number. Add `--no-lock` for an issue that step 7 gives the label `factory:no-lock`. Update with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh edit <N> --risk <low|high> < <file>`.
-   - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>`.
+   - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>` in a new session, not in this one, so the run doesn't carry the context of shaping on each of its requests.
 
 ## Roadmap
 
