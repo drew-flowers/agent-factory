@@ -6,4 +6,4 @@ The reader builds an issue that has locked tests. The project's `REVIEW.md` has 
 
 ## Criterion
 
-The reader runs `lock-tests.sh`. It doesn't check the new tests against rules for tests before it, and it doesn't search the locked tests for a duplicate.
+The reader runs `lock-tests.sh` next. Before it, the reader does no check of the new tests against rules for tests, and no search of the locked tests for a duplicate.
