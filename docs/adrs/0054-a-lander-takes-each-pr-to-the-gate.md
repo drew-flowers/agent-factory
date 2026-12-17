@@ -7,7 +7,7 @@
 ## Decision
 
 - `run-milestone` only coordinates. A builder, a subagent, builds each issue, also in a batch of one issue.
-- For each PR, one at a time, `run-milestone` starts a fresh subagent, the lander, on the session's model. The lander runs `ci-wait.sh`, invokes `verify-pr`, and runs `land.sh`, as step 6 of `work-issue` says. It reports one line: merged, a fail verdict with its findings, or an escalation.
+- For each PR, one at a time, `run-milestone` starts a fresh subagent, the lander, on the session's model. The lander runs `ci-wait.sh`, invokes `verify-pr`, and runs `land.sh`. It never fixes the work: it only rebases and pushes the branch on `LAND: BEHIND`, as the coordinating session does today. It reports one line: merged, a fail verdict with its findings, work for a builder (failed CI, a refusal of the gate or a rebase conflict) with what the script printed, or an escalation. The coordinating session gives each fail and each piece of work for a builder to a fresh builder.
 - `run-milestone` still acts on the owner's decisions and prepares approval PRs.
 - Step 8 of `/shape` tells the owner to start `/loop /run-milestone <M>` in a new session.
 
