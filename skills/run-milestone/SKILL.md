@@ -45,7 +45,7 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
    Give a builder only an issue that a `batch` line names, or the issue of a decision that this step makes the batch, as above.
 
-3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says, also a batch of one issue: a builder builds each issue, and a lander takes each PR to the gate. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small. When a builder or a lander reports an escalation on an issue, the issue waits for the owner.
+3. **Build it.** Build the batch, whatever its size, as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small. When a builder or a lander reports an escalation on an issue, the issue waits for the owner.
 4. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
 
 ## Building a batch
