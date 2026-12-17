@@ -49,7 +49,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - **A run that GitHub cancelled before it started,** such as for lack of a runner, isn't a failure of the work. Re-run it once with `gh api -X POST "repos/{owner}/{repo}/actions/runs/<run id>/rerun-failed-jobs"` and wait again. The run id is the number after `/actions/runs/` in the run's `details_url`. If it's cancelled again, go to step 7.
    - **Exit 2:** CI is still running after `FACTORY_CI_WAIT` seconds. Run `ci-wait.sh` again.
 
-   If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+   If `run-milestone` asked you only to build, stop here and report the PR number and its branch: `run-milestone` starts a lander that verifies and gates the PR. Otherwise invoke the `verify-pr` skill with the PR number.
 
    A `human` verdict goes to the gate, as a pass does: the gate sends the PR to the owner, or flags it in a milestone.
 
