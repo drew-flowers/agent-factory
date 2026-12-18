@@ -16,7 +16,7 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
 ## Each run
 
-1. **Read the state.**
+1. **Read the state.** First note the time that the run starts, `<start>`: `date -u +%Y-%m-%dT%H:%M:%SZ`. Step 4 needs it.
 
    ```bash
    gh api "repos/{owner}/{repo}/milestones/<M>" --jq '{title, description, state}'
@@ -46,7 +46,8 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
    Give a builder only an issue that a `batch` line names, or the issue of a decision that this step makes the batch, as above.
 
 3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
-4. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
+4. **Post the usage.** Do this at the end of the run, also when an issue is escalated or fails. Each builder and each lander is a subagent with an agent id, which the agent tool gives when the subagent starts or reports. During step 3, write down the agent id of each builder and each lander, with its issue. Name each one's role `builder-<N>` or `lander-<N>`, for issue `<N>`. Several builders of one issue have the same role. Then run `bash ${CLAUDE_SKILL_DIR}/tools/usage.sh --since <start> <role>=<agent id>...`, once, with each role and agent id of the run. Its lines for the roles that end with `-<N>` are the usage of issue `<N>`. It always prints the `coordination` line, the run's own usage. Post one comment on each issue of the batch: `gh api "repos/{owner}/{repo}/issues/<N>/comments" -F body=@<file>`. The comment starts with `factory-usage:`, then holds those lines, as the script printed them. The comment on the first issue of the batch also holds the `coordination` line. Post no comment on an issue of the milestone that is not in the batch. When the script exits with a status other than 0, post no comment, and go on: usage never stops a run.
+5. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
 
 ## Building a batch
 
@@ -56,7 +57,7 @@ Builders work in parallel, each in its own checkout. Landers take the PRs to the
 
    Before you start each builder, run `bash ${CLAUDE_SKILL_DIR}/tools/builder-model.sh <N>`. It prints the model of the builder of issue `<N>`. When it prints `session`, give the builder no model of its own, so it runs on the session's model. When it prints any other line, start the builder with the model that the line names.
 2. **For each PR, start a lander**, a fresh subagent, with the brief that [The lander](#the-lander) gives. Give it no model of its own, so it runs on the session's model. Give it its own git worktree, as item 1 says for a builder. Start the landers in the order that the builders report their PRs, and start a lander only when no other lander runs: when a builder reports a PR while a lander runs, start the lander of that PR after the running lander reports. Then act on the lander's report:
-   - **Merged**, with the flags: the issue is done. Step 4 reports each of its flags with its reason, as the lander's report gives them.
+   - **Merged**, with the flags: the issue is done. Step 5 reports each of its flags with its reason, as the lander's report gives them.
    - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Step 6 of `work-issue` says when the rounds stop.
    - **Work for a builder**, with what the script printed: start a fresh builder for that issue, as item 1 says, and give it the PR's branch and each line of the lander's report below its first line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
    - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on.
