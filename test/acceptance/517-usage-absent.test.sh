@@ -26,6 +26,7 @@ p_usage 12 4 'builder-12 mod-a input=1 cache_write=1 cache_read=1 output=1'
 run_counts 8
 expect_status 0
 grep -q '^### Usage' "$OUT" || fail "no Usage part with a usage comment"
-awk '/^### Usage[ \t]*$/ {exit} {print}' "$OUT" | diff - "$FX/without" >/dev/null \
+awk '/^### Usage[ \t]*$/ {exit} NF {for (; blank > 0; blank--) print ""; print; next} {blank++}' "$OUT" > "$FX/before"
+awk 'NF {for (; blank > 0; blank--) print ""; print; next} {blank++}' "$FX/without" | diff - "$FX/before" >/dev/null \
   || fail "the output before the Usage part differs from the output with no usage comment"
 exit 0

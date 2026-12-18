@@ -29,7 +29,7 @@ last="$(grep -n '^#\{2,3\} ' "$OUT" | tail -n 1)"
 case "$last" in *'### Usage'*) ;; *) fail "the Usage part isn't last: $last" ;; esac
 
 # Issues by number, then coordination, then the total.
-order="$(p_part | grep -oE '^(- )?\*{0,2}(#[0-9]+|coordination|total)\*{0,2}:' | tr -d '*- :' | tr '\n' ' ')"
+order="$(p_part | grep -oE '^(- )?\*{0,2}(#[0-9]+|coordination|total)\*{0,2}:' | tr -d ' :*-' | tr '\n' ' ')"
 [ "$order" = '#12 #13 #14 coordination total ' ] || fail "the lines are in this order: $order"
 
 # Issue 12 sums its roles and its runs, not coordination; one model after another; dollars; fail verdicts.
