@@ -24,6 +24,7 @@ files=(
   skills/lab/templates/gitignore
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/counts.sh
+  skills/run-milestone/tools/usage.sh
   skills/shape/tools/gh-lib.sh
   skills/shape/tools/issue.sh
   skills/shape/tools/milestone.sh
