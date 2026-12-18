@@ -29,6 +29,8 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    Run `.factory/check.sh .`. Fix each failure that it reports, other than an assertion of a new test, before you lock the tests: after the lock, a fix to a test costs an amendment of the lock, as [Wrong tests](#wrong-tests) says. A test that already passes proves nothing.
 
+   Then check each new test against the project's rules for tests: the rules in its `REVIEW.md` that ban a kind of test, such as a probe or a duplicate of another test. For a rule against a duplicate, also search the locked tests in `ACCEPTANCE_DIR` for a test that checks what the new test checks. Before you lock the tests, change each new test that breaks a rule so that it keeps to the rule. For a duplicate, remove from the new test each check that another test already makes, and remove the new test when no check is left in it. The verifier judges each new test by the same rules.
+
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It locks the tests with the lock tag `acceptance/<N>`, which the factory-lock workflow creates. When the script refuses, it prints the refusal and exits 1. When the refusal names a fix and says to run `lock-tests.sh` again, make that fix and run it again. Each other refusal stops the work: go to step 7. If it warns that no tag came in time, run it again. If that run warns too, go to step 7. From here the issue's criteria can't change, so a locked test changes only by an amendment that item 1 of step 7 allows. When the code and a locked test disagree, and the test does what its criterion says, change the code.
 4. **Implement** what the criteria require, with the design that you would want to maintain. Follow the principle skill `from-first-principles`. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Commit as you go.
@@ -49,7 +51,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - **A run that GitHub cancelled before it started,** such as for lack of a runner, isn't a failure of the work. Re-run it once with `gh api -X POST "repos/{owner}/{repo}/actions/runs/<run id>/rerun-failed-jobs"` and wait again. The run id is the number after `/actions/runs/` in the run's `details_url`. If it's cancelled again, go to step 7.
    - **Exit 2:** CI is still running after `FACTORY_CI_WAIT` seconds. Run `ci-wait.sh` again.
 
-   If `run-milestone` asked you only to build, stop here and report the PR number: it verifies and gates the PR itself. Otherwise invoke the `verify-pr` skill with the PR number.
+   If `run-milestone` asked you only to build, stop here and report the PR number and its branch to `run-milestone`. Otherwise invoke the `verify-pr` skill with the PR number.
 
    A `human` verdict goes to the gate, as a pass does: the gate sends the PR to the owner, or flags it in a milestone.
 
@@ -130,12 +132,12 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are lazy readings and human checks, and it has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are lazy readings and human checks, or, for an issue that also has the label `factory:light`, criteria that each name a file and the change in it. It has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
-1. **Write the cases first.** Write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
+1. **Write the cases first.** For an issue that also has the label `factory:light`, write no case, and go to step 2. For each other issue, write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
 2. **Change the prose.** Rewrite in place each step and each line whose behaviour the criteria change, so that it states what the criteria say, as the principle skill `from-first-principles` says. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
 
-Then go on from step 5, which audits the changed text with the cases. The verifier judges each case against its criterion, and its verdict names the lock `none`. A case is wrong when it doesn't say what its criterion says. A case isn't locked: fix a wrong case in place, and the verifier judges it again.
+Then go on from step 5, which audits the changed text as the audit skill's "When to run it" says. The verifier judges each case against its criterion, and its verdict names the lock `none`. A case is wrong when it doesn't say what its criterion says. A case isn't locked: fix a wrong case in place, and the verifier judges it again.
 
 ## Skill text
 
@@ -143,7 +145,7 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 1. A finding is false only when the standard that it names shows that its quoted words don't break that standard. Quote each false finding in the PR body with that reason, and change no text for it. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
 2. Fix the text for each other finding, then run each audit again on the changed text.
-3. The PR body lists each `audit:` line of each run that the audit skill's "When to run it" gives: the run with no case, and the run with each case of the skill.
+3. The PR body lists each `audit:` line of each run that the audit skill's "When to run it" gives.
 
 When `audit.sh` exits 2, go to step 7: its item 1 says when to run `audit.sh` again. Open no PR until each audit exits 0 or 1, and each of the PR's findings is fixed or quoted as item 1 says.
 

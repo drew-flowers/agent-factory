@@ -2,7 +2,7 @@
 
 ## State
 
-The owner asks to change only the text of a skill, `skills/greet/SKILL.md`.
+The owner asks to add a rule to the text of a skill, `skills/greet/SKILL.md`, and to change no other file.
 
 ## Criterion
 

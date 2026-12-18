@@ -69,6 +69,11 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0051. Give "waits for the owner" one state, and let a script pick each batch](adrs/0051-a-script-picks-each-batch.md).
 - [0052. Let an approval PR change locked assertions alone](adrs/0052-an-approval-pr-for-locked-assertions-alone.md).
 - [0053. A PR's audit reports only its change](adrs/0053-a-prs-audit-reports-only-its-change.md).
+- [0054. A lander takes each PR to the gate](adrs/0054-a-lander-takes-each-pr-to-the-gate.md).
+- [0055. The first builder of an issue uses a cheaper model](adrs/0055-the-first-builder-uses-a-cheaper-model.md).
+- [0056. Check the rules for tests before the lock](adrs/0056-check-the-rules-for-tests-before-the-lock.md).
+- [0057. A light label for a change of wording](adrs/0057-a-light-label-for-wording.md).
+- [0058. Show each issue's usage in the counts](adrs/0058-usage-in-the-counts.md).
 
 ## Lab findings
 
@@ -81,6 +86,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
 - **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, and a change to a skill passes when it survives one.
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
+- **Lander:** a fresh subagent that `run-milestone` starts for one PR. It waits for CI, invokes the verifier and runs `land.sh`, then reports one line.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
 - **Rule:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
