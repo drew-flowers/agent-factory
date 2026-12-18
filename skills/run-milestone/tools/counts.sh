@@ -332,7 +332,7 @@ if [ -n "$decisions" ]; then
 fi
 
 if grep -q '^V' <<<"$facts"; then
-  date="" prices=""
+  prices=""
   if [ -r "$plugin_skills/run-milestone/prices" ]; then
     prices="$(awk '{ sub(/\r$/, ""); n = split($0, f, " ") }
       n == 2 && f[1] == "date:" && f[2] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ { print "D\t" f[2] }
