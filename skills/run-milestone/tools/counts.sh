@@ -331,7 +331,6 @@ if [ -n "$decisions" ]; then
   if [ -n "$decisions_queue" ]; then echo; echo "Queue issue $decisions_queue quotes them."; fi
 fi
 
-# The usage of the issues, from the comments that start with "factory-usage:".
 if grep -q '^V' <<<"$facts"; then
   date="" prices=""
   if [ -r "$plugin_skills/run-milestone/prices" ]; then
