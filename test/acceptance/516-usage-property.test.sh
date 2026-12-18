@@ -45,8 +45,7 @@ for case in range(40):
                 f.write("%s usage: unknown\n" % r)
 PY
 for d in "$FX"/p*; do
-  CLAUDE_CONFIG_DIR="$d/claude" bash "$USAGE" --since 2026-12-17T00:00:00Z builder=aa1 lander=bb2 > "$OUT" 2> "$OUT.err"
-  STATUS=$?
+  u_run_in "$d/claude" --since 2026-12-17T00:00:00Z builder=aa1 lander=bb2
   u_expect_status 0
   [ "$(sort "$OUT")" = "$(sort "$d/expect")" ] || fail "fixture $d: expected
 $(sort "$d/expect")

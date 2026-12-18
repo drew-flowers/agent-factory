@@ -5,6 +5,7 @@ CCD="$FX/claude"
 PROJ="$CCD/projects/-work-repo"
 SESSION=11111111-1111-4111-8111-111111111111
 SESSION_FILE="$PROJ/$SESSION.jsonl"
+export SESSION_FILE
 AGENTS="$PROJ/$SESSION/subagents"
 
 # u_reset: an empty config dir with one project folder.
@@ -20,11 +21,16 @@ u_req() {
     "${9:-2026-12-17T10:00:00.000Z}" "$3" "$2" "$4" "$(($5 + $6))" "$7" "$8" "$5" "$6" >> "$1"
 }
 
-# u_run <args...>: run usage.sh in the fake config dir. Sets OUT and STATUS.
-u_run() {
-  CLAUDE_CONFIG_DIR="$CCD" bash "$USAGE" "$@" > "$OUT" 2> "$OUT.err"
+# u_run_in <config dir> <args...>: run usage.sh with that config dir. Sets OUT and STATUS.
+u_run_in() {
+  local dir="$1"
+  shift
+  CLAUDE_CONFIG_DIR="$dir" bash "$USAGE" "$@" > "$OUT" 2> "$OUT.err"
   STATUS=$?
 }
+
+# u_run <args...>: run usage.sh in the fake config dir.
+u_run() { u_run_in "$CCD" "$@"; }
 
 u_expect_status() { [ "$STATUS" = "$1" ] || fail "usage.sh exited $STATUS, expected $1. stderr: $(cat "$OUT.err")"; }
 
