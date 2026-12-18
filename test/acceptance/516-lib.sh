@@ -44,3 +44,10 @@ $want
 but usage.sh printed:
 $got"
 }
+
+# u_meta <agent id> [parent agent id]: write the agent's meta file, as Claude Code does. With a parent, another
+# subagent started it. With none, the session started it.
+u_meta() {
+  printf '{"agentType":"general-purpose","description":"/verify-pr"%s}\n' "${2:+,\"parentAgentId\":\"$2\"}" \
+    > "$AGENTS/agent-$1.meta.json"
+}
