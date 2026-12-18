@@ -3,10 +3,14 @@
 # subagents, one line for each role and model:
 #   <role> <model> input=<n> cache_write=<n> cache_read=<n> output=<n>
 # A role with no usage to read prints "<role> usage: unknown" instead.
-#   - coordination: the session's own requests from <time> on. <time> is an ISO 8601 time; with no zone, UTC.
-#   - <role>: the whole transcript of each agent id that names the role. Several arguments can name one role.
-# The transcripts are under ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/. The session is the newest transcript there
-# that no other transcript holds as a subagent's: its agents are in <session>/subagents/agent-<agent id>.jsonl.
+#   - <role>: the whole transcript of each agent id that names the role, and of each subagent below one of them.
+#     Several arguments can name one role, and no agent id can name two.
+#   - coordination: each request from <time> on that no other role counts, of the session and of its subagents.
+#     <time> is an ISO 8601 time; with no zone, UTC.
+# So each request is in one line. A subagent below several named agent ids is the nearest one's.
+# The transcripts are under ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/. The session is the newest transcript of a
+# project there. Each subagent is <session>/subagents/agent-<agent id>.jsonl, and the parentAgentId of its
+# agent-<agent id>.meta.json names the subagent that started it. With none, the session started it.
 # A request that has usage on several lines of a transcript has one message id, and counts once, at its last line.
 # cache_write adds the cache writes of every duration. A line that holds no request's usage is skipped: the format
 # belongs to Claude Code, and can change with no notice.
@@ -36,12 +40,15 @@ def parse_time(text):
 since = parse_time(since_text)
 if since is None:
     fail()
-roles = {"coordination": []}
+roles = ["coordination"]
+role_of = {}
 for a in args:
     m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_-]*)=([A-Za-z0-9_-]+)", a)
-    if not m or m.group(1) == "coordination":
+    if not m or m.group(1) == "coordination" or role_of.get(m.group(2), m.group(1)) != m.group(1):
         fail()
-    roles.setdefault(m.group(1), []).append(m.group(2))
+    role_of[m.group(2)] = m.group(1)
+    if m.group(1) not in roles:
+        roles.append(m.group(1))
 
 def newest_session():
     best = None
@@ -52,6 +59,25 @@ def newest_session():
             continue
         best = max(best, key) if best else key
     return best[1] if best else None
+
+def parent(agents, i):
+    """The agent id of the subagent that started subagent <i>, or None when the session started it."""
+    try:
+        with open(os.path.join(agents, "agent-%s.meta.json" % i), "rb") as f:
+            p = json.loads(f.read().decode("utf-8", "replace")).get("parentAgentId")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return p if isinstance(p, str) and p else None
+
+def owner(agents, i):
+    """The role of the nearest agent id that names a role, from subagent <i> up its chain of parents, or None."""
+    seen = set()
+    while i is not None and i not in seen:
+        if i in role_of:
+            return role_of[i]
+        seen.add(i)
+        i = parent(agents, i)
+    return None
 
 def tokens(u):
     """The four counts of a usage object, or None when it holds no count that it should."""
@@ -100,15 +126,16 @@ def requests(paths, floor):
     return found
 
 session = newest_session()
-paths = {"coordination": ([session] if session else [], since)}
-for role, ids in roles.items():
-    if role != "coordination":
-        base = os.path.splitext(session)[0] if session else None
-        paths[role] = ([os.path.join(base, "subagents", "agent-%s.jsonl" % i) for i in ids] if base else [], None)
+paths = {role: [] for role in roles}
+if session:
+    paths["coordination"].append(session)
+    agents = os.path.join(os.path.splitext(session)[0], "subagents")
+    for p in sorted(glob.glob(os.path.join(glob.escape(agents), "agent-*.jsonl"))):
+        paths[owner(agents, os.path.basename(p)[len("agent-"):-len(".jsonl")]) or "coordination"].append(p)
 
 for role in roles:
     totals = {}
-    for model, c in requests(*paths[role]).values():
+    for model, c in requests(paths[role], since if role == "coordination" else None).values():
         t = totals.setdefault(model, dict.fromkeys(("input", "cache_write", "cache_read", "output"), 0))
         for k, v in c.items():
             t[k] += v
