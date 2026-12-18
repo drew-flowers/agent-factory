@@ -39,6 +39,13 @@
 #     URL and the quote of the escalation that it answers. It says that a principle or a rule needs two decisions of one
 #     kind, and a fix for tooling needs one. Its body has the line "factory-source: run". A milestone that already has
 #     one, open or closed, gets no second: the body's last line, "factory-counts: decisions milestone <M>", marks it.
+# Last, when a comment on an issue of the milestone starts with "factory-usage:", a part "### Usage": a list item for
+# each issue, lowest number first, then "coordination" and "total". Each holds, for each model, the input, cache write,
+# cache read and output tokens, which are the sums of the matching lines of the comments, as usage.sh prints them, and
+# the model's dollars at the list prices in ../prices, beside this script, or "unknown" when the file doesn't list the
+# model. An issue's item sums each role except coordination, and gives its fail verdicts, as the table counts them. A
+# line that usage.sh doesn't print adds nothing. An issue with no readable usage gets "#<N>: usage unknown". An item
+# ends with its dollars, with "at least" before them when a model is unknown. With no such comment, there is no part.
 #   exit 0  it printed the section
 #   exit 1  bad arguments
 #   exit 2  a call to GitHub, or git ls-remote of origin, failed; it names the call and prints no section
@@ -114,7 +121,8 @@ cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
 
-# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "F <issue> <fail verdict lines>" for each
+# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "V <issue>" for each comment that starts with
+# "factory-usage:", and "U <issue> <line>" for each of its lines, with its tabs as spaces; "F <issue> <fail verdict lines>" for each
 # comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
 # factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
 # then the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed
@@ -148,8 +156,13 @@ issue_facts() {
         "u\t\($u)\t\($b | quote("factory-decision:"))",
         ($b | sub("[\r\n]+$"; "") | split("\n")[] | sub("\r$"; "") | gsub("\t"; " ")
          | "d\t\(if startswith("factory-considered:") then "c" else "-" end)\t\(.)")
+      elif ($b | startswith("factory-usage:")) then
+        "V",
+        ($b | split("\n") | map(sub("\r$"; "") | gsub("\t"; " ")) | .[0] |= ltrimstr("factory-usage:")
+         | .[] | select(test("[^ ]")) | "U\t\(.)")
       else empty end')" || return 2
   decided "$n" "$out"
+  awk -F '\t' -v n="$n" '$1 == "V" {print "V\t" n} $1 == "U" {print "U\t" n "\t" $2}' <<<"$out"
   awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
 }
 
@@ -316,4 +329,74 @@ if [ -n "$decisions" ]; then
   echo
   printf '%s\n' "$decisions"
   if [ -n "$decisions_queue" ]; then echo; echo "Queue issue $decisions_queue quotes them."; fi
+fi
+
+# The usage of the issues, from the comments that start with "factory-usage:".
+if grep -q '^V' <<<"$facts"; then
+  date="" prices=""
+  if [ -r "$plugin_skills/run-milestone/prices" ]; then
+    prices="$(awk '{ sub(/\r$/, ""); n = split($0, f, " ") }
+      n == 2 && f[1] == "date:" && f[2] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ { print "D\t" f[2] }
+      n == 5 && f[2] ~ /^input=[0-9]+(\.[0-9]+)?$/ && f[3] ~ /^cache_write=[0-9]+(\.[0-9]+)?$/ \
+        && f[4] ~ /^cache_read=[0-9]+(\.[0-9]+)?$/ && f[5] ~ /^output=[0-9]+(\.[0-9]+)?$/ {
+          print "M\t" f[1] "\t" substr(f[2], 7) "\t" substr(f[3], 13) "\t" substr(f[4], 12) "\t" substr(f[5], 8) }' \
+      "$plugin_skills/run-milestone/prices")"
+  fi
+  echo
+  echo "### Usage"
+  echo
+  awk -F '\t' -v issues="$numbers" '
+    function readable(s) { return s ~ /^[0-9]+$/ && length(s) <= 15 }
+    function add(scope, model,   i) {
+      if (!((scope, model) in seen)) { seen[scope, model] = 1; models[scope] = models[scope] model "\n" }
+      for (i = 1; i <= 4; i++) tok[scope, model, i] += v[i]
+    }
+    # line(scope): the models of the scope, sorted, each with its tokens and its dollars. Sets sum and unlisted.
+    function line(scope,   k, list, i, j, t, m, d, out) {
+      k = split(models[scope], list, "\n")
+      for (i = 2; i < k; i++) { t = list[i]; for (j = i - 1; j >= 1 && list[j] > t; j--) list[j + 1] = list[j]; list[j + 1] = t }
+      sum = 0; unlisted = 0; out = ""
+      for (i = 1; i < k; i++) {
+        m = list[i]
+        out = out (out == "" ? "" : ", ") sprintf("%s input=%.0f cache_write=%.0f cache_read=%.0f output=%.0f", m,
+          tok[scope, m, 1], tok[scope, m, 2], tok[scope, m, 3], tok[scope, m, 4])
+        if (m in pin) {
+          d = (tok[scope, m, 1] * pin[m] + tok[scope, m, 2] * pcw[m] + tok[scope, m, 3] * pcr[m] + tok[scope, m, 4] * pout[m]) / 1000000
+          sum += d
+          out = out sprintf(" $%.2f", d)
+        } else { unlisted = 1; out = out " unknown" }
+      }
+      return out
+    }
+    function dollars() { return (unlisted ? "at least " : "") sprintf("$%.2f", sum) }
+    $1 == "D" { date = $2 }
+    $1 == "M" { pin[$2] = $3; pcw[$2] = $4; pcr[$2] = $5; pout[$2] = $6 }
+    $1 == "F" { fails[$2] += $3; tf += $3 }
+    $1 == "U" {
+      n = split($3, f, " ")
+      if (n == 3 && f[2] == "usage:" && f[3] == "unknown") { if (f[1] != "coordination") partial[$2]++; next }
+      if (n != 6 || f[1] !~ /^[A-Za-z][A-Za-z0-9_-]*$/ || f[3] !~ /^input=/ || f[4] !~ /^cache_write=/ \
+        || f[5] !~ /^cache_read=/ || f[6] !~ /^output=/) next
+      v[1] = substr(f[3], 7); v[2] = substr(f[4], 13); v[3] = substr(f[5], 12); v[4] = substr(f[6], 8)
+      for (i = 1; i <= 4; i++) if (!readable(v[i])) next
+      for (i = 1; i <= 4; i++) v[i] += 0
+      if (f[1] == "coordination") { add("coordination", f[2]); coord = 1 }
+      else { add("#" $2, f[2]); has[$2] = 1 }
+      add("total", f[2]); any = 1
+    }
+    END {
+      if (date != "") printf "Dollars are estimates at the list prices of %s, from skills/run-milestone/prices.\n\n", date
+      ni = split(issues, is, " ")
+      for (i = 1; i <= ni; i++) {
+        n = is[i]
+        if (!has[n]) { printf "- #%s: usage unknown\n", n; continue }
+        s = line("#" n)
+        printf "- #%s: %s; fail verdicts %d%s; %s\n", n, s, fails[n], (partial[n] ? "; some usage unknown" : ""), dollars()
+      }
+      if (coord) { s = line("coordination"); printf "- coordination: %s; %s\n", s, dollars() }
+      else print "- coordination: usage unknown"
+      if (any) { s = line("total"); printf "- total: %s; fail verdicts %d; %s\n", s, tf, dollars() }
+      else print "- total: usage unknown"
+    }' <<<"$prices
+$facts"
 fi
