@@ -27,14 +27,14 @@ Depth: keep the simulation as shallow as the fun allows. Every system starts at 
 - **The preview covers only the player's action.** "Just the player. Monster intent should be telegraphed but abstract, to maintain some surprise."
 - **Monster intent is abstract.** "Monster is moving in this direction, monster is going to harm/help/use item/interact with environment."
 - **The preview shows all three tiers.** The roll happens when the player commits, so the preview is exact about what can happen, not about which tier happens.
-- **Turns use speed and energy, as in Caves of Qud.** Each actor acts when it has gathered enough energy, and faster actors act more often.
+- **Turns use action points on a clock, as in Caves of Qud.** Each action costs action points, set per action and per actor. A clock decides which actor acts next, and an actor that spends fewer points acts again sooner. The full rules are in [the turns topic](topics/turns.md).
 
 What this implies (agent):
 
 - The tactical model is a pure function, `state + roll + action → state`. A preview runs the action on a copy of the state, once for each tier, so each tier that the preview shows is exactly what that tier does, together with the odds of each tier.
 - A seeded random source feeds generation (floors, loot, monster rosters), tier rolls, and the choices that monster intent hides. Nothing else is random.
-- With speed and energy, an action's cost decides when the actor acts next. The preview could show that too, e.g. which telegraphed monsters act before you again. (agent)
-- In Caves of Qud, the world has its own clock that ticks at a fixed rate, separate from each actor's energy. The environment could tick on that clock. (agent)
+- The preview doesn't show how an action changes the turn order. "Leaning no", so this is cheap to change.
+- The environment acts on a fixed schedule of the clock. How much clock time passes between its actions is not decided yet: it waits for a milestone in progress that supports a variable time per tick.
 
 ### The town and the campaign
 
@@ -72,9 +72,9 @@ Statuses are proposals (agent) until the owner confirms them.
 
 | system | state | status | topic |
 |---|---|---|---|
-| Floor | grid, the world clock | adopted (agent) | turns |
-| Turns | each actor's speed and energy | adopted | turns |
-| Abilities | cards: targets, energy cost, three tiers of result, preview | adopted | abilities |
+| Floor | grid, the clock | adopted (agent) | turns |
+| Turns | each actor's speed, action costs, the time it acts next | adopted | turns |
+| Abilities | cards: targets, action point cost, three tiers of result, preview | adopted | abilities |
 | Environment | fire, gas, liquid, noise, light, doors, traps | adopted: start with doors, noise, fire (agent) | environment-interaction |
 | Monsters | roster, goals, telegraphed intent | adopted (agent) | npc-ai |
 | Factions | members, relations between factions, reputation with the player | adopted: machinery only, with placeholder factions (agent) | npc-ai |
@@ -109,7 +109,7 @@ There are two scales: the macro scale ticks once per day, and the tactical scale
 
 ### Tactical (1 tick = 1 turn)
 
-Actors act by speed and energy, as in Caves of Qud, so "1 turn" is one tick of the world clock, not one action per actor. Not resolved: how often the environment ticks. Proposal (agent): once per tick of the world clock.
+Actors act by action points on a clock, so "1 turn" is one step of the clock, not one action per actor. The environment acts on a fixed schedule of the clock, at an interval not decided yet.
 
 |                 | Party                                             | Environment                                                      | Monsters                                    | Items                       |
 | --------------- | ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- | --------------------------- |
@@ -164,10 +164,10 @@ Work the tactical topics in this order: `turns`, because the others act on its c
 
 | topic | status |
 |---|---|
-| turns: speed and energy, the world clock, and when the environment ticks | open |
+| [turns](topics/turns.md): action points, the clock, and the environment's schedule. Decided without an experiment | ready |
 | abilities: cards, targets, energy costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
 | npc-ai: monster goals and abstract telegraphed intent, so that monsters "want to win" and still surprise | open |
-| environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them | open |
+| environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them. Also owns the sweep of how often the environment acts compared with what actions cost, once the variable time per tick is ready | open |
 | fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls and the game ends), and does it pace to about 6 hours? (agent) | open |
 
 ## Open questions
