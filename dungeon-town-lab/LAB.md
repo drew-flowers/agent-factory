@@ -26,12 +26,15 @@ Depth: keep the simulation as shallow as the fun allows. Every system starts at 
 - **Results come in tiers.** "I might want some randomness within an action, but I do not want a 'null result' for most player actions. Something like Draw Steel: 3 tiers of results, based on a roll plus a bonus. Something always happens."
 - **The preview covers only the player's action.** "Just the player. Monster intent should be telegraphed but abstract, to maintain some surprise."
 - **Monster intent is abstract.** "Monster is moving in this direction, monster is going to harm/help/use item/interact with environment."
+- **The preview shows all three tiers.** The roll happens when the player commits, so the preview is exact about what can happen, not about which tier happens.
+- **Turns use speed and energy, as in Caves of Qud.** Each actor acts when it has gathered enough energy, and faster actors act more often.
 
 What this implies (agent):
 
-- The tactical model is a pure function, `state + roll + action → state`. A preview runs the action on a copy of the state, once for each tier, so each tier that the preview shows is exactly what that tier does.
+- The tactical model is a pure function, `state + roll + action → state`. A preview runs the action on a copy of the state, once for each tier, so each tier that the preview shows is exactly what that tier does, together with the odds of each tier.
 - A seeded random source feeds generation (floors, loot, monster rosters), tier rolls, and the choices that monster intent hides. Nothing else is random.
-- Open: how "exact" and "a roll" fit together. See [Open questions](#open-questions).
+- With speed and energy, an action's cost decides when the actor acts next. The preview could show that too, e.g. which telegraphed monsters act before you again. (agent)
+- In Caves of Qud, the world has its own clock that ticks at a fixed rate, separate from each actor's energy. The environment could tick on that clock. (agent)
 
 ### The town and the campaign
 
@@ -47,6 +50,7 @@ What this implies (agent):
 
 - **Getting out:** "move out the dungeon, use abilities to assist with this, or reload from a checkpoint."
 - **Death** "costs a character, who drops their gear. Characters may potentially be recovered for reviving."
+- **Free reloads are accepted for now,** although with them death never has to cost a character.
 
 ### Tools
 
@@ -61,10 +65,12 @@ Statuses are proposals (agent) until the owner confirms them.
 
 | system | state | status | topic |
 |---|---|---|---|
-| Floor | grid, turn order, tier rolls, preview | adopted (agent) | dungeon-floor |
-| Environment | fire, gas, liquid, noise, light, doors, traps | adopted: start with doors, noise, fire (agent) | dungeon-floor |
-| Monsters | roster, goals, telegraphed intent | adopted (agent) | dungeon-floor |
-| Items | inventory, abilities as cards | stubbed: a few hand-made items (agent) | dungeon-floor |
+| Floor | grid, the world clock | adopted (agent) | turns |
+| Turns | each actor's speed and energy | adopted | turns |
+| Abilities | cards: targets, energy cost, three tiers of result, preview | adopted | abilities |
+| Environment | fire, gas, liquid, noise, light, doors, traps | adopted: start with doors, noise, fire (agent) | environment-interaction |
+| Monsters | roster, goals, telegraphed intent | adopted (agent) | npc-ai |
+| Items | inventory; each item grants abilities | stubbed: a few hand-made items (agent) | abilities |
 | Dungeons | per dungeon: stock, how its inhabitants react to the player (agent) | stubbed: a disturbance number per dungeon (agent) | fame-and-raids |
 | Party | companions, hires, injuries, the dead and their dropped gear | adopted (agent) | fame-and-raids |
 | Economy | gold, resources, wages | adopted (agent) | fame-and-raids |
@@ -72,7 +78,7 @@ Statuses are proposals (agent) until the owner confirms them.
 | Raids | source faction or dungeon, frequency, strength | stubbed: a resolved number, not a battle (agent) | fame-and-raids |
 | Monarch | tribute, decrees, upgrades for sale | stubbed (agent) | — |
 | Town | buildings, residents | stubbed: buildings only (agent) | — |
-| Overland | hexes, roads, POIs, weather, road events, faction bases | deferred, but raids now pull it in: see [Open questions](#open-questions) | — |
+| Overland | named places (town, dungeons, faction bases, POIs) and the distances between them | stubbed: no hexes, roads, weather or road events | fame-and-raids |
 | Residents | relationships, conflicts | deferred (agent) | — |
 
 ## Interaction matrix
@@ -95,7 +101,7 @@ There are two scales: the macro scale ticks once per day, and the tactical scale
 
 ### Tactical (1 tick = 1 turn)
 
-Not resolved: how often the environment ticks, per turn or otherwise. See also the action point / quickness system in Caves of Qud.
+Actors act by speed and energy, as in Caves of Qud, so "1 turn" is one tick of the world clock, not one action per actor. Not resolved: how often the environment ticks. Proposal (agent): once per tick of the world clock.
 
 |                 | Party                                             | Environment                                                      | Monsters                                    | Items                       |
 | --------------- | ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- | --------------------------- |
@@ -148,18 +154,15 @@ flowchart LR
 
 | topic | status |
 |---|---|
-| dungeon-floor: does a small set of systems, with tiered results and a preview of the player's action, give a 2–4 minute floor that reads as a puzzle and still surprises? (agent) | open |
+| turns: speed and energy, the world clock, and when the environment ticks | open |
+| abilities: cards, targets, energy costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
+| npc-ai: monster goals and abstract telegraphed intent, so that monsters "want to win" and still surprise | open |
+| environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them | open |
 | fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls), and does it pace to about 6 hours? (agent) | open |
 
 ## Open questions
 
-- **The preview and the roll.** When does the roll happen? (agent)
-  - Before the preview: the preview shows the one tier you will get. Exact, but then each choice is just picking the best option you can see.
-  - At commit: the preview shows all three tiers and their odds. Exact about what can happen, but not which tier.
-  - Fixed per turn: one roll for the turn, which every preview uses.
-- **Checkpoints and death.** If reloading is free, death never costs a character, so "legitimately dangerous" loses its teeth. When is a checkpoint made, and what does a reload cost? (agent)
-- **Overland is being pulled in.** Raiding parties come from bases on the overland map, and factions share secret locations on it. Should `fame-and-raids` adopt Overland, defer it, or stub it as distances between named places, with no hexes? (agent)
-- **Turn timing.** Fixed turns, or speed and energy like Caves of Qud? Decide it here, or make it a variant in a `dungeon-floor` experiment? A speed system also changes what the preview has to show. (agent)
+- **Order of the tactical topics.** Proposal (agent): `turns` first, because the others act on its clock, then `abilities`, then `npc-ai` and `environment-interaction`.
+- **The 2–4 minute floor.** No single tactical topic owns it now. Should it be a check after the four topics, with a bot playing whole floors? (agent)
 - **Factions.** How many are there, and who are they? Are the monsters of each dungeon a faction? (agent)
 - **The town falls.** Is that the end of the game, or a heavy setback? (agent)
-- **Scope of `dungeon-floor`.** It now holds tiered results, abstract intent, turn timing and three environment systems. Should it split into two topics: actions and previews, then environment and monsters? (agent)
