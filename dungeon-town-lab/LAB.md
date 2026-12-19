@@ -74,7 +74,11 @@ Statuses are proposals (agent) until the owner confirms them.
 |---|---|---|---|
 | Floor | grid, the clock | adopted (agent) | turns |
 | Turns | each actor's speed, action costs, the time it acts next | adopted | turns |
-| Abilities | cards: targets, action point cost, three tiers of result, preview | adopted | abilities |
+| Abilities | targets, action point cost, cooldown, fixed or three-tier result, preview; cards are only the look | adopted | abilities |
+| Resources | ammunition, charges, cooldowns (separate from action point cost) | adopted | abilities |
+| Characteristics | each actor's characteristics, one source of roll bonuses | adopted | abilities |
+| Statuses | burning, hasted, slowed, stunned | stubbed: a tag with a duration on the clock; statuses don't interact (agent) | abilities |
+| Deck | a hand of cards drawn from a deck | deferred: "intriguing", tabled for now | — |
 | Environment | fire, gas, liquid, noise, light, doors, traps | adopted: start with doors, noise, fire (agent) | environment-interaction |
 | Monsters | roster, goals, telegraphed intent | adopted (agent) | npc-ai |
 | Factions | members, relations between factions, reputation with the player | adopted: machinery only, with placeholder factions (agent) | npc-ai |
