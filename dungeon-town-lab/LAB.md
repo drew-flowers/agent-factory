@@ -39,8 +39,9 @@ What this implies (agent):
 ### The town and the campaign
 
 - **The town between visits:** "Maybe not 'running' per se, but at least the illusion of it." Proposal (agent): don't tick the town during an expedition. When the party returns, resolve the days away in one catch-up step, and show the result as a log of events.
-- **The town can fall. There is no deadline.**
+- **The town can fall, and that ends the game. There is no deadline.**
 - **Reputation is per faction.** The Notoriety system holds one value for each faction.
+- **Factions:** how many is still to be decided. The monsters of a dungeon can form a faction, but there is no single faction of all monsters.
 - **Challenges** come as decrees from the monarch, "but some may also come up by going deep into dangerous areas & dungeons".
 - **Dungeons:** "Let's say there are 5 big, static, main quest dungeons, and some amount of procedurally generated ones." Floors keep state between visits: "they may be 'restocked', or inhabitants may react to the player's actions."
 - **Raiders come from the dungeons that the player has disturbed.**
@@ -51,6 +52,10 @@ What this implies (agent):
 - **Getting out:** "move out the dungeon, use abilities to assist with this, or reload from a checkpoint."
 - **Death** "costs a character, who drops their gear. Characters may potentially be recovered for reviving."
 - **Free reloads are accepted for now,** although with them death never has to cost a character.
+
+### Pacing
+
+- **The 2–4 minute floor is not a target.** "This metric is completely arbitrary." No topic measures floor length for now.
 
 ### Tools
 
@@ -152,17 +157,16 @@ flowchart LR
 
 ## Topics
 
+Work the tactical topics in this order: `turns`, because the others act on its clock, then `abilities`, then `npc-ai` and `environment-interaction`.
+
 | topic | status |
 |---|---|
 | turns: speed and energy, the world clock, and when the environment ticks | open |
 | abilities: cards, targets, energy costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
 | npc-ai: monster goals and abstract telegraphed intent, so that monsters "want to win" and still surprise | open |
 | environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them | open |
-| fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls), and does it pace to about 6 hours? (agent) | open |
+| fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls and the game ends), and does it pace to about 6 hours? (agent) | open |
 
 ## Open questions
 
-- **Order of the tactical topics.** Proposal (agent): `turns` first, because the others act on its clock, then `abilities`, then `npc-ai` and `environment-interaction`.
-- **The 2–4 minute floor.** No single tactical topic owns it now. Should it be a check after the four topics, with a bot playing whole floors? (agent)
-- **Factions.** How many are there, and who are they? Are the monsters of each dungeon a faction? (agent)
-- **The town falls.** Is that the end of the game, or a heavy setback? (agent)
+- **Factions.** How many are there, and who are they?
