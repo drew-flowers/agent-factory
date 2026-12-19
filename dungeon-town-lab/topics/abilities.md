@@ -101,10 +101,10 @@ New systems that abilities pull in (agent), and the owner's choice for each:
 
 ### E1: Does one ability shape express a sample of abilities, with exact three-tier previews that hide hidden things?
 
-Draft (agent). Not agreed yet.
+Agreed: the owner asked for no changes to the card.
 
 - **Question:** can one shape (`IAction`, with `Action` and `TieredAction`) and a small set of effect primitives express each ability in the sample below, with a preview of each tier that equals the committed result and reveals nothing hidden?
-- **Derivation:** waits for the owner's answer to the question of step 6.
+- **Derivation:** the owner's answer to "which number in the specs does E1 test?" was "None". The experiment tests no number of the specs.
 - **Expect:** if the idea holds, each sample ability is data: a target rule, a cost, a cooldown or resource, and an effect list per tier, built from primitives the others share. If not, some abilities need their own code, or each needs a new primitive.
 - **Model:** in: a grid; actors with characteristics, speed and action points; the clock with the rules of `turns`; `IAction`, `Action` and `TieredAction`; target rules; ammunition, charges and cooldowns; statuses as the stub; the "hidden from player" attribute; cells with a fire flag, a door and a noise value, which effects can set but which don't spread. Faked: monsters stand still and don't choose actions. Left out: environment spreading (`environment-interaction`), NPC AI (`npc-ai`), the deck, the UI.
 - **Sample abilities (agent):**
@@ -124,6 +124,22 @@ Draft (agent). Not agreed yet.
 - **Evidence:** for each ability, an ASCII picture of the state before, each tier's preview, and the committed result. A table of the primitives and which abilities use each. A list of each ability that didn't fit, and why.
 - **Checks:** across 100 seeds of random states for each ability: the committed result equals the preview of the rolled tier; no preview contains a hidden thing; ammunition, charges and cooldowns never go below zero; the rules of `turns` hold after each action. Control: the same check with the hidden attribute ignored must find leaks, which shows that the leak check works.
 - **Time-box:** one session. Stop after the twelfth ability, or at the first ability that needs a mechanism the Model line doesn't name.
+- **Deviations:**
+  - Entering a burning cell costs 2 hp (`Rules.Enter`). Shove "possibly into fire" needs a rule for what fire does, and the Model line names none. Move, Shove and Swap all use it.
+  - `Wait` has no category among the owner's intent categories, so the sandbox adds `Idle`.
+  - Shove can target any actor, an ally too. Holy water covers a radius of 0, 1 and 1 by tier, and its damage rises by tier. Haste doubles speed for 100, 200 or 300 clock units by tier. Echo bell has a cooldown of 500, Swap 300.
+  - The view shows cooldowns and statuses as absolute clock times, so that a difference in the clock doesn't look like a difference on the board.
+  - Added measures, not mechanisms: the indirect leaks are counted in four ways (the set of valid targets, the chosen target, the board, the clock). For each one, the sandbox runs the same preview on the player's knowledge (hidden actors removed, hidden cells taken as plain floor) and compares the player's view of the two.
+- **Result:** run at commit `RESULT_COMMIT`. Evidence: `out/e1/summary.md` and `out/e1/evidence.md` (`dotnet run -c Release` in `experiments/e1-ability-shape`).
+  - **The shape fits.** All 12 abilities are data: a target rule, a cost, a resource or a cooldown, and an effect list for each tier. They use 10 primitives: AddStatus, Area, Damage, MoveSelf, Noise, OpenDoor, Push, RefillAmmo, SetFire, Swap. No ability needed its own code. Two things didn't fit cleanly: waiting has no intent category, and AddStatus has to call the clock to rescale the wait, so the status stub touches Turns.
+  - **Previews are exact:** 1,200 of 1,200 committed results equal the preview of the rolled tier, both in the player's view and in the full state. This holds by construction, because the preview runs the same function on a copy. The run confirms that nothing outside the state, such as a global random source, changes the result.
+  - **The preview never shows a hidden thing directly:** 0 leaks. The control shows that the check works: with the hidden attribute ignored, 71–78 states in 100 show a hidden thing.
+  - **Surprise: the preview leaks hidden things indirectly, in three ways.**
+    1. **The clock.** In 19–37 states in 100, the time at which the next actor acts differs from what the player's knowledge gives. The jump reveals that a hidden actor acts sooner. This matters only if the game shows the clock or the turn order.
+    2. **Target highlights.** In up to 20 states in 100, the set of valid targets differs from what the player can see: a hidden cell holds a wall, a door or a monster. For Kick door, 7 in 100 chosen targets were doors inside hidden cells.
+    3. **The board.** In 4 Shove states in 100, the push stops early against a hidden blocker, and the preview shows the stop.
+  - Ammunition and charges never went below zero. The rules of `turns` held after every action, the haste rescale included.
+- **Decision:** waits for the owner.
 
 ## Decisions
 
