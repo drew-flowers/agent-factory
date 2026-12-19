@@ -27,13 +27,14 @@ Depth: keep the simulation as shallow as the fun allows. Every system starts at 
 - **The preview covers only the player's action.** "Just the player. Monster intent should be telegraphed but abstract, to maintain some surprise."
 - **Monster intent is abstract.** "Monster is moving in this direction, monster is going to harm/help/use item/interact with environment."
 - **The preview shows all three tiers.** The roll happens when the player commits, so the preview is exact about what can happen, not about which tier happens.
+- **The game hides the clock.** The player doesn't see the clock or the turn order, because they reveal hidden actors (`abilities` E1).
+- **The preview and the target highlights come from what the player knows.** A hidden thing can change the result at commit, as a surprise. The full rules are in [the abilities topic](topics/abilities.md).
 - **Turns use action points on a clock, as in Caves of Qud.** Each action costs action points, set per action and per actor. A clock decides which actor acts next, and an actor that spends fewer points acts again sooner. The full rules are in [the turns topic](topics/turns.md).
 
 What this implies (agent):
 
-- The tactical model is a pure function, `state + roll + action → state`. A preview runs the action on a copy of the state, once for each tier, so each tier that the preview shows is exactly what that tier does, together with the odds of each tier.
+- The tactical model is a pure function, `state + roll + action → state`. A preview runs the action on a copy of what the player knows, once for each tier. If no hidden thing takes part, each tier that the preview shows is exactly what that tier does.
 - A seeded random source feeds generation (floors, loot, monster rosters), tier rolls, and the choices that monster intent hides. Nothing else is random.
-- The preview doesn't show how an action changes the turn order. "Leaning no", so this is cheap to change.
 - The environment acts on a fixed schedule of the clock. How much clock time passes between its actions is not decided yet: it waits for a milestone in progress that supports a variable time per tick.
 
 ### The town and the campaign
@@ -169,7 +170,7 @@ Work the tactical topics in this order: `turns`, because the others act on its c
 | topic | status |
 |---|---|
 | [turns](topics/turns.md): action points, the clock, and the environment's schedule. Decided without an experiment | ready |
-| [abilities](topics/abilities.md): cards, targets, action point costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
+| [abilities](topics/abilities.md): cards, targets, action point costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | ready |
 | npc-ai: monster goals and abstract telegraphed intent, so that monsters "want to win" and still surprise | open |
 | environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them. Also owns the sweep of how often the environment acts compared with what actions cost, once the variable time per tick is ready | open |
 | fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls and the game ends), and does it pace to about 6 hours? (agent) | open |

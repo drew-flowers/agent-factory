@@ -55,7 +55,7 @@ None. Every question in this topic had an answer without one.
 - There are no reactions. No actor acts outside its turn: no attacks of opportunity, no overwatch, no traps that interrupt a move.
 - A change of speed rescales the remaining wait of an actor that is waiting.
 - When nothing hostile is near, the turn order stays as it is. The party members follow the leader, so the player controls only the leader.
-- The preview doesn't show how an action changes the turn order. The owner is "leaning no", so this is cheap to change.
+- The game doesn't show the clock or the turn order to the player. The `abilities` topic decided this, because E1 found that the clock reveals hidden actors.
 
 ## Handoff
 
@@ -67,6 +67,7 @@ None. Every question in this topic had an answer without one.
   - After an actor does an action, its next turn is the current time plus the cost of that action for that actor.
   - Moving one cell costs one action.
   - Only the actor whose turn it is changes the state, except the environment on its schedule.
+  - The game doesn't show the clock or the turn order to the player.
   - When an actor's speed changes from s1 to s2 while it waits, its remaining wait is multiplied by s1 / s2. (agent: the formula is a proposal.)
   - The same seed and the same inputs give the same order of actions.
   - When nothing hostile is near, each party member follows the leader, and the order of turns doesn't change.
@@ -75,5 +76,4 @@ None. Every question in this topic had an answer without one.
 - **Reference:** none.
 - **Open, each cheap to change:**
   - What "nothing hostile is near" means: a distance, line of sight, or no monster that is aware of the party. (agent)
-  - Whether the preview shows how an action changes the turn order.
   - The interval between the environment's actions.

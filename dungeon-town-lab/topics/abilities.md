@@ -1,6 +1,6 @@
 # Abilities
 
-Status: open
+Status: ready
 Systems: Abilities, Items, Party, Turns, Monsters, Environment, Factions, Town
 
 ## Question
@@ -92,7 +92,7 @@ New systems that abilities pull in (agent), and the owner's choice for each:
 |---|---|---|
 | ability → turns | scripted | decided in `turns` |
 | tier roll → result | scripted (agent) | a roll plus the bonuses picks a tier by fixed thresholds |
-| hidden attribute → preview | rule-based (agent) | the preview hides effects on hidden things |
+| hidden attribute → preview | rule-based | the preview and the target highlights come from what the player knows |
 | resources → ability | rule-based (agent) | no ammunition, no charge, or a running cooldown makes an ability unusable |
 | ability → environment | ? | owned by `environment-interaction` |
 | NPC AI → abilities | ? | owned by `npc-ai` |
@@ -139,7 +139,11 @@ Agreed: the owner asked for no changes to the card.
     2. **Target highlights.** In up to 20 states in 100, the set of valid targets differs from what the player can see: a hidden cell holds a wall, a door or a monster. For Kick door, 7 in 100 chosen targets were doors inside hidden cells.
     3. **The board.** In 4 Shove states in 100, the push stops early against a hidden blocker, and the preview shows the stop.
   - Ammunition and charges never went below zero. The rules of `turns` held after every action, the haste rescale included.
-- **Decision:** waits for the owner.
+- **Evidence kept:** [e1-summary.md](abilities/e1-summary.md) and [e1-evidence.md](abilities/e1-evidence.md).
+- **Decision:** answered. "This looks good." For the three leaks: "Hide the clock, and b for highlights and board."
+  - The game doesn't show the clock or the turn order.
+  - The game works out the target highlights from what the player knows.
+  - The preview runs on what the player knows. A hidden thing can change the result at commit, as a surprise.
 
 ## Decisions
 
@@ -149,3 +153,42 @@ Agreed: the owner asked for no changes to the card.
 - **The bonus can have several sources:** "actor characteristics, items, etc."
 - **Cards are only the look.** Every ability the actor has is available. A deck is deferred.
 - **Statuses** are stubbed. **Ammunition, charges and cooldowns** are adopted, and a cooldown is separate from the action point cost. **Characteristics** are adopted.
+- **The ability shape is answered** (E1). Each ability is data: a target rule, an action point cost, a resource or a cooldown, and a list of effects for each tier.
+- **The game hides the clock and the turn order** from the player, because the clock reveals hidden actors (E1).
+- **The target highlights and the preview come from what the player knows** (E1). A hidden thing can change the result at commit, as a surprise.
+
+## Handoff
+
+- **Intent:** the owner's words are quoted in the Intent section of this journal.
+- **Decisions:** the Decisions section of this journal lists them. The fidelity of each interaction:
+  - The tier roll is scripted. A roll plus the bonus picks a tier by fixed thresholds.
+  - The rules for resources are rule-based. If the actor has no ammunition or no charge, or a cooldown hasn't ended, the actor can't use the ability.
+  - The rules for hidden things are rule-based. The preview and the target highlights come from what the player knows.
+  - Statuses are stubbed. A status is a tag on an actor, with an end time on the clock (agent). Statuses don't interact with each other (agent).
+  - The deck is deferred.
+- **Invariants:**
+  1. Each ability is an `Action` or a `TieredAction`. Both implement `IAction`.
+  2. An `Action` has one result. A `TieredAction` has three tiers of result.
+  3. The preview of a `TieredAction` shows the result of each tier and the odds of each tier.
+  4. The game rolls when the player commits the action. The preview doesn't roll.
+  5. The preview and the set of valid targets depend only on what the player knows. Measure: give two states that differ only in hidden things. Both states must give the same preview and the same valid targets.
+  6. If no hidden thing takes part in the action, the committed result equals the preview of the rolled tier. E1 confirmed this in 1,200 of 1,200 random states, with previews made from the full state. When nothing is hidden, what the player knows equals the full state.
+  7. The preview never shows a hidden thing. E1 found 0 leaks in 1,200 states. The control, with the hidden attribute ignored, found a hidden thing in 71 to 78 states of each 100.
+  8. The game doesn't show the clock or the turn order to the player.
+  9. After a reload from a checkpoint, the same action from the same state gets the same roll.
+  10. An actor can't use an ability in each of these cases:
+      - The actor has less ammunition than the ability needs.
+      - The actor has no charge for the ability.
+      - The ability's cooldown hasn't ended.
+  11. Ammunition and charges never go below zero. E1 found no negative value in 1,200 states.
+  12. A cooldown is separate from the action point cost.
+  13. The bonus to a roll is the sum of its sources, such as characteristics and items. (agent: the owner said "potentially multiple sources", and the sum is an assumption.)
+- **Parameters:** the dice are an assumption (agent): 2d10 plus the bonus. A total of 11 or less gives tier 1, 12 to 16 gives tier 2, and 17 or more gives tier 3. The odds by bonus are in the stacking table of this journal. Tier 1 becomes impossible at a bonus of +10, and tier 3 becomes certain at +15. The values of the sample abilities in E1 are lab values, not parameters.
+- **Judged by feel** (agent): whether a surprise at commit feels fair to the player, when a hidden thing changes a result that the preview showed.
+- **Reference:** the shape and its 10 primitives are in `dungeon-town-lab/sandbox/Abilities.cs` and `dungeon-town-lab/sandbox/Effects.cs`, at commit `790d48b`. The primitives are AddStatus, Area, Damage, MoveSelf, Noise, OpenDoor, Push, RefillAmmo, SetFire and Swap. In E1 the preview ran on the full state. With the owner's decision, the preview runs on what the player knows.
+- **Open, each cheap to change:**
+  - What happens at commit when a hidden thing makes the target invalid, for example a move into a cell where a hidden monster stands. Each action has an effect, so the action needs some result. (agent)
+  - The intent category of Wait. The owner's categories don't include waiting, and the sandbox added `Idle`. (agent)
+  - The dice and the tier thresholds. (agent)
+  - What fire does to an actor that enters a burning cell. The `environment-interaction` topic owns this. E1 used 2 hp.
+  - A status that changes speed rescales the actor's wait on the clock. So the status stub interacts with Turns.
