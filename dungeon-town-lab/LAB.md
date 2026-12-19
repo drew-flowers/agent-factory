@@ -165,7 +165,7 @@ Work the tactical topics in this order: `turns`, because the others act on its c
 | topic | status |
 |---|---|
 | [turns](topics/turns.md): action points, the clock, and the environment's schedule. Decided without an experiment | ready |
-| [abilities](topics/abilities.md): cards, targets, energy costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
+| [abilities](topics/abilities.md): cards, targets, action point costs, three tiers of result and their preview. Cross-cutting: it touches turns, NPC AI and environment interaction, and abilities come from items, companions and town buildings | open |
 | npc-ai: monster goals and abstract telegraphed intent, so that monsters "want to win" and still surprise | open |
 | environment-interaction: fire, gas, noise, doors and traps, and how the party, monsters and items act on them. Also owns the sweep of how often the environment acts compared with what actions cost, once the variable time per tick is ready | open |
 | fame-and-raids: does the macro loop avoid both a runaway and a death spiral (the town falls and the game ends), and does it pace to about 6 hours? (agent) | open |
