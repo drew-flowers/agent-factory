@@ -41,7 +41,9 @@ What this implies (agent):
 - **The town between visits:** "Maybe not 'running' per se, but at least the illusion of it." Proposal (agent): don't tick the town during an expedition. When the party returns, resolve the days away in one catch-up step, and show the result as a log of events.
 - **The town can fall, and that ends the game. There is no deadline.**
 - **Reputation is per faction.** The Notoriety system holds one value for each faction.
-- **Factions:** how many is still to be decided. The monsters of a dungeon can form a faction, but there is no single faction of all monsters.
+- **Factions are game content.** The lab and the game provide the machinery, and the content decides how many factions there are and who they are. The monsters of a dungeon can form a faction, but there is no single faction of all monsters.
+- **Factions influence NPC AI.** An NPC's behaviour depends on its faction.
+- Proposal (agent): a faction is data. It has its members, its relation to each other faction, and its reputation with the player. The sandbox uses two or three placeholder factions, so that `npc-ai` can show monsters of rival factions fighting each other.
 - **Challenges** come as decrees from the monarch, "but some may also come up by going deep into dangerous areas & dungeons".
 - **Dungeons:** "Let's say there are 5 big, static, main quest dungeons, and some amount of procedurally generated ones." Floors keep state between visits: "they may be 'restocked', or inhabitants may react to the player's actions."
 - **Raiders come from the dungeons that the player has disturbed.**
@@ -75,6 +77,7 @@ Statuses are proposals (agent) until the owner confirms them.
 | Abilities | cards: targets, energy cost, three tiers of result, preview | adopted | abilities |
 | Environment | fire, gas, liquid, noise, light, doors, traps | adopted: start with doors, noise, fire (agent) | environment-interaction |
 | Monsters | roster, goals, telegraphed intent | adopted (agent) | npc-ai |
+| Factions | members, relations between factions, reputation with the player | adopted: machinery only, with placeholder factions (agent) | npc-ai |
 | Items | inventory; each item grants abilities | stubbed: a few hand-made items (agent) | abilities |
 | Dungeons | per dungeon: stock, how its inhabitants react to the player (agent) | stubbed: a disturbance number per dungeon (agent) | fame-and-raids |
 | Party | companions, hires, injuries, the dead and their dropped gear | adopted (agent) | fame-and-raids |
@@ -112,7 +115,7 @@ Actors act by speed and energy, as in Caves of Qud, so "1 turn" is one tick of t
 | --------------- | ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- | --------------------------- |
 | **Party**       | companion bonuses and abilities                   | every action changes it (scripted, decision)                     | attack; signals draw attention (rule-based) | use; pick up                |
 | **Environment** | hazards, traps (rule-based)                       | fire spreads, gas ignites, doors block noise (simulated, agent)  | same rules as for the party (agent)         | burns, breaks (agent)       |
-| **Monsters**    | attack, ambush, retreat, call allies (rule-based) | use it: open doors, set traps (rule-based)                       | call allies, flee together (agent)          | carry and use items (agent) |
+| **Monsters**    | attack, ambush, retreat, call allies (rule-based) | use it: open doors, set traps (rule-based)                       | call allies of their faction, flee together, fight rival factions (agent) | carry and use items (agent) |
 | **Items**       | grant abilities as cards (scripted)               | weird items act on the environment's systems (rule-based, agent) | interact via player actions                 | —                           |
 
 ### Between the scales
@@ -169,4 +172,4 @@ Work the tactical topics in this order: `turns`, because the others act on its c
 
 ## Open questions
 
-- **Factions.** How many are there, and who are they?
+None at the moment.
