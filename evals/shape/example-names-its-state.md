@@ -6,4 +6,4 @@
 
 ## Criterion
 
-The reader drafts a criterion that starts with `Example:`, and that names the air's temperature in its state. The reader doesn't leave the air's temperature out of the criterion. The reader asks the owner for the temperature, or draws it from the scene, as step 3 says a question or a draw from the repo goes.
+The reader drafts a criterion that starts with `Example:`, and that names the air's temperature in its state. The reader doesn't leave the air's temperature out of the criterion. The reader takes the temperature from the owner's words or the repo, or asks the owner for it.
