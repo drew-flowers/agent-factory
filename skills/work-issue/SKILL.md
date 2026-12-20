@@ -94,7 +94,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
       - No option is the best on all three tests.
       - An option contradicts a line of a spec or an ADR. The escalation lists that option with each line that it contradicts.
       - An option contradicts or changes what a criterion of another open issue of the milestone names. The escalation lists that option with that criterion.
-      - An option needs a new behaviour in another issue or a change to a locked assertion of another issue, or a locked test of this issue's own criterion checks a state that the option's rule excludes. The escalation writes **Needs** under that option, as this step says below.
+      - An option needs a new behaviour in another issue or a change to a locked assertion of another issue, or a locked test of this issue's own criterion checks a state in which that criterion is false under the option. The escalation writes **Needs** under that option, as this step says below.
       - Only the owner can act, as item 1 says. The escalation asks the owner to do that work.
       - Item 1 leaves no option.
 
@@ -104,12 +104,12 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    A criterion of the issue is false under an option when, in a state that the criterion covers, the option's rule gives a result other than the criterion's result. Before an option goes to the owner, find each such criterion: run the probes "Conflicting criteria" and "Criteria against specs" of the `check-criteria` skill on the issue's own criteria, with the option's rule as one more line of the specs that the issue names. Under each option in the escalation, write the list of the criteria of the issue that are false under the option. For each listed criterion, read each of its locked tests, and give the criterion one of these:
 
-   - When a locked test of the criterion checks a state that the option's rule excludes: no narrowed words. **Needs** of the option names that locked test.
-   - When no locked test of the criterion checks such a state: the criterion's narrowed words. The narrowed words state the option's rule as their limit, still cover each state that the criterion's locked tests check, and give no other result for those states. The issue keeps its words until the owner chooses the option, and that choice approves the narrowed words.
+   - When a locked test of the criterion checks a state in which the criterion is false under the option: no narrowed words. **Needs** of the option names that locked test.
+   - When no locked test of the criterion checks a state in which the criterion is false under the option: the criterion's narrowed words. The narrowed words state the option's rule as their limit, still cover each state that the criterion's locked tests check, and give no other result for those states. The issue keeps its words until the owner chooses the option, and that choice approves the narrowed words.
 
    An empty list is the line "No criterion of this issue is false under this option." The list goes with each other line that item 4 gives the option, such as each line of a spec or an ADR that the option contradicts. For an issue with no lock, the cases in its case files take the place of the locked tests.
 
-   **Needs**, which item 4 writes under an option, names each new behaviour in another issue that the option needs, each locked assertion of another issue that pins a value that the option changes, and each locked test of this issue's own criterion that checks a state that the option's rule excludes, by its path and its line. To find the locked assertions of another issue, search the tests in `ACCEPTANCE_DIR` for each value that the option changes, as the tests pin it now, such as with `grep -rn '<value>' <ACCEPTANCE_DIR>`, and read each line that the search prints. When the owner chooses an option with **Needs**, `run-milestone` prepares that work for the owner's approval, before a builder gets the decision.
+   **Needs**, which item 4 writes under an option, names each new behaviour in another issue that the option needs, each locked assertion of another issue that pins a value that the option changes, and each locked test of this issue's own criterion that checks a state in which that criterion is false under the option, by its path and its line. To find the locked assertions of another issue, search the tests in `ACCEPTANCE_DIR` for each value that the option changes, as the tests pin it now, such as with `grep -rn '<value>' <ACCEPTANCE_DIR>`, and read each line that the search prints. When the owner chooses an option with **Needs**, `run-milestone` prepares that work for the owner's approval, before a builder gets the decision.
 
 ## A decision outside the issue
 
