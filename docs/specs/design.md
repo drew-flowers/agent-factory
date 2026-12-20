@@ -66,7 +66,7 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 
 | Kind | Form | What the locked test does |
 |---|---|---|
-| Example | Given <state>, when <action>, then <result>. | It runs the case. |
+| Example | Example: given <state, with each input that the result depends on>, when <action>, then <result>. | It runs the case. The example covers only the state that it names. |
 | Property | For every input in <a class with named edges>, <rule> holds. | It generates inputs from the class, with a fixed seed. |
 | Budget | <measure> on <fixture> is at most <number>. | It runs a measurement, locked with the tests. |
 | Differential | The output equals <reference> on <corpus>. | It runs both and compares them. |
@@ -85,13 +85,15 @@ A budget criterion states its measurement: the runs, the lowest and the highest 
 
 A criterion still names the inputs that it covers. A generator over a named class is one way to name them. An invariant of the chain becomes a property or a budget criterion.
 
+An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
+
 ### Issues
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are lazy readings and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
-- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. It runs a throwaway probe for each equality or differential criterion, and searches the locked tests for an assertion that the criterion contradicts. For each new way to change the state, such as a new call, it lists the refusals that the new way skips. These are refusals that the other ways into that state make. For each list of causes, it lists the causes that the code or the specs imply and the list lacks. For each lazy-reading criterion, it drafts the state of its case in a scratch folder. It checks that every pair of cases of one issue differ in a state that the lazy reader can observe. The owner settles each finding at gate 2. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md).
+- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. It runs a throwaway probe for each equality or differential criterion, and searches the locked tests for an assertion that the criterion contradicts. For each new way to change the state, such as a new call, it lists the refusals that the new way skips. These are refusals that the other ways into that state make. For each list of causes, it lists the causes that the code or the specs imply and the list lacks. For each lazy-reading criterion, it drafts the state of its case in a scratch folder. It checks that every pair of cases of one issue differ in a state that the lazy reader can observe. For each example and budget criterion whose code is on the build branch, it runs the criterion's scene, and reports when the result already holds, can't hold, or holds only for some values of its number. It reports an example that leaves out an input that its result depends on. The owner settles each finding at gate 2, with the measured value beside each number. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
 - Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.

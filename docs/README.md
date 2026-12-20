@@ -74,6 +74,11 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0056. Check the rules for tests before the lock](adrs/0056-check-the-rules-for-tests-before-the-lock.md).
 - [0057. A light label for a change of wording](adrs/0057-a-light-label-for-wording.md).
 - [0058. Show each issue's usage in the counts](adrs/0058-usage-in-the-counts.md).
+- [0059. An example covers only the state that it names](adrs/0059-an-example-covers-the-state-it-names.md).
+- [0060. Run each example before the owner approves it](adrs/0060-run-the-example-before-approval.md).
+- [0061. The factory narrows a criterion to the owner's decision](adrs/0061-the-factory-narrows-a-criterion-to-the-owners-decision.md).
+- [0062. An escalation opens with its pick](adrs/0062-an-escalation-opens-with-its-pick.md).
+- [0063. Count a cause across milestones](adrs/0063-count-a-cause-across-milestones.md).
 
 ## Lab findings
 
