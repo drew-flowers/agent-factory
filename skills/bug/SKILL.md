@@ -34,7 +34,7 @@ Report: $ARGUMENTS
 
    ## Acceptance criteria
    - [ ] Example: given <the reproduction, with each input that the result depends on>, when <action>, then <what the quoted line requires>.
-   - [ ] Example: given <each case of the class that the quoted line's words cover, other than the reproduction, in a criterion of its own, with each input that the result depends on>, when <action>, then <what the quoted line requires>.
+   - [ ] <the criteria for the class that the quoted line's words cover, other than the reproduction, as `criteria-fit-the-purpose` says, each in a form of [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria), with what the quoted line requires as its result>.
 
    ## Out of scope
    Anything the quoted line doesn't require.
