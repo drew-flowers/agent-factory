@@ -25,6 +25,7 @@ The owner agreed to this on 2026-12-20.
 - A criterion that the owner approves says what it covers, so a builder and the verifier read it the same way.
 - `/shape` writes longer examples.
 - A fault outside the named state goes to the queue, and a later milestone can make it a property.
+- Principle `criteria-fit-the-purpose` still holds: when the purpose names a class, `/shape` drafts a property for it, or an example for each case. It no longer reads one example as the class.
 
 ## Status
 

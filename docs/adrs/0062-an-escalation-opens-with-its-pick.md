@@ -8,7 +8,7 @@ An escalation lists options and asks the owner to choose. It needn't say which o
 
 - The line after an escalation's question is `Recommended: <option>`, with one sentence on what the owner would notice if they choose it, in everyday words.
 - Each term of the domain, such as the wet-bulb temperature, gets a gloss in everyday words where it first appears.
-- When the question is about how the real world works, the builder looks for the answer in a source before it escalates. The escalation says which option the source supports, and names the source.
+- When the options differ in intent and the question is about how the real world works, the builder looks for the answer in a source before it escalates. The escalation says which option the source supports, and names the source.
 - The pick doesn't change who decides. The owner chooses, and may choose another option.
 
 The owner agreed to this on 2026-12-20.

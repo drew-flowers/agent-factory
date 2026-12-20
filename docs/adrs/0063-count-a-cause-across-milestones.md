@@ -6,7 +6,7 @@
 
 ## Decision
 
-- `counts.sh` also counts each cause other than `code` over the last 3 milestones, the current one included.
+- `counts.sh` also counts each cause other than `code` and `other` over the last 3 milestones, as the count for one milestone skips both,, the current one included.
 - When a cause comes up in 2 of those milestones or more, the queue issue for the cause lists each milestone with its findings. A second run files no second issue for the same cause and the same 3 milestones.
 - 3 milestones is a parameter. Its derivation: the cause `criterion` came back within 2 milestones here, so 3 milestones see it twice.
 
