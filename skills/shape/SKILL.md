@@ -168,7 +168,7 @@ Sketch in ASCII during the conversation, because a terminal shows Mermaid as sou
 One or two sentences: what changes for the user, and why.
 
 ## Acceptance criteria
-- [ ] Given <state>, when <action>, then <observable result>.
+- [ ] <a criterion, in a form that [Acceptance criteria](#acceptance-criteria) gives>.
 
 ## Out of scope
 What this issue doesn't do.
@@ -195,7 +195,7 @@ Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks fo
 
 An agent will turn each criterion into a test without seeing how the code gets written. So each one must be observable from outside and pass or fail without opinion. Draft each one as `criteria-fit-the-purpose` says.
 
-- Good: "When the user submits the sign-up form with an empty email, an error shows beside the field and no account is created."
+- Good: "Example: given the sign-up form with an empty email and a valid password, when the user submits it, then an error shows beside the email field and no account is created."
 - Too vague: "The form handles bad input properly."
 - Too implementation-specific: "`SignupForm.Submit()` calls `EmailValidator.Check()`."
 
@@ -212,6 +212,7 @@ A verifier can't prove a criterion that must hold for every possible input, such
 
 A criterion of an issue with locked tests states an example, a property, a budget or a comparison:
 
+- **Example:** "Example: given <state, with each input that the result depends on>, when <action>, then <result>." The criterion starts with `Example:`. Name each input that the result depends on: read the code and the specs, and list each input that they show the result depends on. Give the value of each input as step 3 gives a parameter, with its derivation. Leave out no input that the result depends on.
 - **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." Edges are values such as the empty input, the smallest and the largest value, and the largest input. The fixed seed makes each run check the same inputs, so a failure repeats.
 - **Budget:** "Budget: <measure> on <fixture> is at most <number>. Measured: <runs> runs of the check, medians from <lowest> to <highest>." The lock holds the fixture and the measurement with the tests. The number is a parameter, and its measurement is its derivation. Read the branch that the issue builds on for the code that the measure runs on, such as the script that it times:
   - **The branch has the code:** set the number as the principle skill `explain-the-number` says, on that code. The criterion gives the runs, the lowest and the highest median, and the number.
