@@ -27,9 +27,9 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`check-criteria`** checks draft criteria in a fresh context, before the owner approves them. It runs before gate 2, and on the follow-up issue that `run-milestone` drafts for a decision (see [Escalations](#escalations)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0046](../adrs/0046-one-decision-one-approval.md).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. It coordinates only: a builder builds each issue, and a lander takes each PR to the gate, so its own context stays small. See [ADR 0054](../adrs/0054-a-lander-takes-each-pr-to-the-gate.md). When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
-- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it writes lazy-reading cases in place of the tests, and makes no lock. It runs the audit on each change to a skill's text. See [skill changes](skill-changes.md).
+- **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it makes the changes that the criteria name, and makes no lock. See [skill changes](skill-changes.md).
 - **The lander** is a fresh subagent that `run-milestone` starts for one PR, on the session's model. It waits for CI, invokes `/verify-pr`, and runs `land.sh`. It never fixes the work: it only rebases and pushes the branch on `LAND: BEHIND`. It reports one line: merged, a fail verdict with its findings, work for a builder (failed CI, a refusal of the gate or a rebase conflict) with what the script printed, or an escalation.
-- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It runs the audit on each change to a skill's text and on the issue's lazy-reading cases, and lists its human checks for the owner.
+- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It fails a PR only for the check, a criterion that isn't met or isn't proven, or a lock that an amendment weakens. Each other finding is a note for the owner, and it lists its human checks for the owner. See [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
 
@@ -53,7 +53,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### The queue
 
 - An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
-- An agent files a problem it notices as a queue issue, without asking the owner. The issue records its source: a real run, a probe or a reading. `/shape` ranks evidence from real runs first. See [ADR 0031](../adrs/0031-measure-a-rule-before-removing-it.md).
+- During a run, an agent files no queue issue. It writes a problem that it notices as a `factory-note:` line in its PR body, and the milestone PR lists each note. The owner decides at the review which notes become queue issues. See [ADR 0066](../adrs/0066-agents-file-no-queue-issues-during-a-run.md).
 - `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
 
 ### The flow
@@ -116,16 +116,16 @@ The factory turns what the owner approved into merged, proven work, for any repo
   - `tooling`: CI or the environment.
 - When `run-milestone` writes the milestone PR, a script counts each issue's fail verdicts, amendments, escalations and causes into a `## Counts` section of the PR body.
 - The counts also hold the principles. A citation is a `factory-principle:` line in the body or a comment of a PR of the milestone's issues, counted by its name. An escalation that a principle would have settled is one whose `factory-decision:` names a principle. A name counts when it is a whole word and the name of a principle skill: in the plugin, or in the project's `.claude/skills/`.
-- A cause other than `code` that two issues of the milestone share becomes one queue issue that quotes the findings. A second run files no second issue for the same cause and milestone. See [ADR 0026](../adrs/0026-causes-and-counts.md). A cause other than `code` and `other` that 2 of the last 3 milestones share becomes one queue issue too, which lists each milestone with its findings. See [ADR 0063](../adrs/0063-count-a-cause-across-milestones.md).
+- The counts list each cause other than `code` that two issues of the milestone share, with its findings. See [ADR 0026](../adrs/0026-causes-and-counts.md). `run-milestone` runs `counts.sh` without `--file`, so the counts file no queue issue (ADR 0066).
 - The counts list each escalation of the milestone. Each item gives the first line of the escalation, which states its question, and the first line of its decision, with the links of both. The owner reads this list at the milestone review. No label classifies an escalation. See [ADR 0047](../adrs/0047-escalations-state-their-question.md).
-- The counts list each `factory-decision:` of the milestone that names no principle, with a link to it. If the list has a decision, it becomes one queue issue for the milestone. The queue issue quotes each decision with the first line of the escalation that it answers. A second run files no second issue for the same milestone.
+- The counts list each `factory-decision:` of the milestone that names no principle, with a link to it. The owner reads the list at the milestone review.
 
 ### Settings
 
 - The settings are in `.factory/config` on the trunk.
 - A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`, and `FACTORY_BUILDER_MODEL`, which has no setting in `.factory/config`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
 
-- `FACTORY_BUILDER_MODEL` names the model of the first builder of each issue: `sonnet` when it is unset or empty. Each later builder of the issue uses the session's model. See [ADR 0055](../adrs/0055-the-first-builder-uses-a-cheaper-model.md).
+- `FACTORY_BUILDER_MODEL` names the model of each builder of an issue: `sonnet` when it is unset or empty. A builder of an issue whose PRs hold two fail verdicts or more uses the session's model. See [ADR 0067](../adrs/0067-every-builder-uses-the-cheaper-model.md).
 
 ### Usage
 
@@ -145,4 +145,4 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ## Out of scope
 
 - CI on Windows.
-- A dashboard of what needs the owner, and a retrospective skill. The factory records problems as queue issues when they come up.
+- A dashboard of what needs the owner, and a retrospective skill. The milestone PR lists the problems that agents noticed, as notes.
