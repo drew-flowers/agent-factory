@@ -1,13 +1,13 @@
 ---
 name: test-behavior-not-implementation
-description: "Principle: a test checks what the product does, not how it does it. Use when writing a locked acceptance test, an amendment to one, or a lazy-reading case, and when the verifier judges whether a test is weak."
+description: "Principle: a test checks what the product does, not how it does it. Use when writing a locked acceptance test or an amendment to one, and when the verifier judges whether a test is weak."
 ---
 
 # test-behavior-not-implementation
 
 ## When
 
-Writing a locked acceptance test, an amendment to one, or a lazy-reading case. Judging whether such a test is weak.
+Writing a locked acceptance test, or an amendment to one. Judging whether such a test is weak.
 
 ## Rule
 
