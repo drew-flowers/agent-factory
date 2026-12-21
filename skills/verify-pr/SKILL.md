@@ -117,14 +117,9 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 ## Narrowings
 
-A `factory-criterion-narrowed: <old words> -> <new words>: <the decision>` line of the PR body records a criterion that the builder narrowed to the owner's decision, as the section "Narrowing a criterion to the owner's decision" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says. Judge each line against these conditions:
+A `factory-criterion-narrowed: <old words> -> <new words>: <the decision>` line of the PR body records a criterion that the builder narrowed to the owner's decision. Judge each line against each condition that the section "Narrowing a criterion to the owner's decision" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` gives, with this evidence: the issue's comments, the old words, the new words, and each locked test of the criterion (for an issue with no lock, its cases). Read each locked test and compare its state with the new words. Judge also that the new words don't widen the old words.
 
-- The issue has a comment `factory-decision:`, and the decision's rule makes the old words false in some states.
-- The new words state the decision's rule as their limit.
-- The new words cover each state that a locked test of the criterion checks, and give no other result for it. For an issue with no lock, read the cases in place of the locked tests. Read each locked test of the criterion, and compare its state with the new words.
-- The new words don't widen the old words.
-
-A line that breaks a condition is a fail finding with the cause `criterion`. The finding names the line, and the decision or the locked test that shows the break. A line that keeps each condition gets no finding. A narrowing that the PR makes without such a line is a change to a criterion that the issue doesn't allow: a fail finding with the cause `criterion`.
+A line that breaks a condition is a fail finding with the cause `criterion`. The finding names the line, and the decision or the locked test that shows the break. A line that keeps each condition gets no finding. A narrowing that the PR makes without such a line is a fail finding with the cause `criterion`.
 
 ## Choices
 
