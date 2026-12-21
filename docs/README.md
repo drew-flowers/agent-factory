@@ -83,6 +83,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0065. Only fixed checks fail a PR](adrs/0065-only-fixed-checks-fail-a-pr.md).
 - [0066. Agents file no queue issues during a run](adrs/0066-agents-file-no-queue-issues-during-a-run.md).
 - [0067. Every builder uses the cheaper model](adrs/0067-every-builder-uses-the-cheaper-model.md).
+- [0068. The owner picks the notes](adrs/0068-the-owner-picks-the-notes.md).
 
 ## Lab findings
 
