@@ -1,6 +1,6 @@
 ---
 name: run-milestone
-description: Work through a shaped GitHub milestone issue by issue, without the owner starting each one, then open one pull request for the owner to review. Use when the owner asks to run, build or work through a milestone.
+description: Work through a shaped GitHub milestone issue by issue, without the owner starting each one, then open one pull request for the owner to review. Use only when the owner asks to run, build or work through a milestone, or says yes to an offer to start one. A builder, a lander or a verifier never invokes it.
 argument-hint: "[milestone-number]"
 ---
 
@@ -13,6 +13,13 @@ Each run handles one batch of issues, so it can resume after a crash and is suit
 When a script of this skill exits 2, act as item 1 of step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says for a tool's error.
 
 Invoke the `ste` skill on the body of each PR that this skill opens, before you open the PR or change its body, because the owner decides from it.
+
+## Starting a run
+
+A skill that offers the owner a run starts it this way once the owner says yes:
+
+1. When the session has a tool that creates a new Claude Code session, create one with this repository, the current permission mode and the prompt `/loop /run-milestone <M>`, and tell the owner its name or link. A new session holds none of the context of this one, so no request of the run resends that context.
+2. When the session has no such tool, or the tool returns an error, invoke the `loop` skill in this session with `/run-milestone <M>`, and tell the owner that the run is in this session.
 
 ## Each run
 
@@ -27,7 +34,7 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
    The last command prints the trunk, `<trunk>` below.
 
-   - If the milestone is missing or has no issues, tell the owner to run `/shape`, and end the loop.
+   - If the milestone is missing or has no issues, end the loop, and ask the owner whether to run `/shape`. On a yes, invoke the `shape` skill.
    - Milestones are built one at a time, in roadmap order. If another `milestone-*` branch isn't merged into the trunk (`git merge-base --is-ancestor origin/<branch> origin/<trunk>` fails), tell the owner which, and end the loop.
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
 
@@ -120,7 +127,7 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
 ## When nothing is left to pick
 
 - **Every issue is closed:** finish the milestone (below), then notify the owner and end the loop.
-- **Open issues remain, all blocked:** notify the owner which issues need them and why, and end the loop. They decide each one with a comment on the issue that starts with `factory-decision:`, or merge or close its open approval PR, then restart it.
+- **Open issues remain, all blocked:** notify the owner which issues need them and why, and end the loop. They decide each one with a comment on the issue that starts with `factory-decision:`, or merge or close its open approval PR. When the owner says in this session that they have done so, invoke the `loop` skill with `/run-milestone <M>` again.
 
 ## Finish the milestone
 

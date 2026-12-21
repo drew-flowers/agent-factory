@@ -1,7 +1,6 @@
 ---
 name: shape
-description: Turn what the owner wants, from one change to a whole project or a brain dump of ideas, into an agreed design, an ordered roadmap of milestones, and GitHub issues sized by behaviour, with testable acceptance criteria and a risk label for the next milestone. Use when the owner describes a feature, a product idea, a project or a change and wants it designed, planned, broken down or added to the roadmap, or when a design changes and existing issues or milestones need reworking.
-disable-model-invocation: true
+description: Turn what the owner wants, from one change to a whole project or a brain dump of ideas, into an agreed design, an ordered roadmap of milestones, and GitHub issues sized by behaviour, with testable acceptance criteria and a risk label for the next milestone. Use only when the owner asks for a feature, a product idea, a project or a change to be designed, planned, broken down or added to the roadmap, asks to rework existing issues or milestones, or says yes to an offer to run it. A builder, a lander or a verifier never invokes it.
 argument-hint: "[what you want]"
 ---
 
@@ -87,7 +86,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For intent, ask as step 3 says. Decide each other open decision as step 3 says, and list it as an assumption that the owner can veto. Before you ask the owner a question, look for its answer in the repo: the docs, the code, the config and the history.
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place, and apply each answer as step 3 says, until no marks remain.
-   - **For a question that depends on feel, or on how systems behave together,** ask the owner whether to run `/lab <topic>` for it, and wait for their answer. When the owner chooses a lab, end the design there: the owner runs `/shape` again with the topic's handoff. When the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype, and the owner runs `/shape` again after trying it.
+   - **For a question that depends on feel, or on how systems behave together,** ask the owner whether to run `/lab <topic>` for it, and wait for their answer. When the owner chooses a lab, end the design there and invoke the `lab` skill with the topic. Its last step offers `/shape` with the topic's handoff. When the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype, and the owner runs `/shape` again after trying it.
 5. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Apply each answer as step 3 says. When an answer changes the design, return to step 4.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads the docs too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
@@ -125,7 +124,7 @@ The request can be anything from one small change to a whole project or a brain 
 
    - If a milestone's branch already exists, merge the trunk into it so it's current: `git switch milestone-<M> && git pull && git merge origin/<trunk> && git push`.
    - In dependency order, create issues with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh new --milestone <M> --risk <low|high> "<issue title>" < <file>`, which prints the issue's number. Add `--no-lock` for an issue that step 7 gives the label `factory:no-lock`. Add `--light` for an issue that step 7 marks `factory:light`. Update with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh edit <N> --risk <low|high> < <file>`.
-   - If a milestone is ready to build, tell the owner to start it with `/loop /run-milestone <M>` in a new session. A new session starts with none of the context of shaping, so no request of the run resends that context.
+   - If a milestone is ready to build, ask the owner whether to start it now, and wait for their answer. On a yes, start it as [Starting a run](../run-milestone/SKILL.md#starting-a-run) says.
 
 ## Roadmap
 

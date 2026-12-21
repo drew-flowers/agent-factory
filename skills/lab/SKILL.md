@@ -1,7 +1,6 @@
 ---
 name: lab
-description: Explore a design with the owner before it's ready for /shape. Enumerate the things involved and how they interact, choose how deep each interaction goes, then agree, build and review small throwaway experiments until the design can be written as testable criteria. The lab keeps a system catalog, an interaction matrix and a journal per topic, so the work builds up across sessions. Use when the owner wants to explore, whiteboard, spike, prototype or try out an idea, a behaviour or how systems interact, or when /shape finds a question it can't settle on paper.
-disable-model-invocation: true
+description: Explore a design with the owner before it's ready for /shape. Enumerate the things involved and how they interact, choose how deep each interaction goes, then agree, build and review small throwaway experiments until the design can be written as testable criteria. The lab keeps a system catalog, an interaction matrix and a journal per topic, so the work builds up across sessions. Use only when the owner asks to explore, whiteboard, spike, prototype or try out an idea, a behaviour or how systems interact, or says yes to an offer to run it, such as the offer that /shape makes for a question it can't settle on paper. A builder, a lander or a verifier never invokes it.
 argument-hint: "[topic or question]"
 ---
 
@@ -57,7 +56,7 @@ Keep the topic's journal current after every step, so a session can stop anywher
 8. **Review together.** Show the evidence (Read images yourself, and point the owner to files they can open), then say what you saw against the hypothesis. Lead with surprises. With each result, offer a scripted or rule-based way to get the outcome alongside any deeper fix, so the owner can choose less depth as easily as more. The owner decides: answered, revise and rerun, a new card, simplify, park, or drop it. Record the result and decision on the card, copy the evidence the decision rests on into `topics/<slug>/`, and update the catalog, matrix and loops.
 
    **Watch for depth.** Step 4 catches new systems; this catches a topic going deeper on the same one. Before proposing a new mechanism to fix the last result, or once one system has had three cards, stop and ask the owner whether the topic still serves the intent, and whether the interaction could be scripted or rule-based instead. The owner may go on, simplify, or **park** it: a parked topic or system keeps a **Resume** note in its journal (where it stopped, what was tried, what to try next) and its status in `LAB.md` becomes `parked`.
-9. **Graduate** when the topic is ready (below). Write its handoff, set its status to `ready`, and tell the owner to run `/shape <topic>`. Shape sets it to `handed off`.
+9. **Graduate** when the topic is ready (below). Write its handoff, set its status to `ready`, then ask the owner whether to take it to `/shape` now, and wait for their answer. On a yes, invoke the `shape` skill with the topic. Shape sets it to `handed off`.
 
 Not every topic reaches step 9. A topic that answers "no, keep it simple" is a good result: record the decision and close it. A topic parked to come back to later is a good result too.
 
