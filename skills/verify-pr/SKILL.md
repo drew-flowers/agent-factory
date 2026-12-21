@@ -117,7 +117,7 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 
 ## Narrowings
 
-A `factory-criterion-narrowed: <old words> -> <new words>: <the decision>` line of the PR body records a criterion that the builder narrowed to the owner's decision. Judge each line against each condition that the section "Narrowing a criterion to the owner's decision" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` gives, with this evidence: the issue's comments, the old words, the new words, and each locked test of the criterion (for an issue with no lock, its cases). Read each locked test and compare its state with the new words. Judge also that the new words don't widen the old words.
+A `factory-criterion-narrowed: <old words> -> <new words>: <the decision>` line of the PR body records a criterion that the builder narrowed to the owner's decision. Judge each line against each condition that the section "Narrowing a criterion to the owner's decision" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` gives, with this evidence: the issue's comments, the old words, the new words, and each locked test of the criterion (for an issue with no lock, its cases). Read each locked test and compare its state with the new words. New words that leave out the state of a locked test of the criterion break a condition. New words that widen the old words break one too.
 
 A line that breaks a condition is a fail finding with the cause `criterion`. The finding names the line, and the decision or the locked test that shows the break. A line that keeps each condition gets no finding. A narrowing that the PR makes without such a line is a fail finding with the cause `criterion`.
 
