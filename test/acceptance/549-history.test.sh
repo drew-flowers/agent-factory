@@ -113,12 +113,12 @@ fx_restore repo
   expect_line check '10, 11' "$(m_url 1000 10001)" "$(m_url 1110 11101)"
   run_counts 12
   expect_status 0
-  expect_line test '9, 11' "$(m_url 900 9001)" "$(m_url 1100 11001)"
+  expect_no_line test
   expect_line check '10, 11'
   run_counts 13
   expect_status 0
   expect_no_line test
-  expect_line check '10, 11'
+  expect_no_line check
 ) || { echo "case: numeric order" >&2; exit 1; }
 
 # A cause in two issues of the current milestone only, or of one earlier milestone only: no line. Two issues of
