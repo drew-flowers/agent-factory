@@ -170,7 +170,7 @@ When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to te
 
 The owner's `factory-decision:` on this issue can make a criterion of this issue false in some states. This is the one change to the issue's criteria after its tests are locked that needs no amendment by the owner. Narrow the criterion yourself, and don't escalate, when all of these hold:
 
-- The issue has a comment that starts with `factory-decision:`, and the criterion is false in some states because of that decision's rule. A request of the owner during the work is no decision (see [Requests during the work](#requests-during-the-work)).
+- The issue has a comment that starts with `factory-decision:`, and a fail finding of the verifier, with the cause `criterion`, says that the criterion is false in some states under that decision's rule. A request of the owner during the work is no decision (see [Requests during the work](#requests-during-the-work)).
 - Step 7 gives the criterion narrowed words for the decision's rule, as it does for an option, and no **Needs**.
 
 Write the narrowed words as step 7 gives them for an option. Then write a line of its own in the PR body: `factory-criterion-narrowed: <old words> -> <new words>: <the decision>`. The old words are the criterion's words, the new words are the narrowed words, and the last part quotes or links the decision. Change no locked test, and make the code meet the new words. The verifier judges the line, and the milestone PR lists it for the owner.
