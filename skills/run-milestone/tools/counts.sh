@@ -39,6 +39,10 @@
 #     URL and the quote of the escalation that it answers. It says that a principle or a rule needs two decisions of one
 #     kind, and a fix for tooling needs one. Its body has the line "factory-source: run". A milestone that already has
 #     one, open or closed, gets no second: the body's last line, "factory-counts: decisions milestone <M>", marks it.
+# Then a line "Narrowed criteria: <N>": the "factory-criterion-narrowed:" lines in the bodies of the PRs, open or
+# closed, of the milestone's issues' branches. Below it, a list item for each, in order of issue number, then of PR
+# number, then of the lines in the body: its issue, the text after the mark, and its PR's URL. A line counts only from
+# its first byte, and a CR at its end is dropped.
 # Last, when a comment on an issue of the milestone starts with "factory-usage:", a part "### Usage": a list item for
 # each issue, lowest number first, then "coordination" and "total". Each holds, for each model, the input, cache write,
 # cache read and output tokens, which are the sums of the matching lines of the comments, as usage.sh prints them, and
@@ -79,6 +83,20 @@ principles() {
 }
 plugin_skills="$(cd "$(dirname "$0")/../.." && pwd)"
 names="$(principles "$plugin_skills" ${top:+"$top/.claude/skills"})"
+
+# narrowed_lines <issue numbers>: print "<issue>\t<PR number>\t<line number>\t<text>\t<URL>" for each
+# "factory-criterion-narrowed:" line, in the body of a PR of the branch of one of the issues, as the section reads
+# them. The text has its tabs as spaces, and no spaces at its ends. On a failed call, it returns 2.
+narrowed_lines() {
+  local lines
+  lines="$(get "$R/pulls?state=all&per_page=100" '.[] | .number as $p | (.html_url // "#\($p)") as $u
+    | .head.ref as $r | ((.body // "") | split("\n") | map(sub("\r$"; "")) | to_entries[])
+    | select(.value | startswith("factory-criterion-narrowed:"))
+    | "\($r)\t\($p)\t\(.key)\t\(.value | ltrimstr("factory-criterion-narrowed:") | gsub("\t"; " ") | gsub("^ +| +$"; ""))\t\($u)"')" || return 2
+  awk -F '\t' -v nums="$1" 'BEGIN { split(nums, a, " "); for (i in a) want[a[i]] = 1 }
+      match($1, /^issue-[0-9]+-/) { n = substr($1, 7, RLENGTH - 7); if (n in want) printf "%s\t%s\t%s\t%s\t%s\n", n, $2, $3, $4, $5 }' <<<"$lines" \
+    | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n
+}
 
 # get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call and returns 2.
 get() {
@@ -329,6 +347,14 @@ if [ -n "$decisions" ]; then
   echo
   printf '%s\n' "$decisions"
   if [ -n "$decisions_queue" ]; then echo; echo "Queue issue $decisions_queue quotes them."; fi
+fi
+
+narrowed="$(narrowed_lines "$numbers")" || exit 2
+echo
+echo "Narrowed criteria: $(grep -c . <<<"$narrowed")"
+if [ -n "$narrowed" ]; then
+  echo
+  awk -F '\t' '{ print "- #" $1 ": " $4 " (" $5 ")" }' <<<"$narrowed"
 fi
 
 if grep -q '^V' <<<"$facts"; then
