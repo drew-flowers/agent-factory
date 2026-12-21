@@ -31,13 +31,13 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    wt="$(mktemp -d)/pr-<PR>" && git worktree add -q --detach "$wt" refs/factory/pr-<PR> && echo "$wt"
    ```
 
-   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `audit.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
+   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `review.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`.
 
-   Then also find the evidence for each criterion. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says. For each other issue, the evidence that a criterion holds is a test that fails when the criterion doesn't hold, or a run of the product, as the project's `CLAUDE.md` describes, whose output you observe. A test that passes without proving its criterion, such as one that asserts too little or mocks the behaviour under test, is a fail finding with the cause `test`. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric that step 1 read from the base as the project's `REVIEW.md`.
+   Then also find the evidence for each criterion. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says. For each other issue, the evidence that a criterion holds is a test that fails when the criterion doesn't hold, or a run of the product, as the project's `CLAUDE.md` describes, whose output you observe. A test that passes without proving its criterion, such as one that asserts too little or mocks the behaviour under test, is a fail finding with the cause `test` when a run of the product shows that the criterion doesn't hold. When a run of the product shows that the code meets the criterion, the run is its evidence, and the weak test is a note for the owner. Change the code on purpose to show that a test is weak only on an issue with the label `risk:high`. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric that step 1 read from the base as the project's `REVIEW.md`.
 
-   The evidence for an example criterion is a test or a run of the product in the state that the criterion names. A probe of an example criterion is a run of the product in the criterion's scene with another value of one of its inputs, named or not. Such a probe is no evidence for that example criterion. Judge it as evidence for each other criterion of the issue whose condition, as **Conflicting criteria** in "Kinds of probe" writes it, covers the probe's state. List the result of each such probe that no criterion's condition covers below the heading `Notes for the queue` in the verdict comment, with the queue issue that you file for it, as the section "Problems you notice" of `work-issue` says. A run that the rubric asks for, such as a probe of a hostile input that the rubric lists, is no such probe, also when it changes an input of an example's scene: judge it by the rubric.
+   The evidence for an example criterion is a test or a run of the product in the state that the criterion names. A probe of an example criterion is a run of the product in the criterion's scene with another value of one of its inputs, named or not. Such a probe is no evidence for that example criterion. Judge it as evidence for each other criterion of the issue whose condition, as **Conflicting criteria** in "Kinds of probe" writes it, covers the probe's state. List the result of each such probe that no criterion's condition covers as a note for the owner. A run that the rubric asks for, such as a probe of a hostile input that the rubric lists, is no such probe, also when it changes an input of an example's scene: judge it by the rubric.
 
    A property criterion ("for every <input> in <class>, <rule> holds") needs a test that generates inputs from that class with a fixed seed. If the criterion names a seed, the test uses it. The test also covers each edge that the criterion names. Read how the test seeds its generator. A test that doesn't seed its generator with a fixed value, such as one with no seed, or with a seed from the time, the process or another value that changes between runs, is a fail finding with the cause `test`, even when the test passes: its inputs depend on what the generator does by default, and a failure need not repeat. A budget criterion's test that doesn't keep in `ACCEPTANCE_DIR` what step 2 of `work-issue` gives a budget criterion is a fail finding with the cause `test`.
 
@@ -69,8 +69,8 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    ```
 
    For each amendment `<k>` in that list, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). An amendment is fine in two cases. In the first, it fixes a test that is wrong, as the section "Wrong tests" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a wrong test, and changes no other assertion. In the second, it adds assertions for the case that a `factory-choice:` line of the PR body gives the criterion, and removes or weakens none. Judge the choice itself as [Choices](#choices) says. Each other amendment is a fail finding with the cause `test`, such as an amended test that asserts less than its criterion requires, or that was bent to fit the code.
-6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
-7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. The findings of this step are each fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
+6. **Read the skill text** that the PR changes, whatever the issue's labels, once, against the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Each place where the PR's words break a standard is a note for the owner.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. A fault that the rubric counts as a finding, and that a command shows breaks a criterion of the issue, is a fail finding with the cause `code`. Each other fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`, is a note for the owner. A note of the second kind names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
 8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
@@ -79,19 +79,19 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, `<lock>` is `none`.
 
-   Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says, and the notes for the queue that step 4 gives.
+   Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A note doesn't change the verdict.
 
    - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds. The gate may merge on a pass with nobody reading the code.
-   - **fail**: a criterion isn't met, a criterion that no case of `human` below covers isn't proven, a step above gives a fail finding, or the rubric counts a fault of the PR as a finding. Say exactly what's wrong, as the rubric asks of a finding.
+   - **fail**: the check fails, a criterion isn't met, a criterion that no case of `human` below covers isn't proven, or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding.
    - **human**: no finding is a fail finding, and one of these holds. List each check that a person must make, and what they must see.
      - The issue has a human check, or a criterion that asks for taste or feel, such as "reads well".
      - You have a suspicion: a fault that no command or test shows. The rubric gives `human` for it.
-     - A finding of [Skill text](#skill-text) is false, as that section defines a false finding.
+     - A `factory-choice:` line breaks a condition, as [Choices](#choices) says.
 
    A fail verdict names a cause for each finding, so that a cause that comes up again can become a rule. Its comment holds one line `factory-cause: <cause>` for each finding, each on a line of its own, before the verdict line. The causes:
 
    - `criterion`: the criterion was unclear or wrong.
-   - `test`: a locked test or a lazy-reading case was wrong or weak.
+   - `test`: a locked test was wrong or weak.
    - `check`: a tool could have caught it, such as a compiler setting, an analyzer rule or a step in the check.
    - `code`: a plain fault in the code.
    - `tooling`: CI or the environment.
@@ -102,18 +102,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
 9. **Return** the verdict and findings to whoever asked. Don't fix anything yourself: the verifier and the builder stay separate.
 
-Each return after step 2 adds `<worktree>`, with a verdict or with none, such as a stop of [Skill text](#skill-text), first removes it from the clone: `git worktree remove --force <worktree>`.
-
-## Skill text
-
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Audit the PR's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Run `${CLAUDE_SKILL_DIR}/../audit/tools/audit.sh`, the plugin's copy, as step 2 says, so the PR can't change the audit that judges it. Give it `--base origin/<base>`, with `<base>` from step 1. Before you run a case, read it: its `## State` must set up the state that its `## Criterion` gives. Put each `audit:` line in the verdict comment. Then:
-
-- Sort each finding of your run as the principle skill `findings-are-about-the-diff` says. That skill says where an old fault goes. Judge each of the PR's findings as the next three bullets say.
-- A finding is false only when the standard that it names shows that its quoted words don't break that standard. Read the quoted words against that standard. When the PR body quotes the finding with a reason, read the reason too: it makes the finding false only when that standard shows it.
-- Each finding that isn't false stands. It is a fail finding, with the cause `code`, because the skill's text is the product.
-- For each false finding, the comment quotes the finding and gives the reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
-- A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
-- When `audit.sh` exits 2, post no verdict. Return that `audit.sh` exited 2, and the reason that it printed: the issue waits.
+Each return after step 2 adds `<worktree>`, with a verdict or with none, first removes it from the clone: `git worktree remove --force <worktree>`.
 
 ## Choices
 
@@ -123,14 +112,13 @@ A `factory-choice:` line records an option that the builder took without the own
 - For the specs and the ADRs: the specs and the ADRs on the base branch, read as step 1 says.
 - For the other open issues of the milestone: the criteria of each open issue of the PR's milestone other than the PR's own issue. `gh api "repos/{owner}/{repo}/issues/<N>" --jq .milestone.number` prints the milestone, and `gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=open"` lists its open issues.
 
-A line whose choice breaks a condition is a fail finding with the cause `criterion`. The finding names the condition, and the option, the spec or ADR line, or the criterion that shows the break. A line whose choice keeps each condition gets no finding.
+A line whose choice breaks a condition makes the verdict `human`. The verdict names the condition, and the option, the spec or ADR line, or the criterion that shows the break. A line whose choice keeps each condition changes nothing.
 
 ## An issue with no lock
 
-A lazy reading names a case, as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says. Nothing locks the cases, so you judge them, as step 5 judges an amended test.
+An issue labelled `factory:no-lock` changes only prose. Its criteria are human checks, and criteria that each name a file and the change in it.
 
-- **Each lazy reading.** Each lazy-reading criterion needs its case file, with the criterion's state and what the criterion says the reader does. A criterion with no case, or a case that says less than its criterion, is a fail finding with the cause `test`. [Skill text](#skill-text) runs the audit with each case that the audit skill's "When to run it" gives.
+- **Each named change.** Read the diff for each change that a criterion names. A change that a criterion names and the diff lacks is a fail finding with the cause `code`. A change of the diff that no criterion names is a note for the owner.
 - **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
-- **A light issue.** For an issue that also has the label `factory:light`, [Skill text](#skill-text) runs the audit once, with no case, as the audit skill's "When to run it" says for the label. Read each change of the diff against the criteria. A change to what a reader of a skill does, as step 7 of `${CLAUDE_SKILL_DIR}/../shape/SKILL.md` defines it for the mark `factory:light`, is a fail finding with the cause `criterion`. Each other change that no criterion names is a fail finding with the cause `code`.
 
 Then record the verdict as step 8 says, with `none` as its lock.

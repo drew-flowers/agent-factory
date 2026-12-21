@@ -27,4 +27,4 @@ The owner chose cheaper builders. In gate 1, the owner named a risk: a cheaper b
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0067: each builder uses the cheaper model.
