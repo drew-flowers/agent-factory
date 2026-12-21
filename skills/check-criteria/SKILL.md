@@ -14,7 +14,7 @@ Arguments: $ARGUMENTS. The first argument is the path of a file outside the clon
 
 ## Workflow
 
-1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design, and no other issue. The **Knock-ons** probe also searches the specs and the skills on the build branch, beside the docs that the draft names.
+1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design, and no other issue. Step 4's **Knock-ons** probe also searches the specs and the skills in the checkout of step 3, beside the docs that the draft names.
 2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With a second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh <second argument>`. With no second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh`. The build branch is the branch that the script prints. When the script exits with a status other than 0, stop, and report its error to the caller in place of the report of step 6.
 3. **Check out the build branch** in a scratch folder outside the clone:
 
