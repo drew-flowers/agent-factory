@@ -111,8 +111,8 @@ The request can be anything from one small change to a whole project or a brain 
    - **Draft each issue's goal** as `criteria-fit-the-purpose` says, and its criteria as [Acceptance criteria](#acceptance-criteria) says.
    - **Weigh each promise** in the draft criteria, as [Promises](#promises) says. The changeset gives each criterion the marks that that section gives it.
    - **Look for locked tests that the change breaks.** Read the tests in `ACCEPTANCE_DIR` on the branch that each issue will build on, and find any that expect a behaviour that the issue changes. A builder can't change a locked test. So name each one in the issue, under `## Locked tests`, and in the changeset, and tell the owner that they must change or retire it, in a PR into the trunk, before the issue starts. Offer to prepare that PR, but leave its merge to the owner, even after they approve the changeset: they check the list, and the PR goes round the gate. Don't change the test in the issue's work.
-   - **Check the draft criteria in a fresh context.** Write each issue of the draft changeset, with its goal, criteria, out-of-scope lines, `## Docs` and `## Locked tests`, to a file in a scratch folder outside the clone, such as one from `mktemp -d`. Then invoke the `check-criteria` skill with the file's path and the number of the milestone that step 6 placed the issues in. Issues that step 6 placed in no milestone take no number. It runs in a context of its own, so give it nothing of the design conversation. Wait for its report before you show the changeset. For each finding that it reports, write a fix: a changed or new criterion, an out-of-scope line, or a `## Locked tests` entry.
-   - **Show the owner one changeset** when each bullet above is done: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and their marks, its risk label, its `## Risk` lines, any `factory:no-lock` label, any `factory:light` mark, and before and after criteria for each edit. Show each finding of `check-criteria` with its fix, so that the owner settles each one. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Apply each answer of the owner as step 3 says. Change nothing until they agree.
+   - **Check the draft criteria in a fresh context.** Write each issue of the draft changeset, with its goal, criteria, out-of-scope lines, `## Docs` and `## Locked tests`, to a file in a scratch folder outside the clone, such as one from `mktemp -d`. Then invoke the `check-criteria` skill with the file's path and the number of the milestone that step 6 placed the issues in. Issues that step 6 placed in no milestone take no number. It runs in a context of its own, so give it nothing of the design conversation. Wait for its report before you show the changeset. For each finding that it reports, write a fix: a changed or new criterion, an out-of-scope line, a `## Locked tests` entry, or a change to the docs at step 6.
+   - **Show the owner one changeset** when each bullet above is done: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and their marks, its risk label, its `## Risk` lines, any `factory:no-lock` label, any `factory:light` mark, and before and after criteria for each edit. Show each finding of `check-criteria` with its fix, so that the owner settles each one. When a finding gives a measured value, show that value beside the criterion that it measures. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Apply each answer of the owner as step 3 says. Change nothing until they agree.
 8. **Apply it.**
    - Close any GitHub milestone whose branch has merged into the trunk (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
@@ -168,7 +168,7 @@ Sketch in ASCII during the conversation, because a terminal shows Mermaid as sou
 One or two sentences: what changes for the user, and why.
 
 ## Acceptance criteria
-- [ ] Given <state>, when <action>, then <observable result>.
+- [ ] <a criterion, in a form that [Acceptance criteria](#acceptance-criteria) gives>.
 
 ## Out of scope
 What this issue doesn't do.
@@ -195,7 +195,7 @@ Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks fo
 
 An agent will turn each criterion into a test without seeing how the code gets written. So each one must be observable from outside and pass or fail without opinion. Draft each one as `criteria-fit-the-purpose` says.
 
-- Good: "When the user submits the sign-up form with an empty email, an error shows beside the field and no account is created."
+- Good: "Example: given the sign-up form with an empty email and a valid password, when the user submits it, then an error shows beside the email field and no account is created."
 - Too vague: "The form handles bad input properly."
 - Too implementation-specific: "`SignupForm.Submit()` calls `EmailValidator.Check()`."
 
@@ -207,10 +207,13 @@ A criterion of an issue marked `factory:light` names a file and the change in it
 
 - **Human check:** "Human check: the owner <does something> and sees <result>." The verifier can't pass it, and lists it for the owner. An issue with a human check is `risk:high`, as [Risk labels](#risk-labels) says.
 
+A criterion doesn't pin a behaviour that its issue's Out of scope gives to a later issue of the milestone. A locked test checks each criterion for the rest of its issue, so a criterion that pins such a behaviour makes the later issue change a locked assertion. Word the criterion so that it holds before and after that later issue, or give the behaviour to this issue.
+
 A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So each criterion names the inputs it covers: a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever. An invariant of the purpose chain that holds for a class of input, such as every file or every amount, covers that whole class: its criterion is a property, or a budget when the invariant limits a measure, such as a time or a size. Out of scope names the inputs that no criterion covers.
 
 A criterion of an issue with locked tests states an example, a property, a budget or a comparison:
 
+- **Example:** "Example: given <state, with each input that the result depends on>, when <action>, then <result>." The criterion starts with `Example:`. Name each input that the result depends on: read the code and the specs, and list each input that they show the result depends on. Give the value of each input as step 3 gives a parameter, with its derivation. Leave out no input that the result depends on.
 - **Property:** "Property, seed <number>: for every <input> in <class>, <rule> holds. Its edges: <edges>." Edges are values such as the empty input, the smallest and the largest value, and the largest input. The fixed seed makes each run check the same inputs, so a failure repeats.
 - **Budget:** "Budget: <measure> on <fixture> is at most <number>. Measured: <runs> runs of the check, medians from <lowest> to <highest>." The lock holds the fixture and the measurement with the tests. The number is a parameter, and its measurement is its derivation. Read the branch that the issue builds on for the code that the measure runs on, such as the script that it times:
   - **The branch has the code:** set the number as the principle skill `explain-the-number` says, on that code. The criterion gives the runs, the lowest and the highest median, and the number.

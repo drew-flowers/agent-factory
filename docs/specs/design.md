@@ -17,7 +17,7 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - The right decisions follow from the overall intent, the repo, and sound technical principles and architecture, which the principle skills name. So a question or an escalation that these settle is a fault.
 - Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. The principle skill `downstream-from-intent` names it, other principle skills name narrower ones, and an agent cites one where it changed a choice. See [ADR 0035](../adrs/0035-principles-are-skills.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
 - The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
-- The owner's words keep the scope that the owner meant. A clarification changes only the design that it clarifies, and becomes a rule, a criterion or a number only with the owner's agreement. An example illustrates a criterion, and the criterion covers the class that the purpose names. The principle skills `clarifications-keep-their-scope` and `criteria-fit-the-purpose` name this.
+- The owner's words keep the scope that the owner meant. A clarification changes only the design that it clarifies, and becomes a rule, a criterion or a number only with the owner's agreement. An example illustrates a criterion, and the criteria cover the class that the purpose names: a property for the class, or an example criterion for each case of it. An example criterion covers only the state that it names (ADR 0059). The principle skills `clarifications-keep-their-scope` and `criteria-fit-the-purpose` name this.
 - A change reads as one design: it changes each place that its idea touches. The history of the idea goes in the ADRs, the issues and the commits. The principle skill `from-first-principles` names this.
 
 ### What would feel wrong
@@ -66,7 +66,7 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 
 | Kind | Form | What the locked test does |
 |---|---|---|
-| Example | Given <state>, when <action>, then <result>. | It runs the case. |
+| Example | Example: given <state, with each input that the result depends on>, when <action>, then <result>. | It runs the case. The example covers only the state that it names. |
 | Property | For every input in <a class with named edges>, <rule> holds. | It generates inputs from the class, with a fixed seed. |
 | Budget | <measure> on <fixture> is at most <number>. | It runs a measurement, locked with the tests. |
 | Differential | The output equals <reference> on <corpus>. | It runs both and compares them. |
@@ -85,13 +85,15 @@ A budget criterion states its measurement: the runs, the lowest and the highest 
 
 A criterion still names the inputs that it covers. A generator over a named class is one way to name them. An invariant of the chain becomes a property or a budget criterion.
 
+An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
+
 ### Issues
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
-- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. It runs a throwaway probe for each equality or differential criterion, and searches the locked tests for an assertion that the criterion contradicts. For each new way to change the state, such as a new call, it lists the refusals that the new way skips. These are refusals that the other ways into that state make. For each list of causes, it lists the causes that the code or the specs imply and the list lacks. The owner settles each finding at gate 2. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md).
+- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. The owner settles each finding at gate 2, with the measured value beside each number. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
 - Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.

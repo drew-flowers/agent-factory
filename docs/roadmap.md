@@ -150,7 +150,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The fake `gh` keeps carriage returns. (#437)
     - A first lock changes no file that is already in `ACCEPTANCE_DIR`. (#334)
     - The gate fetches a PR whose pull ref GitHub didn't create. (#268)
-    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 18.
+    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 19.
 15. **Less of the owner's plan**: done when a milestone run uses less of the owner's Claude plan for each merged issue, with no more escalations for each issue than in milestones 12 to 14. The milestone PR shows the usage of each issue in tokens and in dollars at list prices. To try it, run the next milestone. Then compare its usage lines with milestones 12 to 14. Those used about $10 to $15 for each issue, and up to $24 for one turn of the coordinating session.
     Scope:
     - The coordinating session stays small. A builder builds each issue, a batch of one included. A fresh lander takes each PR through CI, the verifier and the gate, and reports one line. `/shape` tells the owner to start `/loop /run-milestone` in a new session. See [ADR 0054](adrs/0054-a-lander-takes-each-pr-to-the-gate.md).
@@ -161,9 +161,17 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `factory:light`, for a change to prose that changes no rule. The owner approves it at gate 2. See [ADR 0057](adrs/0057-a-light-label-for-wording.md).
     - Usage in the counts. See [ADR 0058](adrs/0058-usage-in-the-counts.md).
     Not: fewer rounds before an escalation. A lower limit adds escalations, and the owner's time comes first. Usage of `/shape`.
-16. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+16. **Criteria that say what they cover**: done when a criterion's words, a decision's knock-on effects and an escalation's pick reach the owner before a build finds them. A decision of the owner that makes a criterion too broad costs the owner no second escalation. To try it, build the next milestone of a project with the plugin, and read its escalations and its `criterion` causes.
+    Scope:
+    - An example criterion names each input that its result depends on, and covers only that state. The verifier and `check-criteria` read it that way. See [ADR 0059](adrs/0059-an-example-covers-the-state-it-names.md).
+    - `check-criteria` runs each example and budget criterion whose code is on the build branch, before the owner approves its numbers. See [ADR 0060](adrs/0060-run-the-example-before-approval.md).
+    - Each option of an escalation lists each criterion of its issue that it makes false, with the narrowed words. When the owner's decision makes the issue's own criterion false only in states that its locked tests don't check, the builder narrows the criterion, and the milestone PR lists each narrowing. See [ADR 0061](adrs/0061-the-factory-narrows-a-criterion-to-the-owners-decision.md).
+    - Each escalation opens with the option that the builder recommends, and what the owner would notice. A question about how the real world works gets an answer from a source first. See [ADR 0062](adrs/0062-an-escalation-opens-with-its-pick.md).
+    - `counts.sh` counts each cause over the last 3 milestones, as well as in the milestone. See [ADR 0063](adrs/0063-count-a-cause-across-milestones.md). (#505, #539)
+    Not: the round limit of the verifier, and a widened criterion, which stays the owner's.
+17. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-17. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+18. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -171,7 +179,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-18. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+19. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

@@ -94,7 +94,7 @@ An option of an escalation that needs work outside its issue names that work und
 - **No approval PR, `decided <N> <E>`:** prepare it, and give no builder anything for this decision in this run.
   1. When **Needs** names a new behaviour, draft the follow-up issue in `/shape`'s [issue format](../shape/SKILL.md#issue-format). Its criteria give each new behaviour that **Needs** names, as [/shape's Acceptance criteria](../shape/SKILL.md#acceptance-criteria) says. Give it a risk label, and its `## Risk` section, as [/shape's Risk labels](../shape/SKILL.md#risk-labels) says. Give it the label `factory:no-lock` when step 7 of [`/shape`](../shape/SKILL.md) says to.
   2. Make a new scratch folder outside the clone with `mktemp -d`, which prints its path, `<scratch>` below. Make a worktree in it with no branch checked out: `git worktree add --detach <scratch>/decision origin/milestone-<M>`. In it, record the decision in the specs and the ADRs, as the bullets of step 6 of [`/shape`](../shape/SKILL.md) say for a decision. Search the specs and the ADRs for each thing that the chosen option changes, such as a script, a value, a label or a line prefix, and change each line that names it so that the line gives the decision. Change each locked assertion that **Needs** names, so that it stops pinning its value. Change no other test. Commit, and push with `git push --force origin HEAD:refs/heads/decision-<N>-<E>`.
-  3. When **Needs** names a new behaviour, write the drafted issue to a file in `<scratch>`, and invoke the `check-criteria` skill with the file's path and the branch `decision-<N>-<E>`, so that it reads the drafted docs and the changed assertions. For each finding that it reports, change the criterion, the drafted doc or the changed assertion that it names, or add a criterion, so that the contradiction that the finding names is gone. Commit each change to the drafted docs and the assertions, and push it as item 2 says.
+  3. When **Needs** names a new behaviour, write the drafted issue to a file in `<scratch>`, and invoke the `check-criteria` skill with the file's path and the branch `decision-<N>-<E>`, so that it reads the drafted docs and the changed assertions. For each finding that it reports, change the criterion, the drafted doc or the changed assertion that it names, or add a criterion, so that the fault that the finding names is gone: a contradiction, or a line of the kind **Knock-ons** that no criterion names. Fix a finding of the kind **Knock-ons** by a change to the drafted doc or by a new criterion. Commit each change to the drafted docs and the assertions, and push it as item 2 says.
   4. Open the PR with `gh api "repos/{owner}/{repo}/pulls" -f base=milestone-<M> -f head=decision-<N>-<E> -f title="Decision on #<N>: <title>" -F body=@<body file>`. Write the body to `<body file>` first, a new file in `<scratch>`. `<title>` is the follow-up issue's title, or, with no drafted issue, the first line of the escalation without its mark. The body links the decision. With a drafted issue, the body also holds it with its title, its labels and its body, and each finding of `check-criteria` with its fix. Remove the worktree with `git worktree remove --force <scratch>/decision`.
   5. Notify the owner: their merge of the PR approves the change to the docs and the assertions, and the drafted issue, if there is one. Leave the merge to the owner, and run no verifier and no gate on the PR.
 - **The approval PR is open, `approval <N> <PR> open`:** the owner hasn't decided on it yet. Create no issue from the draft, build neither issue `<N>` nor the drafted issue, and open no second PR.
@@ -140,7 +140,7 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
    The flags of each `factory:flagged` issue's `factory-flags:` PR comment.
 
    ## Notes
-   Each `factory-note:` line of the PRs of the milestone's issues, and each note of their verdicts' `Notes for the owner`.
+   The notes of the milestone, as [The notes pass](#the-notes-pass) writes them.
 
    ## Counts
    The output of counts.sh.
@@ -150,11 +150,33 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
 
    In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   In the `## Notes` section, each line is one note, with its issue's number. The owner decides at the review which notes become work.
+   Write the `## Notes` section as [The notes pass](#the-notes-pass) says.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
+
+## The notes pass
+
+The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. Write it each time you write the PR's body:
+
+1. **Collect.** Take each `factory-note:` line of the bodies of the PRs of the milestone's issues. Take each note below the headings `Notes for the owner` and `Old faults` of their verdict comments, and each note that this skill wrote.
+2. **Merge.** Two notes that name the same fault in the same file are one note. The note names each issue that it came from.
+3. **Pick for each note.** Give it one of these picks:
+   - `fix now`: the note names a criterion of the milestone or a line of a spec that the milestone's work breaks.
+   - `queue`: the note names a real failure that showed the fault. A fail verdict, an escalation, a failed check and a run of the product are such failures.
+   - `drop`: each other note.
+4. **Cap.** Keep at most 10 notes: the notes marked `fix now` first, then `queue`, then `drop`, and in order of issue number within each pick. Below the list, write how many notes the cap left out. A note that the cap leaves out is gone.
+5. **Write each note** as one numbered line: `<number>. <pick>: <what it is>: <what ignoring it would cost>. (#<issue>, ...)`.
+6. **Ask once.** Below the list, write: "Reply on this PR with a comment that starts with `factory-notes: keep` and the numbers of the notes to keep, such as `factory-notes: keep 1, 4`. Each note that you don't keep is gone."
+
+The owner can pick the notes in a conversation with you. Then first post the pick on the milestone PR, as a comment that starts with `factory-notes: keep`, with the numbers and the owner's words. Then act on the newest `factory-notes: keep` comment on the PR:
+
+1. When a comment that starts with `factory-notes: filed` comes after it, the notes are filed: file nothing.
+2. Otherwise, for each number that the comment names, create one queue issue: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source owner "<what it is>"`, with the note's line and each issue that it names as the body.
+3. Comment on the PR: `factory-notes: filed`, then each number with its queue issue. For each kept note marked `fix now`, the comment says that `/shape` can place it in this milestone before the merge.
+
+File nothing for a note that the owner doesn't keep, and carry no note into the next milestone. A problem that blocks the work is no note, such as a criterion that contradicts a spec. It is an escalation, as step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says.
 
 ## Notify
 

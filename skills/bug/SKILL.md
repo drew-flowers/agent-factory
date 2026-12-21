@@ -33,8 +33,8 @@ Report: $ARGUMENTS
    Fix: <the symptom, in the owner's words>. It breaks #<N>: "<quoted criterion>" (or <spec or ADR path>: "<quoted line>"). That line serves #<N>: "<quoted Goal>" (or <spec path>: "<quoted Core>").
 
    ## Acceptance criteria
-   - [ ] Given <the reproduction>, when <action>, then <what the quoted line requires>.
-   - [ ] Given <each case of the class that the quoted line's words cover, other than the reproduction, in a criterion of its own>, when <action>, then <what the quoted line requires>.
+   - [ ] Example: given <the reproduction, with each input that the result depends on>, when <action>, then <what the quoted line requires>.
+   - [ ] <the criteria for the class that the quoted line's words cover, other than the reproduction, as `criteria-fit-the-purpose` says, each in a form of [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria), with what the quoted line requires as its result>.
 
    ## Out of scope
    Anything the quoted line doesn't require.
