@@ -70,7 +70,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 
    For each amendment `<k>` in that list, read the reason in the issue's `factory-lock:` comment for it, or in its commit message (`git log -1 --format=%B refs/factory/locks/acceptance/<N>.<k>`), and read the change (`git diff refs/factory/locks/acceptance/<N> refs/factory/locks/acceptance/<N>.<k> -- <ACCEPTANCE_DIR>`). An amendment is fine in two cases. In the first, it fixes a test that is wrong, as the section "Wrong tests" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a wrong test, and changes no other assertion. In the second, it adds assertions for the case that a `factory-choice:` line of the PR body gives the criterion, and removes or weakens none. Judge the choice itself as [Choices](#choices) says. Each other amendment is a fail finding with the cause `test`, such as an amended test that asserts less than its criterion requires, or that was bent to fit the code.
 6. **Audit the skill text** that the PR changes, whatever the issue's labels, as [Skill text](#skill-text) says.
-7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. The findings of this step are each fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. The findings of this step are each fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`. A finding of the second kind is a fail finding with the cause `code`. It names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Those lines show the fault. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says, and each `factory-criterion-narrowed:` line as [Narrowings](#narrowings) says.
 8. **Record the verdict** as a PR comment, with this exact line, on a line of its own, using the commit from step 2. Other lines may follow it, such as a footer:
 
    ```
@@ -114,6 +114,17 @@ A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/
 - For each false finding, the comment quotes the finding and gives the reason, for the owner. That finding makes the verdict `human`, never `pass`, so the owner judges it.
 - A case whose state doesn't set up its criterion's state is a fail finding, with the cause `test`.
 - When `audit.sh` exits 2, post no verdict. Return that `audit.sh` exited 2, and the reason that it printed: the issue waits.
+
+## Narrowings
+
+A `factory-criterion-narrowed: <old words> -> <new words>: <the decision>` line of the PR body records a criterion that the builder narrowed to the owner's decision, as the section "Narrowing a criterion to the owner's decision" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says. Judge each line against these conditions:
+
+- The issue has a comment `factory-decision:`, and the decision's rule makes the old words false in some states.
+- The new words state the decision's rule as their limit.
+- The new words cover each state that a locked test of the criterion checks, and give no other result for it. For an issue with no lock, read the cases in place of the locked tests. Read each locked test of the criterion, and compare its state with the new words.
+- The new words don't widen the old words.
+
+A line that breaks a condition is a fail finding with the cause `criterion`. The finding names the line, and the decision or the locked test that shows the break. A line that keeps each condition gets no finding. A narrowing that the PR makes without such a line is a change to a criterion that the issue doesn't allow: a fail finding with the cause `criterion`.
 
 ## Choices
 

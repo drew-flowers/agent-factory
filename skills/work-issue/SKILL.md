@@ -43,7 +43,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, the audit's lines and answers from [Skill text](#skill-text), and the old faults that the principle skill `findings-are-about-the-diff` lists there. Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, the `factory-criterion-narrowed:` lines from [Narrowing a criterion](#narrowing-a-criterion-to-the-owners-decision), the audit's lines and answers from [Skill text](#skill-text), and the old faults that the principle skill `findings-are-about-the-diff` lists there. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -66,7 +66,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
    Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a note, and file each one that asks for a change as a queue issue (see [Problems you notice](#problems-you-notice)).
 
-   **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
+   **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. For a finding with the cause `criterion` that says a criterion of this issue is false in some states because of the owner's `factory-decision:`, [Narrowing a criterion](#narrowing-a-criterion-to-the-owners-decision) says whether the fix is a narrowing of the criterion. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
    - a finding comes back after you attacked its premise,
    - the fix needs a behaviour that a criterion's words don't give, as step 7 says, or
    - four rounds have failed, whatever the reason.
@@ -166,12 +166,24 @@ A test is wrong when it doesn't do what its criterion says: it doesn't build, le
 
 When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to tests are a warning sign.
 
+## Narrowing a criterion to the owner's decision
+
+The owner's `factory-decision:` on this issue can make a criterion of this issue false in some states. This is the one change to the issue's criteria after its tests are locked that needs no amendment by the owner (ADR 0061). Narrow the criterion yourself, and don't escalate, when all of these hold:
+
+- The issue has a comment that starts with `factory-decision:`, and the criterion is false in some states because of that decision's rule. A request of the owner during the work is no decision (see [Requests during the work](#requests-during-the-work)).
+- No locked test of the criterion checks a state in which the criterion is false under the decision's rule. For an issue with no lock, no case file of the criterion checks such a state.
+- Narrowed words exist that state the decision's rule as their limit, cover each state that the criterion's locked tests check, and give no other result for those states.
+
+Then write a line of its own in the PR body: `factory-criterion-narrowed: <old words> -> <new words>: <the decision>`. The old words are the criterion's words, the new words are the narrowed words, and the last part quotes or links the decision. Change no locked test, and make the code meet the new words. The verifier judges the line, and the milestone PR lists it for the owner.
+
+When no narrowed words can cover a state that a locked test checks, write no such line, and go to step 7. Never narrow without a decision, and never widen a criterion: each stays the owner's.
+
 ## Requests during the work
 
-An issue is atomic: its criteria don't change once work starts. When the owner asks for something mid-way:
+An issue is atomic: its criteria don't change once work starts, except as [Narrowing a criterion](#narrowing-a-criterion-to-the-owners-decision) says. When the owner asks for something mid-way:
 
 - **It fits the criteria:** do it. Don't ask permission for the task you were given.
-- **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and file the request as a queue issue (see [Problems you notice](#problems-you-notice)). `/shape` turns it into a new issue.
+- **It changes what the criteria say:** don't change the tests, write no `factory-criterion-narrowed:` line, and don't ask. Finish the issue as specified, and file the request as a queue issue (see [Problems you notice](#problems-you-notice)). `/shape` turns it into a new issue.
 - **The criteria themselves are wrong or contradict each other:** go to step 7.
 
 ## Problems you notice
