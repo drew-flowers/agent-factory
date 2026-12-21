@@ -36,4 +36,4 @@ The owner made these decisions in the lab topic, and chose the lazy reading of a
 
 ## Status
 
-Accepted. Supersedes 0032.
+Accepted. Supersedes 0032. Superseded by 0064.

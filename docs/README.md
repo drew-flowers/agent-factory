@@ -74,6 +74,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0056. Check the rules for tests before the lock](adrs/0056-check-the-rules-for-tests-before-the-lock.md).
 - [0057. A light label for a change of wording](adrs/0057-a-light-label-for-wording.md).
 - [0058. Show each issue's usage in the counts](adrs/0058-usage-in-the-counts.md).
+- [0064. Drop the audit as a gate](adrs/0064-drop-the-audit-as-a-gate.md).
+- [0065. Only fixed checks fail a PR](adrs/0065-only-fixed-checks-fail-a-pr.md).
+- [0066. Agents file no queue issues during a run](adrs/0066-agents-file-no-queue-issues-during-a-run.md).
+- [0067. Every builder uses the cheaper model](adrs/0067-every-builder-uses-the-cheaper-model.md).
 
 ## Lab findings
 
@@ -84,7 +88,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
-- **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, and a change to a skill passes when it survives one.
+- **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, when a person or a session runs it by hand.
 - **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
 - **Lander:** a fresh subagent that `run-milestone` starts for one PR. It waits for CI, invokes the verifier and runs `land.sh`, then reports one line.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.

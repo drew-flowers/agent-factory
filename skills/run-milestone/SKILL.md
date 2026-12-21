@@ -53,12 +53,12 @@ Invoke the `ste` skill on the body of each PR that this skill opens, before you 
 
 Builders work in parallel, each in its own checkout. Landers take the PRs to the gate one at a time, because each merge moves the branch that the next PR has to sit on. Each builder and each lander is a fresh subagent: it starts with none of this session's context, and this session keeps only its report.
 
-1. **Spawn one builder for each issue of the batch**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number and its branch, or the escalation. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to item 2.
+1. **Spawn one builder for each issue of the batch**, all at once, each in its own git worktree of `origin/milestone-<M>`: use the agent tool's worktree isolation if it has one, otherwise `git worktree add --detach ../<repo>-issue-<N> origin/milestone-<M>` and give the builder that path. Each brief says: invoke `work-issue <N>`, build only, and report the PR number and its branch, or the escalation. It names the docs of the issue's `## Docs` section, and each file that the issue's criteria name, so that the builder starts from them. The brief for the issue of a decision also holds the issue's newest escalation and the decision. A builder resuming a `factory:in-progress` issue gets the same brief, because `work-issue` carries on from its branch. An issue already in `factory:review` has its PR: take it straight to item 2.
 
    Before you start each builder, run `bash ${CLAUDE_SKILL_DIR}/tools/builder-model.sh <N>`. It prints the model of the builder of issue `<N>`. When it prints `session`, give the builder no model of its own, so it runs on the session's model. When it prints any other line, start the builder with the model that the line names.
 2. **For each PR, start a lander**, a fresh subagent, with the brief that [The lander](#the-lander) gives. Give it no model of its own, so it runs on the session's model. Give it its own git worktree, as item 1 says for a builder. Start the landers in the order that the builders report their PRs, and start a lander only when no other lander runs: when a builder reports a PR while a lander runs, start the lander of that PR after the running lander reports. Then act on the lander's report:
    - **Merged**, with the flags: the issue is done. Step 5 reports each of its flags with its reason, as the lander's report gives them.
-   - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Step 6 of `work-issue` says when the rounds stop.
+   - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Its brief also names each file that the findings name, and tells the builder to start from the findings, the PR's diff and those files. Step 6 of `work-issue` says when the rounds stop.
    - **Work for a builder**, with what the script printed: start a fresh builder for that issue, as item 1 says, and give it the PR's branch and each line of the lander's report below its first line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
    - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on.
 
@@ -115,7 +115,7 @@ Don't act on the decision in this run: don't give the issue to a builder, and st
 
 ## Problems you notice
 
-File a problem you notice as a queue issue, as [work-issue's Problems you notice](../work-issue/SKILL.md#problems-you-notice) says. `/shape` designs it later, so it never goes in the milestone PR.
+Write a problem that you notice as one line in the `## Notes` section of the milestone PR's body. Use the form that [work-issue's Problems you notice](../work-issue/SKILL.md#problems-you-notice) gives. File no issue for it.
 
 ## When nothing is left to pick
 
@@ -139,6 +139,9 @@ File a problem you notice as a queue issue, as [work-issue's Problems you notice
    ## Flags
    The flags of each `factory:flagged` issue's `factory-flags:` PR comment.
 
+   ## Notes
+   Each `factory-note:` line of the PRs of the milestone's issues, and each note of their verdicts' `Notes for the owner`.
+
    ## Counts
    The output of counts.sh.
 
@@ -147,7 +150,9 @@ File a problem you notice as a queue issue, as [work-issue's Problems you notice
 
    In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh --file <M>` each time you write the body, and put its output in the body as it is.
+   In the `## Notes` section, each line is one note, with its issue's number. The owner decides at the review which notes become work.
+
+   For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 
