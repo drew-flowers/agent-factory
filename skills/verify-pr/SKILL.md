@@ -82,7 +82,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A note doesn't change the verdict.
 
    - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds. The gate may merge on a pass with nobody reading the code.
-   - **fail**: the check fails, a criterion isn't met, a criterion that no case of `human` below covers isn't proven, or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding.
+   - **fail**: the check fails, a criterion isn't met, a criterion that no case of `human` below covers isn't proven, a `factory-criterion-narrowed:` line of the PR body has new words that leave out a state that a locked test of the criterion checks (the cause is `criterion`, as for a weakened lock), or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding.
    - **human**: no finding is a fail finding, and one of these holds. List each check that a person must make, and what they must see.
      - The issue has a human check, or a criterion that asks for taste or feel, such as "reads well".
      - You have a suspicion: a fault that no command or test shows. The rubric gives `human` for it.

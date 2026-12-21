@@ -163,11 +163,22 @@ When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to te
 
 ## Requests during the work
 
-An issue is atomic: its criteria don't change once work starts. When the owner asks for something mid-way:
+An issue is atomic: its criteria don't change once work starts, except by the narrowing that [A decision that narrows a criterion](#a-decision-that-narrows-a-criterion) gives. When the owner asks for something mid-way:
 
 - **It fits the criteria:** do it. Don't ask permission for the task you were given.
 - **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and write the request as a `factory-note:` line in the PR body (see [Problems you notice](#problems-you-notice)). The owner decides at the milestone review whether it becomes an issue.
 - **The criteria themselves are wrong or contradict each other:** go to step 7.
+
+## A decision that narrows a criterion
+
+This section applies only when the issue has a comment that starts with `factory-decision:`, and the rule of that decision makes a criterion of the issue false in some states. A request of the owner during the work is no decision: it becomes a `factory-note:` line, as Requests during the work says. With no `factory-decision:` on the issue, write no `factory-criterion-narrowed:` line.
+
+For each such criterion, read each of its locked tests, and sort the criterion by them:
+
+- **No locked test of the criterion checks a state in which it is false.** Narrow the criterion's words to the decision's rule. The new words state the rule as their limit, still cover each state that the criterion's locked tests check, and give no other result for those states. Write a line of its own in the PR body: `factory-criterion-narrowed: <old words> -> <new words>: <the decision>`. Post no escalation. Then build to the new words. An issue with no lock has no locked tests, so each such criterion is narrowed.
+- **A locked test of the criterion checks a state in which it is false.** Write no `factory-criterion-narrowed:` line. Escalate as step 7 says, with the option's **Needs** naming that locked test.
+
+Never widen a criterion: a wider criterion stays the owner's decision.
 
 ## Problems you notice
 
