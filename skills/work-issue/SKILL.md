@@ -168,7 +168,7 @@ When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to te
 
 ## Narrowing a criterion to the owner's decision
 
-The owner's `factory-decision:` on this issue can make a criterion of this issue false in some states. This is the one change to the issue's criteria after its tests are locked that needs no amendment by the owner (ADR 0061). Narrow the criterion yourself, and don't escalate, when all of these hold:
+The owner's `factory-decision:` on this issue can make a criterion of this issue false in some states. This is the one change to the issue's criteria after its tests are locked that needs no amendment by the owner. Narrow the criterion yourself, and don't escalate, when all of these hold:
 
 - The issue has a comment that starts with `factory-decision:`, and the criterion is false in some states because of that decision's rule. A request of the owner during the work is no decision (see [Requests during the work](#requests-during-the-work)).
 - No locked test of the criterion checks a state in which the criterion is false under the decision's rule. For an issue with no lock, no case file of the criterion checks such a state.
