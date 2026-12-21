@@ -1,6 +1,6 @@
 ---
 name: check-criteria
-description: Check the draft criteria of a changeset in a fresh context before the owner approves them, with the kinds of probe that the verifier uses, and list each criterion that the code, the locked tests, the specs or another criterion contradicts. Use when /shape has a draft changeset to show at gate 2, and when run-milestone has drafted a follow-up issue for an approval PR. Its list of the kinds of probe is also the list that verify-pr runs.
+description: Check the draft criteria of a changeset in a fresh context before the owner approves them, with the kinds of probe that the verifier uses, and list each criterion that the code, the locked tests, the specs or another criterion contradicts, and each line of the specs or the skills that a draft issue changes and that no criterion names. Use when /shape has a draft changeset to show at gate 2, and when run-milestone has drafted a follow-up issue for an approval PR. Its list of the kinds of probe is also the list that verify-pr runs, and that work-issue runs in part.
 context: fork
 background: false
 argument-hint: "<changeset file> [<milestone> | <branch>]"
@@ -8,13 +8,13 @@ argument-hint: "<changeset file> [<milestone> | <branch>]"
 
 # Check criteria
 
-You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a probe of [Kinds of probe](#kinds-of-probe) shows to be wrong, so that the owner settles it before any builder starts: at gate 2 of `/shape`, or with the merge of a `run-milestone` approval PR.
+You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a probe of [Kinds of probe](#kinds-of-probe) shows to be wrong, and each line that the **Knock-ons** probe finds, so that the owner settles it before any builder starts: at gate 2 of `/shape`, or with the merge of a `run-milestone` approval PR.
 
 Arguments: $ARGUMENTS. The first argument is the path of a file outside the clone that holds the draft issues of a changeset. A second argument is the number of the milestone that the issues go into, or the name of a branch on origin that the issues will build on.
 
 ## Workflow
 
-1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design, and no other issue.
+1. **Read the draft.** Read the changeset file, and the specs and the ADRs that each draft issue's `## Docs` section names. Read nothing else of the design, and no other issue. The **Knock-ons** probe also searches the specs and the skills on the build branch, beside the docs that the draft names.
 2. **Find the build branch.** The build branch is the branch that the issues will build on. Run `git fetch origin`. With a second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh <second argument>`. With no second argument, run `bash ${CLAUDE_SKILL_DIR}/tools/build-branch.sh`. The build branch is the branch that the script prints. When the script exits with a status other than 0, stop, and report its error to the caller in place of the report of step 6.
 3. **Check out the build branch** in a scratch folder outside the clone:
 
@@ -34,6 +34,7 @@ Arguments: $ARGUMENTS. The first argument is the path of a file outside the clon
    - <kind>: <criterion>: <what the probe ran or read>: <what it showed>
    Findings:
    - <kind>: <criterion>: <the contradiction>: <file and line, or the spec line>
+   - Knock-ons: <issue>: <the rule, step or list that the issue changes>: <file and line>
    ```
 
    List each probe that you ran, also when it showed no fault. When no probe shows a fault, write `Findings: none`. A finding is only a fault that a probe of [Kinds of probe](#kinds-of-probe) showed. Propose no fix: the caller proposes the fixes, and the owner settles each one.
@@ -52,6 +53,7 @@ Arguments: $ARGUMENTS. The first argument is the path of a file outside the clon
 - **Conflicting criteria.** For each criterion of an issue, write its condition, which is the set of inputs and states that it covers, and its result for them, such as an output, an exit status or an action. When the condition names a set by a reference to the code or a spec, such as "each cause for which it exits 2 without `--base`", find each member of that set in the checkout and write it in the condition. Then, for each pair of criteria of the issue, find an input that meets the condition of each. The condition of an example criterion is the state that it names, and no other state. The condition of each other criterion holds whatever the value of each part of the input that the criterion doesn't name, such as whether `claude` is on `PATH`. An input that meets both conditions, and for which the two criteria give different results, such as two different exit statuses, is a finding. The finding names both criteria, the input, and the result that each criterion gives for it.
 - **Criteria against specs.** Take the specs and the ADRs that the issue's `## Docs` section names, as the checkout holds them. Compare each criterion with each of their lines as **Conflicting criteria** compares two criteria, with the line, named by its file and number, in place of one of them.
 - **Later issues.** For each draft issue of the changeset, list each behaviour that its Out of scope gives to another draft issue of the milestone, and each behaviour that another draft issue's criteria change. For each criterion of the issue, compare the state that it pins, such as a value, an output, an order or a count, with each such behaviour. A criterion that pins a behaviour that another draft issue changes is a finding. The finding names the criterion, its issue, the other issue, and the criterion or the Out of scope line of the other issue that changes the behaviour. In `verify-pr`, the other issues are the open issues of the PR's milestone.
+- **Knock-ons.** For each draft issue, list each line of the specs in `SPECS_DIR` (see `.factory/config`), and of each `SKILL.md` on the build branch, that states a rule, a step or a list that the issue changes. Search for each thing that the issue changes, such as a script, a value, a label, a line prefix or a step. Each listed line that no criterion and no out-of-scope line of the changeset names is a finding. The finding names the issue, and the file and the line. In `verify-pr`, the issue is the PR's issue, and a finding of this kind is a note for the owner, not a fail.
 - **Run the example.** An example criterion and a budget criterion are scene criteria. For each one, list each command, call and file that its scene uses, and search the checkout for each of them, such as with `test -e` for a file and `grep -rn` for a call. The scene has its code in the checkout when the search finds each of them in a file of the code, not only in a doc, a spec or a test. When a scene's code isn't in the checkout, such as a command that the draft issue adds, run no scene for its criterion. Write a line in the report, under `Probes:` in `check-criteria` and in the verdict comment in `verify-pr`, that names the criterion, says that its scene didn't run, and names each missing command, call or file, with the search that didn't find it and its output. In `check-criteria`, report no finding of this kind for the criterion. In `verify-pr`, the criterion is a finding, because the PR's head must have the code.
 
   For each scene criterion whose scene has its code in the checkout, build the scene in a throwaway program in the scratch folder, run it in the checkout, and compare the measured result with the criterion's result and with each number that the criterion gives. Each of these is a finding:
