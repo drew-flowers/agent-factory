@@ -140,7 +140,7 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
    The flags of each `factory:flagged` issue's `factory-flags:` PR comment.
 
    ## Notes
-   Each `factory-note:` line of the PRs of the milestone's issues, and each note of their verdicts' `Notes for the owner`.
+   The notes of the milestone, as [The notes pass](#the-notes-pass) writes them.
 
    ## Counts
    The output of counts.sh.
@@ -150,11 +150,33 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
 
    In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   In the `## Notes` section, each line is one note, with its issue's number. The owner decides at the review which notes become work.
+   Write the `## Notes` section as [The notes pass](#the-notes-pass) says.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
+
+## The notes pass
+
+The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. Write it each time you write the PR's body:
+
+1. **Collect.** Take each `factory-note:` line of the bodies of the PRs of the milestone's issues. Take each note below the headings `Notes for the owner` and `Old faults` of their verdict comments, and each note that this skill wrote.
+2. **Merge.** Two notes that name the same fault in the same file are one note. The note names each issue that it came from.
+3. **Pick for each note.** Give it one of these picks:
+   - `fix now`: the note names a criterion of the milestone or a line of a spec that the milestone's work breaks.
+   - `queue`: the note names a real failure that showed the fault. A fail verdict, an escalation, a failed check and a run of the product are such failures.
+   - `drop`: each other note.
+4. **Cap.** Keep at most 10 notes: the notes marked `fix now` first, then `queue`, then `drop`, and in order of issue number within each pick. Below the list, write how many notes the cap left out. A note that the cap leaves out is gone.
+5. **Write each note** as one numbered line: `<number>. <pick>: <what it is>: <what ignoring it would cost>. (#<issue>, ...)`.
+6. **Ask once.** Below the list, write: "Reply on this PR with a comment that starts with `factory-notes: keep` and the numbers of the notes to keep, such as `factory-notes: keep 1, 4`. Each note that you don't keep is gone."
+
+The owner can pick the notes in a conversation with you. Then first post the pick on the milestone PR, as a comment that starts with `factory-notes: keep`, with the numbers and the owner's words. Then act on the newest `factory-notes: keep` comment on the PR:
+
+1. When a comment that starts with `factory-notes: filed` comes after it, the notes are filed: file nothing.
+2. Otherwise, for each number that the comment names, create one queue issue: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source owner "<what it is>"`, with the note's line and each issue that it names as the body.
+3. Comment on the PR: `factory-notes: filed`, then each number with its queue issue. For each kept note marked `fix now`, the comment says that `/shape` can place it in this milestone before the merge.
+
+File nothing for a note that the owner doesn't keep, and carry no note into the next milestone. A problem that blocks the work is no note, such as a criterion that contradicts a spec. It is an escalation, as step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says.
 
 ## Notify
 

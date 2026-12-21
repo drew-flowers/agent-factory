@@ -54,6 +54,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 - An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
 - During a run, an agent files no queue issue. It writes a problem that it notices as a `factory-note:` line in its PR body, and the milestone PR lists each note. The owner decides at the review which notes become queue issues. See [ADR 0066](../adrs/0066-agents-file-no-queue-issues-during-a-run.md).
+- The milestone PR lists at most 10 notes, with duplicates merged. Each note says what ignoring it would cost, and comes with a pick: `fix now`, `queue` or `drop`. The owner keeps notes by their numbers in one comment, and only those become queue issues. A note that the owner doesn't keep is gone. See [ADR 0068](../adrs/0068-the-owner-picks-the-notes.md).
 - `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
 
 ### The flow
