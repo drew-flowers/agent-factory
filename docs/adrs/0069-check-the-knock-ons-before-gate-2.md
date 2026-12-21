@@ -11,6 +11,7 @@ The owner said that they would be disappointed if the work to do kept piling up 
 - `check-criteria` has a kind of probe, **Knock-ons**. For each draft issue, it lists each line of the specs and the skills on the build branch that states a rule, a step or a list that the issue changes. Each such line that no criterion and no out-of-scope line of the changeset names is a finding.
 - `/shape` gives each finding a fix at gate 2: a criterion of the issue, or a change to the docs at step 6.
 - In `verify-pr`, which runs the same kinds of probe, a finding of this kind is a note for the owner, as ADR 0065 says of each finding that no fixed check gives.
+- This widens what ADR 0045 lets `check-criteria` read: the probe also searches the specs and the skills that the draft doesn't name. It also adds a fix to the fixes that ADR 0045 lists for a finding.
 
 The agent proposed the probe after the owner's answer at gate 1, and the owner chose to build it in milestone 16.
 

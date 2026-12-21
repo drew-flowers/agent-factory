@@ -85,6 +85,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0067. Every builder uses the cheaper model](adrs/0067-every-builder-uses-the-cheaper-model.md).
 - [0068. The owner picks the notes](adrs/0068-the-owner-picks-the-notes.md).
 - [0069. Check the knock-ons before gate 2](adrs/0069-check-the-knock-ons-before-gate-2.md).
+- [0070. A wrong narrowing is a note, not a fail](adrs/0070-a-wrong-narrowing-is-a-note.md).
 
 ## Lab findings
 

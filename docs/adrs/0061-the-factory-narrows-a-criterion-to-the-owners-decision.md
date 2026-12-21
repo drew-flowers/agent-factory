@@ -36,4 +36,4 @@ The owner chose "narrow and list it" over "ask me each time" on 2026-12-20.
 
 ## Status
 
-Accepted. After this file merges, only this section changes, such as "Superseded by NNNN".
+Accepted. Partly superseded by 0070: a narrowing that breaks a condition is a note for the owner, not a fail. After this file merges, only this section changes, such as "Superseded by NNNN".
