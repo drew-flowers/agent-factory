@@ -15,6 +15,10 @@
 # and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
 # issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
 # second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
+# Then, for each cause other than code or other that a fail verdict names in two or more of the last 3 milestones, the
+# milestone and the 2 before it, those from milestone 1 on, a line "- <cause>: milestones <numbers>: <URLs>", with the
+# numbers of those milestones in order and a URL for each fail verdict comment with the cause in them. It files no
+# issue, with or without --file (ADR 0063, ADR 0066).
 # Then a line "Escalations: <N>": the escalations of the milestone's issues. Below it, a list item for each, in order of
 # issue number, then in the order of the comments: its issue, its quote and its comment's URL, then the quote and the
 # URL of the decision that answers it, or "no decision". The decision that answers an escalation is the newest comment
@@ -139,19 +143,10 @@ cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
 
-# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "V <issue>" for each comment that starts with
-# "factory-usage:", and "U <issue> <line>" for each of its lines, with its tabs as spaces; "F <issue> <fail verdict lines>" for each
-# comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
-# factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
-# then the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed
-# call, it returns 2.
-# Of the issue's comments, it reads each escalation as an "x <comment's URL> <quote>" line, and each decision as a
-# "u <comment's URL> <quote>" line, then a "d <c or -> <line>" line for each of its lines, with its tabs as spaces: c
-# marks a "factory-considered:" line. A comment's quote is the rest of its first line after its mark, or the first
-# line after it that isn't blank when the rest is blank. The quote has its tabs as spaces, and no CR or spaces at its
-# ends.
-issue_facts() {
-  local n="$1" pr out
+# pr_comment_facts <issue>: print the facts that the comments of the PRs of the issue's branch give: "F", "C" and "P"
+# lines, as issue_facts lists them. On a failed call, it returns 2.
+pr_comment_facts() {
+  local n="$1" pr
   for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
     get "$R/issues/$pr/comments?per_page=100" "$(cited)"'.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
@@ -164,6 +159,22 @@ issue_facts() {
             | "C\t'"$n"'\t\(.)\t\($u)")),
         (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
   done
+}
+
+# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "V <issue>" for each comment that starts with
+# "factory-usage:", and "U <issue> <line>" for each of its lines, with its tabs as spaces; "F <issue> <fail verdict lines>" for each
+# comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
+# factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
+# then the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed
+# call, it returns 2.
+# Of the issue's comments, it reads each escalation as an "x <comment's URL> <quote>" line, and each decision as a
+# "u <comment's URL> <quote>" line, then a "d <c or -> <line>" line for each of its lines, with its tabs as spaces: c
+# marks a "factory-considered:" line. A comment's quote is the rest of its first line after its mark, or the first
+# line after it that isn't blank when the rest is blank. The quote has its tabs as spaces, and no CR or spaces at its
+# ends.
+issue_facts() {
+  local n="$1" out
+  pr_comment_facts "$n" || return 2
   awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "P\t%s\t%s\n", n, $2}' <<<"$cites"
   out="$(get "$R/issues/$n/comments?per_page=100" 'def quote($mark): split("\n") | map(sub("\r$"; "") | gsub("\t"; " "))
       | ([(.[0] | ltrimstr($mark)), .[1:][]] | map(gsub("^ +| +$"; "")))
@@ -235,6 +246,23 @@ shared_causes() {
     END { split("criterion test check tooling", c, " "); for (i = 1; i <= 4; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }'
 }
 
+# history_facts: print "H <milestone> <cause> <verdict comment's URL>", tab-separated, for each fail verdict cause of
+# the last 3 milestones, the current one and the 2 before it, from milestone 1 on, in order of milestone number. The
+# current milestone's come from $facts. On a failed call, it returns 2.
+history_facts() {
+  local m n out first=$((M > 2 ? M - 2 : 1))
+  m=$first
+  while [ "$m" -lt "$M" ]; do
+    out="$(get "$R/issues?milestone=$m&state=all&per_page=100" '.[] | select(.pull_request | not) | .number')" || return 2
+    for n in $out; do
+      pr_comment_facts "$n" | awk -F '\t' -v m="$m" '$1 == "C" { print "H\t" m "\t" $3 "\t" $4 }'
+      [ "${PIPESTATUS[0]}" = 0 ] || return 2
+    done
+    m=$((m + 1))
+  done
+  awk -F '\t' -v m="$M" '$1 == "C" { print "H\t" m "\t" $3 "\t" $4 }' <<<"$facts"
+}
+
 facts=""
 numbers=""
 while IFS="$(printf '\t')" read -r n k; do
@@ -246,6 +274,7 @@ $out
 "
 done <<<"$issues"
 repeated="$(shared_causes <<<"$facts")"
+history="$(history_facts)" || exit 2
 answers='function answers(q) { return q == "" ? "no escalation" : "answers: " q }'
 decisions="$(awk -F '\t' "$answers"' $1 == "Q" {print "- #" $2 ": " $5 " (" $4 "), " answers($6)}' <<<"$facts")"
 escalations="$(awk -F '\t' '$1 == "X" {
@@ -325,6 +354,12 @@ if [ -n "$repeated" ]; then
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi
+awk -F '\t' '$1 == "H" && $3 != "code" && $3 != "other" {
+    if (!(($3, $2) in seen)) { seen[$3, $2] = 1; k[$3]++; ms[$3] = ms[$3] (k[$3] > 1 ? ", " : "") $2 }
+    if (!(($3, $4) in linked)) { linked[$3, $4] = 1; urls[$3] = urls[$3] (urls[$3] == "" ? "" : ", ") $4 } }
+  END { n = split("criterion test check tooling", c, " ")
+    for (i = 1; i <= n; i++) if (k[c[i]] > 1) lines = lines "- " c[i] ": milestones " ms[c[i]] ": " urls[c[i]] "\n"
+    if (lines != "") printf "\n%s", lines }' <<<"$history"
 echo
 echo "Escalations: $(grep -c . <<<"$escalations")"
 if [ -n "$escalations" ]; then echo; printf '%s\n' "$escalations"; fi
