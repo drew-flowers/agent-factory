@@ -178,7 +178,7 @@ For each such criterion, read each of its locked tests, and sort the criterion b
 - **No locked test of the criterion checks a state in which it is false.** Narrow the criterion's words to the decision's rule. The new words state the rule as their limit, still cover each state that the criterion's locked tests check, and give no other result for those states. Write a line of its own in the PR body: `factory-criterion-narrowed: <old words> -> <new words>: <the decision>`. Post no escalation. Then build to the new words. An issue with no lock has no locked tests, so each such criterion is narrowed.
 - **A locked test of the criterion checks a state in which it is false.** Write no `factory-criterion-narrowed:` line. Escalate as step 7 says, with the option's **Needs** naming that locked test.
 
-Never widen a criterion: a wider criterion stays the owner's decision. See ADR 0061.
+Never widen a criterion: a wider criterion stays the owner's decision.
 
 ## Problems you notice
 
