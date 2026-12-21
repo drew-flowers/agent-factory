@@ -207,6 +207,8 @@ A criterion of an issue marked `factory:light` names a file and the change in it
 
 - **Human check:** "Human check: the owner <does something> and sees <result>." The verifier can't pass it, and lists it for the owner. An issue with a human check is `risk:high`, as [Risk labels](#risk-labels) says.
 
+A criterion doesn't pin a behaviour that its issue's Out of scope gives to a later issue of the milestone. A locked test checks each criterion for the rest of its issue, so a criterion that pins such a behaviour makes the later issue change a locked assertion. Word the criterion so that it holds before and after that later issue, or give the behaviour to this issue.
+
 A verifier can't prove a criterion that must hold for every possible input, such as every shell command or every file name. So each criterion names the inputs it covers: a list, or a class with its edges, such as "names with spaces, quotes or a leading dash". Then the builder doesn't guess, and the verifier doesn't probe forever. An invariant of the purpose chain that holds for a class of input, such as every file or every amount, covers that whole class: its criterion is a property, or a budget when the invariant limits a measure, such as a time or a size. Out of scope names the inputs that no criterion covers.
 
 A criterion of an issue with locked tests states an example, a property, a budget or a comparison:
