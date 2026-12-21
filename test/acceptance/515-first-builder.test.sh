@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# #515: Given issue 5 has had no builder: builder-model.sh 5 prints one line, `sonnet` when FACTORY_BUILDER_MODEL is
+# #515: Given issue 5 has had no builder, and so no fail verdict: builder-model.sh 5 prints one line, `sonnet` when FACTORY_BUILDER_MODEL is
 # unset or empty, and the value as it is when it holds one, and exits 0.
 # Issue 5 has had no builder in each case, though the fake GitHub has things like a builder's marks: the label
 # factory:ready, a PR from the branch of issue 51, a comment that quotes the escalation mark after other text, and a

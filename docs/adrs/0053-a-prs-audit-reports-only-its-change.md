@@ -26,4 +26,4 @@ The owner chose this design. The audit is accurate on the words that it reads. T
 
 ## Status
 
-Accepted.
+Accepted. Superseded by 0064.

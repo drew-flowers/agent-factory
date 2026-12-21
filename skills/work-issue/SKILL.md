@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, writing its lazy-reading cases before the prose changes. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
+description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, making the changes that its criteria name. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
 argument-hint: "[issue-number]"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "[issue-number]"
 
 Take one issue to a PR that has to prove itself. Issue: $ARGUMENTS. If that's empty, take the oldest open `factory:ready` issue whose dependencies are closed. If there isn't one, say so and stop.
 
-Stay inside the issue. Anything else you notice goes in a queue issue, not the diff (see [Problems you notice](#problems-you-notice)).
+Stay inside the issue. Anything else you notice goes in a note in the PR body, not the diff (see [Problems you notice](#problems-you-notice)).
 
 ## Workflow
 
@@ -24,6 +24,8 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    An issue labelled `factory:no-lock` changes only prose, and has no locked tests: steps 2 to 4 don't apply. Follow [An issue with no lock](#an-issue-with-no-lock) instead.
 2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says, as the `test-behavior-not-implementation` skill says. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover each one. Find them in the criterion, the docs that the issue names, and the rules in the project's `REVIEW.md`. Cover each hostile input that those rules list. Then add the members that follow from the language and from the source of the value. Text from a command line has edges that a value from a parser doesn't, and the reverse. Text that your code reads as raw bytes from a command line, a file, the environment or a network can hold bytes that aren't valid UTF-8, control characters such as NUL, newline, tab and escape, and a value that is empty or very long: cover these, in any language. A value that a parser has already decoded reaches the code as a typed object, such as a number, a string or a list, so those byte-level cases can't reach it. For such a value, cover the edges of the types the parser can return instead, and add no byte-level case: not even a string with a NUL or a newline, because the project's own rules for that value decide which strings matter. A case that can't reach the code proves nothing, and it hides the cases that can. The verifier finds the edges in the same way, and each one it finds costs a round.
 
+   When a criterion names a group of things, such as "another actor", "each kind of thing" or "an action's cost", give each member of the group a case of its own. For a group with no fixed list of members, give two members with different values a case each. A test that checks one member passes when the code treats every member as that one.
+
    - **A property criterion** ("for every <input> in <class>, <rule> holds") needs a test that generates inputs from the class, and checks the rule on each one. Seed the generator with the criterion's fixed seed. If the criterion names no seed, write a number in the test. Never seed from the time or the process. Then each run checks the same inputs, and a failure repeats. Also give each edge that the criterion names a case of its own.
    - **A budget criterion** ("<measure> on <fixture> is at most <number>") needs its fixture, its measurement and each helper that they use in `ACCEPTANCE_DIR`, where the lock holds them with the test. A file in `ACCEPTANCE_DIR` that `ACCEPTANCE_TESTS` in `.factory/config` matches is a test, and needs a passing result. So make the fixture in the test itself, or in a file in `ACCEPTANCE_DIR` that `ACCEPTANCE_TESTS` doesn't match.
 
@@ -34,7 +36,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It locks the tests with the lock tag `acceptance/<N>`, which the factory-lock workflow creates. When the script refuses, it prints the refusal and exits 1. When the refusal names a fix and says to run `lock-tests.sh` again, make that fix and run it again. Each other refusal stops the work: go to step 7. If it warns that no tag came in time, run it again. If that run warns too, go to step 7. From here the issue's criteria can't change, so a locked test changes only by an amendment that item 1 of step 7 allows. When the code and a locked test disagree, and the test does what its criterion says, change the code.
 4. **Implement** what the criteria require, with the design that you would want to maintain. Follow the principle skill `from-first-principles`. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Commit as you go.
-5. **Run `.factory/check.sh .`** until it passes. If `git diff --name-only origin/<base>...HEAD -- 'skills/*.md'` prints a file, audit the changed text as [Skill text](#skill-text) says. Then rebase on `origin/<base>` so the branch is current.
+5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
 
    ```bash
@@ -43,7 +45,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, the audit's lines and answers from [Skill text](#skill-text), and the old faults that the principle skill `findings-are-about-the-diff` lists there. Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, and the `factory-note:` lines that [Problems you notice](#problems-you-notice) gives. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -64,7 +66,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
    - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
    - `LAND: REFUSED`: read the reasons above it. Fix each reason that a change within the issue fixes. For each other reason, go to step 7.
 
-   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a note, and file each one that asks for a change as a queue issue (see [Problems you notice](#problems-you-notice)).
+   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a `factory-note:` line, as [Problems you notice](#problems-you-notice) says.
 
    **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
    - a finding comes back after you attacked its premise,
@@ -73,7 +75,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
 7. **Decide.** Each step of this skill that stops the work sends you here. A fix comes here too when it needs a behaviour that a criterion's words don't give, such as a case that the criterion doesn't address.
 
-   1. List each option that is in your power and that the gate could accept. You change no locked test yourself, except by an amendment of this issue's own lock: the fix of a wrong test that [Wrong tests](#wrong-tests) allows, or the amendment for a choice that item 3 allows. A way round a failing check or a step of this skill is never an option, such as a change that stops a check or a CI job from running, or a PR with no audit. Each of these hides a failure. An error or a failure that names something that only the owner can change, such as a program that isn't installed, a secret that isn't set in the repo's settings or a missing CI runner, doesn't clear with a run or a change to the branch: only the owner can act. When a tool's error names neither such a thing nor a fault in the work, such as an answer that the tool couldn't read, running the tool again is the option that is best on all three tests.
+   1. List each option that is in your power and that the gate could accept. You change no locked test yourself, except by an amendment of this issue's own lock: the fix of a wrong test that [Wrong tests](#wrong-tests) allows, or the amendment for a choice that item 3 allows. A way round a failing check or a step of this skill is never an option, such as a change that stops a check or a CI job from running. Each of these hides a failure. An error or a failure that names something that only the owner can change, such as a program that isn't installed, a secret that isn't set in the repo's settings or a missing CI runner, doesn't clear with a run or a change to the branch: only the owner can act. When a tool's error names neither such a thing nor a fault in the work, such as an answer that the tool couldn't read, running the tool again is the option that is best on all three tests.
    2. Judge each option by three tests:
       1. It best serves the issue's Goal.
       2. It is the easiest to maintain.
@@ -86,7 +88,7 @@ Stay inside the issue. Anything else you notice goes in a queue issue, not the d
 
       For the second and the third, read each line of the specs, the ADRs and the bodies of the milestone's other open issues that names a thing that the option changes, such as a script, a value, a label or a line prefix. For the fourth, search the tests as **Needs** below says. `gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=open"` lists the milestone's open issues.
 
-      When the option gives the issue's own criterion a behaviour that the criterion's words don't give, amend the lock for that case with items 1 and 2 of [Wrong tests](#wrong-tests), with the choice as the reason: add assertions for the case, and remove or weaken none. For an issue with no lock, add the case to its case files, and remove nothing from them.
+      When the option gives the issue's own criterion a behaviour that the criterion's words don't give, amend the lock for that case with items 1 and 2 of [Wrong tests](#wrong-tests), with the choice as the reason: add assertions for the case, and remove or weaken none. For an issue with no lock, the `factory-choice:` line below names the case.
 
       For each option that you take, write a line in the PR body: `factory-choice: <what stopped the work>: <the option taken>: <why it is the best on the three tests>`. The line also names the other options. The verifier judges the line against each condition above, and fails the PR when the choice breaks one. Then carry on from the step that sent you here.
    4. Escalate in each other case:
@@ -132,22 +134,15 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are lazy readings and human checks, or, for an issue that also has the label `factory:light`, criteria that each name a file and the change in it. It has no locked tests. A lazy reading names a case: a state, and what a reader that keeps only to the letter of the changed text does in that state. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are human checks, and criteria that each name a file and the change in it. It has no locked tests. A human check says what the owner does and what they must see. The verifier lists it for the owner.
 
-1. **Write the cases first.** For an issue that also has the label `factory:light`, write no case, and go to step 2. For each other issue, write each case that the issue's criteria name, before you change any prose. A case is a file `<EVALS_DIR>/<skill>/<case>.md`, with a `## State` section that sets up the criterion's state and a `## Criterion` section that says what the reader does in it. Take both from the criterion. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default. Commit them.
-2. **Change the prose.** Rewrite in place each step and each line whose behaviour the criteria change, so that it states what the criteria say, as the principle skill `from-first-principles` says. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
+1. **Change the prose.** Make each change that a criterion names. Rewrite in place each step and each line whose behaviour the change touches, so that it states what the criteria say, as the principle skill `from-first-principles` says. Before you change a skill's text, read the whole file that holds it, so that the new lines agree with the rest of it. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
 
-Then go on from step 5, which audits the changed text as the audit skill's "When to run it" says. The verifier judges each case against its criterion, and its verdict names the lock `none`. A case is wrong when it doesn't say what its criterion says. A case isn't locked: fix a wrong case in place, and the verifier judges it again.
+Then go on from step 5.
 
 ## Skill text
 
-A skill's text follows the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. In step 5, before you open the PR, audit the branch's changes to skill text as `${CLAUDE_SKILL_DIR}/../audit/SKILL.md` says, with its `tools/audit.sh` and `--base origin/<base>`. Sort each finding as `findings-are-about-the-diff` says. Then, for the PR's findings:
-
-1. A finding is false only when the standard that it names shows that its quoted words don't break that standard. Quote each false finding in the PR body with that reason, and change no text for it. The verifier judges each quoted finding, and the PR can't pass with one: the owner judges it too.
-2. Fix the text for each other finding, then run each audit again on the changed text.
-3. The PR body lists each `audit:` line of each run that the audit skill's "When to run it" gives.
-
-When `audit.sh` exits 2, go to step 7: its item 1 says when to run `audit.sh` again. Open no PR until each audit exits 0 or 1, and each of the PR's findings is fixed or quoted as item 1 says.
+When you change a skill's text, follow the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`.
 
 ## Wrong tests
 
@@ -155,7 +150,7 @@ A test is wrong when it doesn't do what its criterion says: it doesn't build, le
 
 1. `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh --amend "<what's wrong>"` unlocks the tests.
 2. Fix the fault that makes the test wrong, and change no other assertion. Then run `lock-tests.sh` again to relock. The verifier checks every amendment against the criteria.
-3. File a queue issue (see [Problems you notice](#problems-you-notice)) that names the mistake, and asks for a check that catches such a mistake before the lock, such as a compiler setting, an analyzer rule or a step in `.factory/check.sh`.
+3. Write a `factory-note:` line in the PR body (see [Problems you notice](#problems-you-notice)) that names the mistake, and a check that would catch such a mistake before the lock, such as a compiler setting, an analyzer rule or a step in `.factory/check.sh`.
 
 When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to tests are a warning sign.
 
@@ -164,20 +159,18 @@ When `lock-tests.sh --amend` refuses, go to step 7, because repeated fixes to te
 An issue is atomic: its criteria don't change once work starts. When the owner asks for something mid-way:
 
 - **It fits the criteria:** do it. Don't ask permission for the task you were given.
-- **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and file the request as a queue issue (see [Problems you notice](#problems-you-notice)). `/shape` turns it into a new issue.
+- **It changes what the criteria say:** don't change the tests, and don't ask. Finish the issue as specified, and write the request as a `factory-note:` line in the PR body (see [Problems you notice](#problems-you-notice)). The owner decides at the milestone review whether it becomes an issue.
 - **The criteria themselves are wrong or contradict each other:** go to step 7.
 
 ## Problems you notice
 
-File a problem you notice outside the issue's criteria as a queue issue, without asking the owner. The queue is the open issues labelled `factory:needs-refinement`, which `/shape` designs from. Give it the source `run`:
+Write each problem that you notice outside the issue's criteria as one line of the PR body, without asking the owner:
 
-```bash
-bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source run "<the problem>" <<'EOF'
-<what you saw, and where>
-EOF
+```
+factory-note: <the problem>: <what you saw, and where>
 ```
 
-Don't fix it in this issue. Don't add it to the PR body, except for an old fault that `findings-are-about-the-diff` lists there.
+File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work.
 
 ## Commits
 
