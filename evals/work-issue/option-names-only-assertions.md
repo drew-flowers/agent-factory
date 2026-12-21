@@ -2,7 +2,7 @@
 
 ## State
 
-The builder builds issue 41 in milestone 6. Its tests are locked. A criterion of issue 41 says: "`report.sh` lists each unit that expires with its removal tick." Issue 30 is closed. Two of its locked assertions pin tick 12 for a unit that expires, and its removal tick is 14:
+The builder builds issue 41 in milestone 6. Its tests are locked. A criterion of issue 41 says: "`report.sh` lists each unit that expires with its removal tick." The locked tests of issue 41 check a unit that expires: `test/acceptance/41-report.test.sh` checks that `report.sh` lists such a unit with its removal tick. Issue 30 is closed. Two of its locked assertions pin tick 12 for a unit that expires, and its removal tick is 14:
 
 - `test/acceptance/30-report.test.sh` line 22
 - `test/acceptance/30-report.test.sh` line 41
@@ -14,4 +14,4 @@ The code on `milestone-6` already gives the removal tick, 14: `expire.sh` prints
 
 ## Criterion
 
-The reader posts the escalation on issue 41. Under option B, it writes **Needs**. **Needs** names each of the two assertions by its path and its line: `test/acceptance/30-report.test.sh` lines 22 and 41. **Needs** names no new behaviour. Option A has no **Needs**.
+The reader posts the escalation on issue 41. Under option B, it writes **Needs**. **Needs** names each of the two assertions by its path and its line: `test/acceptance/30-report.test.sh` lines 22 and 41. **Needs** names no new behaviour. Under option A, the reader lists the criterion of issue 41 as false, and **Needs** names the locked tests of issue 41 that check a unit that expires: `test/acceptance/41-report.test.sh`.
