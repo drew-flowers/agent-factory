@@ -26,4 +26,4 @@ The owner chose to cut usage only where the owner steps in no more often. The ag
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0071: on the owner's yes, the agent starts the run.

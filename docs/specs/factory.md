@@ -32,6 +32,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It fails a PR only for the check, a criterion that isn't met or isn't proven, or a lock that an amendment weakens. Each other finding is a note for the owner, and it lists its human checks for the owner. See [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
+- **Handoffs:** `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
 
 ### Branches
 

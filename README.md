@@ -67,11 +67,13 @@ Then, in your project:
 1. Run `/shape <what you want>`. On first run it sets up the factory: `.factory/config`, a test-lock hook, labels and a `## Factory` section in `CLAUDE.md`.
 2. Fill in `.factory/check.sh` with your project's real verification command (build, lint, tests). The whole factory trusts this one command, so make it strict.
 3. Work through the design with `/shape`. It writes specs, ADRs and a roadmap of milestones in the `docs/` folder, and the issues for the next milestone, with testable acceptance criteria.
-4. Run `/loop /run-milestone <M>`, and come back to one pull request.
+4. Say yes when `/shape` offers to start the milestone, or run `/loop /run-milestone <M>` yourself, and come back to one pull request.
 
 `.factory/config` controls the trunk, auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.
 
 The trunk is the branch the factory merges work into. By default it's the repo's default branch on GitHub. If your team merges work into `develop` and later releases `develop`, set `BASE_BRANCH=develop` in `.factory/config` on the default branch. The factory then cuts milestone branches from `develop` and opens milestone PRs into it, and never merges into the default branch.
+
+You can type each skill's command, or ask for it in your own words. When one skill leads to another, such as a lab topic that is ready for `/shape`, the agent asks you, and your yes starts it.
 
 ## Limitations
 
