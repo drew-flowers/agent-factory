@@ -9,6 +9,7 @@ The gate refuses a code PR with no lock. A refactor changes no behaviour, so it 
 - The label `factory:refactor` marks an issue that changes structure and no behaviour. The gate accepts its PR with no lock.
 - A PR that changes nothing in `ACCEPTANCE_DIR` merges into the milestone branch on a pass, and the gate flags it.
 - A PR that changes a file in `ACCEPTANCE_DIR` waits for the owner's merge, into a milestone branch too. The issue's `## Locked tests` names each such file, and the gate refuses a change to any other.
+- A verdict on a refactor is also `fail` when a run shows that a behaviour changed, or when a changed locked test expects another value or loses an assertion. This adds two cases to the list of ADR 0065.
 
 The owner chose who merges a changed locked test: "1 is fine". The rest is the agent's.
 

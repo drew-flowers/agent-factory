@@ -1,6 +1,6 @@
 # The test lock
 
-A builder writes an issue's acceptance tests from its criteria before any code, then locks them. After that, nothing may change them except two amendments that the verifier judges.
+A builder writes an issue's acceptance tests from its criteria before any code, then locks them. After that, a builder may change them only by two amendments that the verifier judges. The owner's merge can also change one: in an approval PR (ADR 0052), or in a refactor (ADR 0076).
 
 ## Intent
 

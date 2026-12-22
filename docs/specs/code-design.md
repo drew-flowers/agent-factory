@@ -28,13 +28,14 @@ A milestone delivers code that a later session can change from readable code, th
 ### Code standards
 
 - The docs index has a section `## Code standards`. It links each ADR of the project about code: the layout of the source, what is data, comments, and the size of a file.
-- When a request changes code and the section is missing or empty, `/shape` drafts these ADRs. It drafts them from the project's language, its code and the owner's words, and marks each guess `(agent)`. The owner approves them with the design, before `/shape` creates an issue.
-- When the section links an ADR, or says "None", `/shape` drafts nothing and asks nothing about code standards.
+- When a request changes code and the section is missing, empty or still the template's text, `/shape` drafts these ADRs. It drafts them from the project's language, its code and the owner's words, and marks each guess `(agent)`. The owner approves them with the design, before `/shape` creates an issue.
+- When the section links an ADR, or has a line that is only `None`, `/shape` drafts nothing and asks nothing about code standards.
+- A small change that skips the design conversation gets no draft of standards and no diagram.
 - The builder and the design review read each ADR that the section links. See [ADR 0073](../adrs/0073-shape-drafts-a-projects-code-standards.md).
 
 ### Principles
 
-- `solid-design` applies SOLID to any language: one job for each class, and a new case without a change to the other cases. A stand-in works wherever code asks for its interface. An interface holds only what its users need, and code depends on interfaces.
+- `solid-design` applies SOLID to any language: one job for each class, and a new case without a change to the other cases. A stand-in works wherever code asks for its interface. An interface holds only what its users need. Where an interface exists, code depends on it, and not on the class behind it. An interface needs a second user or a stand-in, so a class with neither gets none.
 - `names-say-the-job` says that a name tells the reader the job of the thing, and tells it apart from its neighbours.
 - `/shape`, the builder and the design review use both.
 
@@ -51,10 +52,10 @@ A milestone delivers code that a later session can change from readable code, th
 
 - `run-milestone` runs `review-design` once for each milestone that changes source, when each issue is closed and before the milestone PR opens. The review runs in a fresh context, on the session's model. See [ADR 0075](../adrs/0075-one-design-review-for-each-milestone.md).
 - It reads all the source of the milestone branch, the code standards and the principle skills. Each finding gives the file and the line, quotes the standard and gives the fix. It also says whether the fix changes a locked test.
-- `run-milestone` puts at most 10 findings into one refactor issue, and builds it. It takes only findings whose fix changes no locked test, and first those in files that the milestone changed.
+- `run-milestone` puts at most 10 findings into one refactor issue, and builds it. The issue gets no `check-criteria` and no approval at gate 2, because it changes no behaviour. It takes only findings whose fix changes no locked test, and first those in files that the milestone changed.
 - The milestone PR lists the other findings in its `## Design` section: at most 10, and the number that it leaves out.
-- When the refactor issue escalates, or its builder stops, `run-milestone` closes the issue unmerged and lists its findings. When the review gives no report in two runs, the section says so. In each case the milestone PR opens.
-- An issue that the owner sends back after the milestone PR opens starts no second review.
+- When the refactor issue escalates, or its builder stops, `run-milestone` closes the issue unmerged and lists its findings. No decision of the owner comes first. When the review gives no report in two runs, the section says so. In each case the milestone PR opens.
+- An issue that the owner sends back after the milestone PR opens starts no second review. When the review gave no refactor issue and the run stops before the PR opens, the next run reviews again, because no issue or PR holds the result.
 
 ### Refactors
 
