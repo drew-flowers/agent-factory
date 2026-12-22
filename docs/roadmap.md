@@ -150,7 +150,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The fake `gh` keeps carriage returns. (#437)
     - A first lock changes no file that is already in `ACCEPTANCE_DIR`. (#334)
     - The gate fetches a PR whose pull ref GitHub didn't create. (#268)
-    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 19.
+    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 20.
 15. **Less of the owner's plan**: done when a milestone run uses less of the owner's Claude plan for each merged issue, with no more escalations for each issue than in milestones 12 to 14. The milestone PR shows the usage of each issue in tokens and in dollars at list prices. To try it, run the next milestone. Then compare its usage lines with milestones 12 to 14. Those used about $10 to $15 for each issue, and up to $24 for one turn of the coordinating session.
     Scope:
     - The coordinating session stays small. A builder builds each issue, a batch of one included. A fresh lander takes each PR through CI, the verifier and the gate, and reports one line. `/shape` tells the owner to start `/loop /run-milestone` in a new session. See [ADR 0054](adrs/0054-a-lander-takes-each-pr-to-the-gate.md).
@@ -169,9 +169,18 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - Each escalation opens with the option that the builder recommends, and what the owner would notice. A question about how the real world works gets an answer from a source first. See [ADR 0062](adrs/0062-an-escalation-opens-with-its-pick.md).
     - `counts.sh` counts each cause over the last 3 milestones, as well as in the milestone. See [ADR 0063](adrs/0063-count-a-cause-across-milestones.md). (#505, #539)
     Not: the round limit of the verifier, and a widened criterion, which stays the owner's.
-17. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
+17. **Code that the owner keeps**: done when the owner sees the structure of a design as diagrams before the build, and the milestone PR lists the design faults that the factory didn't fix. To try it, run `/shape` for a refactor in a project with no code standards, then run the milestone and read its `## Design` section.
+    Scope: [Code design](specs/code-design.md).
+    - `/shape` drafts a project's code standards when it has none. See [ADR 0073](adrs/0073-shape-drafts-a-projects-code-standards.md).
+    - Two principle skills, `solid-design` and `names-say-the-job`. See [ADR 0072](adrs/0072-a-design-fault-breaks-a-written-standard.md).
+    - The structure as diagrams at gate 1. See [ADR 0074](adrs/0074-show-the-structure-as-diagrams.md).
+    - One design review for each milestone, and one round of fixes. See [ADR 0075](adrs/0075-one-design-review-for-each-milestone.md).
+    - A route for a refactor. See [ADR 0076](adrs/0076-a-refactor-has-no-lock-of-its-own.md).
+    - Rules for comments and file size. See [ADR 0077](adrs/0077-rules-for-comments-and-file-size.md).
+    Not: a restructure of this repo's own scripts. A second design review inside a milestone.
+18. **Designs that are checked**: done when `/shape` can check a design with several actors or states before any issue exists. Each bad path it finds becomes a criterion.
     Scope: a TLA+ model as part of a design, with invariants in the owner's words. Lean only for pure decision logic, and only with a comparison in the check. `/lab` knows both tools.
-18. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory its standards, architecture and other context. A project can find out that its installed factory files are out of date.
+19. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory context that its code standards don't hold. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -179,7 +188,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-19. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+20. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

@@ -12,6 +12,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
+- [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
 
 ## ADRs
@@ -87,6 +88,12 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0069. Check the knock-ons before gate 2](adrs/0069-check-the-knock-ons-before-gate-2.md).
 - [0070. A wrong narrowing is a note, not a fail](adrs/0070-a-wrong-narrowing-is-a-note.md).
 - [0071. The agent starts the next skill on the owner's yes](adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
+- [0072. A design fault is code that breaks a written standard](adrs/0072-a-design-fault-breaks-a-written-standard.md).
+- [0073. Let `/shape` draft a project's code standards](adrs/0073-shape-drafts-a-projects-code-standards.md).
+- [0074. Show the structure as diagrams before the build](adrs/0074-show-the-structure-as-diagrams.md).
+- [0075. Run one design review for each milestone](adrs/0075-one-design-review-for-each-milestone.md).
+- [0076. Give a refactor no lock of its own](adrs/0076-a-refactor-has-no-lock-of-its-own.md).
+- [0077. Ship rules for comments and file size, turned off](adrs/0077-rules-for-comments-and-file-size.md).
 
 ## Lab findings
 

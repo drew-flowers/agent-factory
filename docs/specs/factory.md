@@ -30,6 +30,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock`, it makes the changes that the criteria name, and makes no lock. Before it writes a test or code, it runs the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on its own criteria. A finding that no change within the issue fixes goes to the owner before the build. See [skill changes](skill-changes.md).
 - **The lander** is a fresh subagent that `run-milestone` starts for one PR, on the session's model. It waits for CI, invokes `/verify-pr`, and runs `land.sh`. It never fixes the work: it only rebases and pushes the branch on `LAND: BEHIND`. It reports one line: merged, a fail verdict with its findings, work for a builder (failed CI, a refusal of the gate or a rebase conflict) with what the script printed, or an escalation.
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It fails a PR only for the check, a criterion that isn't met or isn't proven, or a lock that an amendment weakens. Each other finding is a note for the owner, and it lists its human checks for the owner. See [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
+- **`review-design`** reads the whole source of a milestone once, in a fresh context, and reports each place that breaks a written standard. It fails no PR. See [code design](code-design.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
 - **Handoffs:** `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
@@ -63,7 +64,8 @@ The factory turns what the owner approved into merged, proven work, for any repo
 1. An idea comes from a conversation, a lab topic, a build or a milestone review. It becomes a queue issue, or goes straight to `/shape`.
 2. `/shape` designs it with the owner, records it in the docs on the milestone branch, and creates `factory:ready` issues.
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
-4. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
+4. For a milestone that changes source, one design review and one round of fixes come before the milestone PR. See [code design](code-design.md).
+5. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
 ### Principles
 
