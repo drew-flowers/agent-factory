@@ -105,7 +105,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
 - **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, when a person or a session runs it by hand.
-- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
+- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, a builder may change them only by two amendments that the verifier judges. The owner's merge can also change a locked test: in an approval PR, in a refactor, or in a PR into the trunk before an issue starts.
 - **Lander:** a fresh subagent that `run-milestone` starts for one PR. It waits for CI, invokes the verifier and runs `land.sh`, then reports one line.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
