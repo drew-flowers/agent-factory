@@ -2,7 +2,8 @@
 # Decide a PR with fixed rules, not a model. Reads .factory/config and .factory/check.sh from the trunk on origin,
 # and runs the check on a clean checkout of the PR's head, so a PR can't change the rules that judge it.
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner is a flag for
-# the milestone review instead, and so is each line of the PR body that starts with "factory-choice:".
+# the milestone review instead, and so is each line of the PR body that starts with "factory-choice:". The one
+# exception is a refactor that changes a file in ACCEPTANCE_DIR: only the owner merges it.
 #   merge-gate.sh <pr> [--dry-run]
 # FACTORY_GATE_RETRY_WAIT: the seconds between tries while GitHub's head of the PR differs from the fetched one.
 # Default 3.
@@ -93,7 +94,7 @@ for _ in 1 2 3 4 5; do
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
   sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; fetch_head
 done
-fail=(); human=(); nolock=""
+fail=(); human=(); nolock=""; refactor=""; owner_only=""
 no() { fail+=("$1"); }
 ask() { human+=("$1"); }
 n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
@@ -113,17 +114,71 @@ suppressions() {
   rm -f "$added"
 }
 
-# risk_lines: the reasons in the issue body on stdin, one a line: the non-empty lines of its "## Risk" section. The
-# section ends at the next heading of level 1 or 2, or at the next thematic break: a line of three or more "-", of
-# three or more "*" or of three or more "_", such as the "---" over the footer of each issue that the factory files.
-# Each line loses a CR at its end, white space at either end, and then one list mark, "- ", "* " or "+ ", at its
-# start. Bytes that aren't valid UTF-8 pass as they are.
+# section <heading>: the lines of the "## <heading>" section of the issue body on stdin. The section ends at the next
+# heading of level 1 or 2, or at the next thematic break: a line of three or more "-", of three or more "*" or of
+# three or more "_", such as the "---" over the footer of each issue that the factory files. Each line loses a CR at
+# its end. Bytes that aren't valid UTF-8 pass as they are.
+section() {
+  LC_ALL=C awk -v heading="$1" '{ sub(/\r$/, "") }
+    /^##?([ \t]|$)/ { inside = ($0 ~ ("^##[ \t]+" heading "[ \t]*$")); next }
+    /^[[:space:]]*(---+|\*\*\*+|___+)[[:space:]]*$/ { inside = 0; next }
+    inside'
+}
+
+# risk_lines: the reasons in the issue body on stdin, one a line: the non-empty lines of its "## Risk" section. Each
+# line loses white space at either end, and then one list mark, "- ", "* " or "+ ", at its start.
 risk_lines() {
-  LC_ALL=C awk '{ sub(/\r$/, "") }
-    /^##?([ \t]|$)/ { risk = ($0 ~ /^##[ \t]+Risk[ \t]*$/); next }
-    /^[[:space:]]*(---+|\*\*\*+|___+)[[:space:]]*$/ { risk = 0; next }
-    risk { gsub(/^[[:space:]]+|[[:space:]]+$/, ""); sub(/^[-*+]([ \t]|$)/, ""); sub(/^[[:space:]]+/, "")
-           if ($0 != "") print }'
+  section Risk | LC_ALL=C awk '{ gsub(/^[[:space:]]+|[[:space:]]+$/, ""); sub(/^[-*+]([ \t]|$)/, "")
+    sub(/^[[:space:]]+/, ""); if ($0 != "") print }'
+}
+
+# named_tests: the named tests of the issue body on stdin, one a line: each path in backticks in its
+# "## Locked tests" section, without the white space at either end.
+named_tests() {
+  section 'Locked tests' | LC_ALL=C awk '{
+    while (match($0, /`+[^`]+`+/)) {
+      path = substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH)
+      gsub(/^`+[[:space:]]*|[[:space:]]*`+$/, "", path); print path
+    } }'
+}
+
+# issue_body: the body of issue $n. Exits 1 when it can't read it.
+issue_body() { gh api "$R/issues/$n" --jq '.body // ""' || { echo "can't read the body of issue #$n" >&2; exit 1; }; }
+
+# in_acceptance <path>: whether the path is in ACCEPTANCE_DIR.
+in_acceptance() { case "$1" in "${ACCEPTANCE_DIR%/}"/*) ;; *) return 1 ;; esac; }
+
+# refactor_tests: judge what the PR of a refactor does to ACCEPTANCE_DIR. Each file there that it adds, changes or
+# removes, and each path that it moves a file from or to, must be a named test of the issue, or the gate refuses. A
+# change to a named test goes to the owner, into a milestone branch too.
+refactor_tests() {
+  local body named=() line status from to path p hit changed=""
+  body="$(issue_body)" || exit 1
+  while IFS= read -r line; do named+=("$line"); done < <(named_tests <<<"$body")
+  while IFS= read -r -d '' status && IFS= read -r -d '' from; do
+    to="$from"
+    case "$status" in R*) IFS= read -r -d '' to ;; esac
+    in_acceptance "$from" || in_acceptance "$to" || continue
+    for path in "$from" "$to"; do
+      [ "$path" = "$from" ] || in_acceptance "$path" || continue
+      hit=""
+      for p in ${named[@]+"${named[@]}"}; do [ "$p" != "$path" ] || hit=1; done
+      if [ -z "$hit" ]; then
+        no "issue #$n is a refactor, and its ## Locked tests doesn't name a file that its PR changes in ACCEPTANCE_DIR or moves there: $path"
+      elif [[ " $changed" != *" $path "* ]]; then
+        changed="$changed$path "
+      fi
+      [ "$from" != "$to" ] || break
+    done
+  done < <(git diff -M --name-status -z "origin/$base...$head")
+  [ -z "$changed" ] || { ask "issue #$n is a refactor that changes a locked test: ${changed% }"; owner_only=1; }
+}
+
+# without_lock: for an issue with no lock tag on origin, set nolock or refactor, as its labels say. Reads $labels.
+without_lock() {
+  if grep -qx 'factory:no-lock' <<<"$labels"; then nolock=1
+  elif grep -qx 'factory:refactor' <<<"$labels"; then refactor=1
+  fi
 }
 
 # owner_rules: ask for each rule that sends a PR to the owner, or into a milestone branch flags it. Reads $labels.
@@ -135,7 +190,7 @@ risk_lines() {
 # tool. An empty SUPPRESSIONS turns the rule off.
 # Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
-# An issue with no lock: reads $nolock.
+# An issue with no lock: reads $nolock. A refactor with no lock of its own: reads $refactor.
 # A regex setting that grep -E can't read: PROTECTED or SUPPRESSIONS, when it isn't empty.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f s rc body reasons line
@@ -147,7 +202,7 @@ owner_rules() {
   if [ -n "$n" ]; then
     [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
     if grep -qx 'risk:high' <<<"$labels"; then
-      body="$(gh api "$R/issues/$n" --jq '.body // ""')" || { echo "can't read the body of issue #$n" >&2; exit 1; }
+      body="$(issue_body)" || exit 1
       reasons=0
       while IFS= read -r line; do
         ask "issue #$n is risk:high: $line"; reasons=1
@@ -157,6 +212,7 @@ owner_rules() {
       grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
     fi
     [ -z "$nolock" ] || ask "issue #$n has no locked tests"
+    [ -z "$refactor" ] || ask "issue #$n is a refactor with no lock of its own"
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   while IFS= read -r -d '' f; do
@@ -181,13 +237,13 @@ owner_rules() {
 
 # milestone_flags: set flags to the flags for the milestone review, and empty $human. Into a milestone branch, they
 # are the rules in $human, then each line of the PR body that starts with "factory-choice:", in the order of the
-# body. Each such line loses a CR at its end, and each ";" in it becomes ",", so that the factory-flags: comment, which
+# body. A PR that only the owner merges, as $owner_only says, keeps its reasons in $human. Each such line loses a CR at its end, and each ";" in it becomes ",", so that the factory-flags: comment, which
 # joins the flags with "; ", gives back one flag for it. Into the trunk there are none: a factory-choice: line sends
 # nothing to the owner. Bytes that aren't valid UTF-8 pass as they are.
 milestone_flags() {
   local body line
   flags=()
-  [ "$base" != "$trunk" ] || return 0
+  [ "$base" != "$trunk" ] && [ -z "$owner_only" ] || return 0
   if [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
   human=()
   body="$(q '.body // ""')" || { echo "can't read the body of PR $PR" >&2; exit 1; }
@@ -231,10 +287,10 @@ finish() {
 if [ "$(q .merged)" = true ]; then
   if [ -n "$n" ]; then
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
-    if grep -qx 'factory:no-lock' <<<"$labels"; then
+    if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
       tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
         || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
-      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || nolock=1
+      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || without_lock
     fi
     owner_rules
     milestone_flags
@@ -273,8 +329,9 @@ else
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
   newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
   known="none"$'\n'"$tag"$'\n'"$amends"
-  if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null && grep -qx 'factory:no-lock' <<<"$labels"
-  then nolock=1; newest=none; known=""
+  if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null; then
+    without_lock
+    [ -z "$nolock$refactor" ] || { newest=none; known=""; }
   fi
   notcommit=""
   for t in $tag $amends; do
@@ -296,6 +353,9 @@ else
       || no "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
     [ -z "$other" ] \
       || no "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
+  elif [ -n "$refactor" ]; then
+    refactor_tests
+    held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | tr '\000' '\n')"
   elif [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
@@ -414,23 +474,23 @@ if [ ${#fail[@]} -eq 0 ]; then
   rdir="$(mktemp -d)"; results="$rdir/results"
   if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL FACTORY_CHECK_SHARD FACTORY_CHECK_TESTS; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
        > "$script.log" 2>&1; then
-    echo "check: pass"
-    if [ ! -s "$results" ]; then
-      no "the check reported no test results: it must write them to FACTORY_RESULTS"
-    else
-      LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
-      while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
-          printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
-        fi
-        if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
-        elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
-        fi
-      done <<<"${held:-}"
-    fi
+    echo "check: pass"; passed=1
+    [ -s "$results" ] || no "the check reported no test results: it must write them to FACTORY_RESULTS"
   else
-    no "check failed on a clean checkout"; tail -12 "$script.log"
+    no "check failed on a clean checkout"; tail -12 "$script.log"; passed=""
+  fi
+  if [ -n "$refactor" ] || { [ -n "$passed" ] && [ -s "$results" ]; }; then
+    [ -e "$results" ] || : > "$results"
+    LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
+        printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
+      fi
+      if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
+      elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
+      fi
+    done <<<"${held:-}"
   fi
   git worktree remove --force "$tmp"; rm -rf "$script" "$script.log" "$rdir"
 fi
