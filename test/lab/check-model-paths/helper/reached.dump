@@ -1,0 +1,16 @@
+State 1:
+/\ path = "Jump"
+/\ x = 0
+
+State 2:
+/\ path = "Step"
+/\ x = 1
+
+State 3:
+/\ path = "Step"
+/\ x = 2
+
+State 4:
+/\ path = "Step"
+/\ x = 3
+

@@ -61,22 +61,41 @@ limit="${BASH_REMATCH[1]}"
 unit=seconds
 [ "$limit" != 1 ] || unit=second
 
-# config_words <file>: the words of a .cfg file, one a line, without its comments. Exit 1 if a comment or a string
-# doesn't end.
+# config_words <file>: the words of a .cfg file without its comments, one a line, each after its line number and
+# after 1 when a space or a comment comes before it, else 0. A word also ends where TLC ends
+# one with no space: around a string or an operator such as \in, between a name or a number and a sign after it,
+# and between a sign and a name after it. A sign stays with a number after it, as in -1. Exit 1 if a comment or a
+# string doesn't end, on its own line for a string.
 config_words() {
   awk '
-    function flush() { if (word != "") print word; word = "" }
+    function flush() { if (word != "") { print line, gap+0, word; gap = 0 }; word = "" }
     { text = text $0 "\n" }
     END {
-      n = length(text)
+      n = length(text); line = 1
       for (i = 1; i <= n; i++) {
         c = substr(text, i, 1); two = substr(text, i, 2)
-        if (quoted) { word = word c; if (c == "\"") quoted = 0 }
-        else if (two == "(*") { flush(); depth++; i++ }
+        if (c == "\n") { flush(); line++; gap = 0; if (quoted) exit 1; continue }
+        if (quoted) {
+          word = word c
+          if (c == "\\") word = word substr(text, ++i, 1)
+          else if (c == "\"") { quoted = 0; flush() }
+        }
+        else if (two == "(*") { flush(); gap = 1; depth++; i++ }
         else if (depth) { if (two == "*)") { depth--; i++ } }
         else if (two == "\\*") { flush(); while (i < n && substr(text, i + 1, 1) != "\n") i++ }
-        else if (c ~ /[ \t\r\n\f\v]/) flush()
-        else { word = word c; if (c == "\"") quoted = 1 }
+        else if (c ~ /[ \t\r\f\v]/) { flush(); gap = 1 }
+        else if (c == "\"") { flush(); word = c; quoted = 1 }
+        else if (two ~ /^\\[A-Za-z]/) {
+          flush()
+          word = c
+          while (substr(text, i + 1, 1) ~ /[A-Za-z]/) word = word substr(text, ++i, 1)
+          flush()
+        }
+        else {
+          name = (c ~ /[A-Za-z0-9_]/)
+          if (word != "" && (last ? !name : c ~ /[A-Za-z_]/)) flush()
+          word = word c; last = name
+        }
       }
       flush()
       exit (depth || quoted)
@@ -86,17 +105,25 @@ config_words() {
 tr -d '\000' < "$config" | cmp -s - "$config" || die "$config holds a NUL byte"
 words="$(config_words "$config")" || die "$config has a comment or a string that doesn't end"
 
-promises=() statements=() section="" seen=" "
-while IFS= read -r word; do
+promises=() statements=() section="" seen=" " last=""
+# keep: add $word to the statements, on the line $line, after a space when $gap is 1. The statements keep the lines
+# and the spaces of the file, because TLC reads -1 only with some of them.
+keep() {
+  local space=""
+  [ "$gap" != 1 ] || space=" "
+  if [ "$line" = "$last" ]; then statements[${#statements[@]}-1]+="$space$word"; else statements+=("$word"); fi
+  last="$line"
+}
+while read -r line gap word; do
   case "$word" in
     "") ;;
-    INIT | NEXT | SPECIFICATION | CONSTANT | CONSTANTS) section=other; statements+=("$word") ;;
+    INIT | NEXT | SPECIFICATION | CONSTANT | CONSTANTS) section=other; keep ;;
     INVARIANT | INVARIANTS) section=promises ;;
     CONSTRAINT | CONSTRAINTS | ACTION_CONSTRAINT | ACTION_CONSTRAINTS | PROPERTY | PROPERTIES | SYMMETRY | VIEW \
       | CHECK_DEADLOCK | POSTCONDITION | ALIAS | TYPE | TYPE_CONSTRAINT | _PERIODIC | _RL_REWARD)
       die "$config has the statement $word, which isn't allowed: it can cut the search short" ;;
     *)
-      if [ "$section" != promises ]; then statements+=("$word")
+      if [ "$section" != promises ]; then keep
       elif [[ "$seen" != *" $word "* ]]; then promises+=("$word"); seen="$seen$word "
       fi ;;
   esac
@@ -112,7 +139,8 @@ sha256() {
   printf '%s' "${sum%% *}"
 }
 
-cache="${XDG_CACHE_HOME:-${HOME:?HOME or XDG_CACHE_HOME must be set}/.cache}/agent-factory"
+[ -n "${XDG_CACHE_HOME:-${HOME:-}}" ] || die "HOME or XDG_CACHE_HOME must be set"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/agent-factory"
 [[ "$cache" == /* ]] || cache="$PWD/$cache"
 jar="$cache/tla2tools.jar"
 if [ -e "$jar" ]; then
@@ -179,18 +207,84 @@ judge() {
   fi
 }
 
-# never_run: from the coverage of the last search, the name of each path that never ran, one a line. Exit 1 if the
-# output has no coverage.
-never_run() {
+# named_paths <file.tla>...: the name of each path that the modules define, one a line: an operator that holds its
+# own name as a string, and either sets path or gives that string to another operator.
+named_paths() {
   awk '
-    /^@!@!@STARTMSG / { split($2, m, ":"); action = (m[1] == 2772); if (m[1] == 2202) covered = 1; next }
-    action && /^</ {
-      name = substr($1, 2); n = split($0, part, ":")
-      if (!(name in ran)) { ran[name] = 0; names[++count] = name }
-      if (part[n] + 0 > 0) ran[name] = 1
+    function read_module(   i, c, two, n, depth, quoted, modules) {
+      if (!match(text, /(^|\n)----+[ \t]*MODULE/)) return
+      text = substr(text, RSTART); n = length(text); code = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(text, i, 1); two = substr(text, i, 2)
+        if (quoted) {
+          if (c == "\\") { code = code two; i++; continue }
+          if (c == "\"") quoted = 0
+        }
+        else if (two == "(*") { depth++; i++; code = code "  "; continue }
+        else if (depth) {
+          if (two == "*)") { depth--; i++; code = code "  " } else code = code (c == "\n" ? c : " ")
+          continue
+        }
+        else if (two == "\\*") { while (i < n && substr(text, i + 1, 1) != "\n") i++; continue }
+        else if (c == "\"") quoted = 1
+        else if (substr(text, i, 4) == "====") {
+          while (substr(text, i + 1, 1) == "=") i++
+          if (--modules <= 0) return
+          continue
+        }
+        else if (substr(text, i, 4) == "----" && substr(text, i) ~ /^----+[ \t]*MODULE/) modules++
+        code = code c
+      }
+    }
+    function definitions(   rest, at, count, name, start, body, column, before, i, j, said) {
+      rest = code; at = 0
+      while (match(rest, /[A-Za-z0-9_]+[ \t\r\n]*(\(([^()]|\([^()]*\))*\))?[ \t\r\n]*==/)) {
+        start[++count] = at + RSTART; body[count] = at + RSTART + RLENGTH
+        name[count] = substr(rest, RSTART, RLENGTH); sub(/[^A-Za-z0-9_].*/, "", name[count])
+        before = substr(code, 1, at + RSTART - 1); sub(/.*\n/, "", before); column[count] = length(before)
+        at += RSTART + RLENGTH - 1; rest = substr(rest, RSTART + RLENGTH)
+      }
+      for (i = 1; i <= count; i++) {
+        for (j = i + 1; j <= count && column[j] > column[i]; j++) {}
+        said = substr(code, body[i], (j <= count ? start[j] : length(code) + 1) - body[i])
+        if (!index(said, "\"" name[i] "\"")) continue
+        if (said ~ /(^|[^A-Za-z0-9_])path[ \t]*\047/ \
+          || said ~ ("[A-Za-z0-9_][(]([^(){}]*,)?[ \t\r\n]*\"" name[i] "\"[ \t\r\n]*[,)]"))
+          if (!(name[i] in found)) { found[name[i]] = 1; print name[i] }
+      }
+    }
+    FNR == 1 && NR > 1 { read_module(); definitions(); text = "" }
+    { text = text $0 "\n" }
+    END { read_module(); definitions() }' "$@"
+}
+
+# idle_paths: the name of each path that the last search never ran, one a line. A path ran when a state that TLC
+# dumped after the first states has its name, or when the coverage counts it. TLC's coverage alone doesn't list a
+# path below a guard. Exit 1 if the output has no coverage.
+idle_paths() {
+  local file files=("$work/$module.tla")
+  while read -r file; do
+    file="$work/${file##*/}"
+    [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
+  done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
+  [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
+  named_paths "${files[@]}" > "$work/named" || return 1
+  awk '
+    FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
+      split($2, m, ":"); action = (m[1] == 2772); if (m[1] == 2202) covered = 1; next
+    }
+    FILENAME == ARGV[1] && /^Finished computing initial states: / {
+      first = $5
+      if (match($0, /with [0-9]+ of them distinct/)) first = substr($0, RSTART + 5) + 0
+    }
+    FILENAME == ARGV[1] && action && /^</ {
+      n = split($0, part, ":"); if (part[n] + 0 > 0) ran[substr($1, 2)] = 1
       action = 0
     }
-    END { for (i = 1; i <= count; i++) if (!ran[names[i]]) print names[i]; exit !covered }' "$work/out"
+    FILENAME == ARGV[2] && /^State [0-9]+:/ { state = $2 + 0 }
+    FILENAME == ARGV[2] && state > first && /^(\/\\ )?path = ".*"$/ { sub(/^[^"]*"/, ""); sub(/"$/, ""); ran[$0] = 1 }
+    FILENAME == ARGV[3] && !($0 in ran)
+    END { exit !covered }' "$work/out" "$work/reached.dump" "$work/named"
 }
 
 # breaks <promise>: a line for each path that breaks the promise in the last search, with the steps of its first
@@ -224,10 +318,10 @@ breaks() {
 }
 
 printf '%s\n' ${statements[@]+"${statements[@]}"} > "$work/run.cfg"
-search -coverage 1
+search -coverage 1 -dump reached
 judge
 ! grep -q '^Finished computing initial states: 0 ' "$work/out" || die "$model has no first state"
-idle="$(never_run)" || die "TLC didn't print which paths ran"
+idle="$(idle_paths)" || die "TLC didn't print which paths ran"
 [ -z "$idle" ] || die "these paths of $model never run: $(printf '%s' "$idle" | tr '\n' ' ')"
 
 report="" status=0
