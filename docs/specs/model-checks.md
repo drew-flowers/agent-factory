@@ -47,19 +47,20 @@ A model check is one type of experiment, with an experiment card. When the topic
 ### The model
 
 - A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. A line in the spec's `## Behaviour` names the model.
-- Each path is one named action of the model.
+- Each path is one named action of the model, and sets the variable `path` to its own name. TLC reports a state once, so without `path` it can hide a second path to the same state.
 
 See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md).
 
 ### The runner
 
 - `check-model.sh` runs TLC, the checker for TLA+. It downloads TLC 1.7.4 on first use, and refuses a file with another checksum.
-- For each promise, it prints that the promise holds, or each path that breaks it, with the shortest steps to the break.
+- For each promise, it prints that the promise holds, or each path that breaks it, with the shortest steps to the break. A path that only runs after the break isn't in the list.
 - It stops with an error, and prints `holds` for no promise, in each of these cases:
   - TLC can't parse the model.
-  - TLC doesn't finish its search in 60 seconds.
+  - TLC doesn't finish its search in 60 seconds. `FACTORY_MODEL_SECONDS` in the environment sets another limit.
   - The model has no state.
   - A path of the model never runs.
+  - TLC stops with an error of its own, or the machine has no Java or no TLC.
 - The project's check and CI never run TLC. The tests of the runner use a fake `java`.
 
 See [ADR 0080](../adrs/0080-the-runner-judges-tlcs-output.md).
