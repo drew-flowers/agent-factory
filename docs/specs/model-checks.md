@@ -42,7 +42,7 @@ See [ADR 0078](../adrs/0078-check-a-design-with-tla-inside-shape.md).
 
 ### In `/lab`
 
-A model check is one type of experiment, with an experiment card. When the topic goes to `/shape`, its model moves beside the spec.
+A model check is one type of experiment, with an experiment card. The model stays in the topic's folder while the topic is open. When the topic goes to `/shape`, its model moves beside the spec.
 
 ### The model
 

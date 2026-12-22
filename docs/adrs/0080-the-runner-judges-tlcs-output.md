@@ -17,7 +17,7 @@ In the first lab, a runner printed "No violation" for a model that didn't parse.
 
 All of this decision is the agent's.
 
-- The runner reads the violations, the number of states and the paths that ran. It doesn't trust TLC's exit code or its last line.
+- The runner reads the violations, the number of states and the paths that ran. It doesn't trust TLC's exit code or its line `No error has been found`.
 - It stops with an error when the search isn't complete, when the model has no state, and when a path never ran.
 - A search that takes more than 60 seconds is an error. The models of the trial took about 1 second each. A model that needs longer is usually too large, and needs fewer values. `FACTORY_MODEL_SECONDS` in the environment sets another limit, because it changes only how the factory runs (ADR 0024).
 - Each path of a model writes its name to the variable `path`.
