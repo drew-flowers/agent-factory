@@ -26,6 +26,7 @@ expect_quiet
 
 # At the limit and over it, with files beside them that aren't source files.
 g rm -q src/big.cs
+mkdir -p "$WORK/src"
 seq 1 300 > "$WORK/src/A.cs"
 seq 1 301 > "$WORK/src/B.cs"
 seq 1 400 > "$WORK/src/long.txt"
