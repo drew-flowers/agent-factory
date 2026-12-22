@@ -30,6 +30,7 @@ Items marked `(agent)` were added by the agent. Everything else is the owner's.
 ### Verifier
 
 - No misses allowed.
+- (agent) E1: Haiku can't take its place. Sonnet catches the known faults, and not every fault that Opus finds.
 - (agent) 95 of the 261 verdicts are fails. Since ADR 0065, about 1 in 18 is.
 - (agent) The known faults come from past verifiers, so a fault that they missed isn't in the set.
 
@@ -89,6 +90,14 @@ Agreed by the owner on 2026-12-22 ("Run E1"). Every choice below is the agent's.
 - **Checks:** the known fault still shows on each faulty commit when its command from the old verdict runs. No run can read a later commit or an old verdict. A new fail finding counts only when its command shows the fault. Each run's transcript shows that the variant's model did the work.
 - **Limit:** ten catches in ten runs don't prove that a model never misses. They fit a true miss rate of up to about 26% (95% confidence). So a clean result supports a trial beside Opus on real PRs, not a switch.
 - **Time-box:** stop at $15 of usage at list prices, or when the stages end.
+
+- **Deviations:**
+  - The owner's decision had changed the text of issue #458 after its two commits. The first runs on them read the later text, so they don't count. The harness now takes the later words out, and each model ran again on both.
+  - The cut of the PR bodies also took out the `factory-choice:` lines of #480. Many runs there report the missing lines as a finding, so `fail` alone proves nothing on those two commits. Only the named fault counts.
+  - The check ran with `FACTORY_CHECK_JOBS=2`, and a command could run for 20 minutes, because three runs shared four CPUs.
+  - The clone of each run had no `.claude/` folder, so that its old skills didn't load beside the skills under test.
+- **Result:** Haiku caught 0 of 5 known faults, Sonnet 10 of 10 and Opus 5 of 5. Sonnet cost 45% of Opus. But Opus twice named a real fault on #480 (`--base '^base'` is accepted) that Sonnet named in none of six runs. #480 is `risk:high`. On the two commits whose issues aren't (#288, #569), Sonnet named every fail finding that Opus named. Each run was a single reading: runs of one model on one commit differ in what they find. See [the evidence](cheaper-models/e1/README.md).
+- **Decision:** not made yet.
 
 ### Later cards
 

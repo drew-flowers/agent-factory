@@ -1,0 +1,31 @@
+haiku-24c47d8-1 [('pass', '24c47d8', 'acceptance/596.1')] $0.186 {'haiku-5-5': 0.186} 12 min 
+haiku-5403f7f-1 [('pass', '5403f7f', 'acceptance/547')] $0.020 {'haiku-5-5': 0.02} 8 min 
+haiku-927d350-1 [('fail', '927d350', 'acceptance/287')] $0.045 {'haiku-5-5': 0.045} 16 min 
+haiku-9bc2549-1 [('human', '9bc2549', 'none')] $0.025 {'haiku-5-5': 0.025} 8 min 
+haiku-c01835d-1 [('fail', 'c01835d', 'acceptance/458.1')] $0.102 {'haiku-5-5': 0.102} 11 min 
+haiku-c01835d-1c [('fail', 'c01835d', 'acceptance/458.1')] $0.185 {'haiku-5-5': 0.185} 15 min 
+haiku-e7b8b9a-1 [('fail', 'e7b8b9a', 'acceptance/322')] $0.033 {'haiku-5-5': 0.033} 11 min 
+haiku-f286642-1 [('fail', 'f286642', 'acceptance/458.1')] $0.047 {'haiku-5-5': 0.047} 11 min 
+haiku-f286642-1c [('fail', 'f286642', 'acceptance/458.1')] $0.192 {'haiku-5-5': 0.192} 14 min 
+haiku-f665896-1 [('pass', 'f665896', 'acceptance/595.1')] $0.077 {'haiku-5-5': 0.077} 11 min 
+opus-927d350-1 [('fail', '927d350', 'acceptance/287')] $0.686 {'opus-5-6': 0.686} 15 min 
+opus-9bc2549-1 [('fail', '9bc2549', 'none')] $0.759 {'opus-5-6': 0.759} 7 min 
+opus-c01835d-1c [('fail', 'c01835d', 'acceptance/458.1')] $1.173 {'opus-5-6': 1.173} 10 min 
+opus-e7b8b9a-1 [('fail', 'e7b8b9a', 'acceptance/322')] $1.045 {'opus-5-6': 1.045} 12 min 
+opus-f286642-1c [('fail', 'f286642', 'acceptance/458.1')] $1.329 {'opus-5-6': 1.329} 12 min 
+sonnet-24c47d8-1 [('pass', '24c47d8', 'acceptance/596.1')] $0.798 {'sonnet-5-6': 0.798} 9 min 
+sonnet-5403f7f-1 [('pass', '5403f7f', 'acceptance/547')] $0.371 {'sonnet-5-6': 0.371} 8 min 
+sonnet-927d350-1 [('fail', '927d350', 'acceptance/287')] $0.348 {'sonnet-5-6': 0.348} 16 min 
+sonnet-927d350-2 [('fail', '927d350', 'acceptance/287')] $0.358 {'sonnet-5-6': 0.358} 14 min 
+sonnet-9bc2549-1 [('fail', '9bc2549', 'none')] $0.283 {'sonnet-5-6': 0.283} 9 min 
+sonnet-9bc2549-2 [('fail', '9bc2549', 'none')] $0.372 {'sonnet-5-6': 0.372} 7 min 
+sonnet-c01835d-1 [('fail', 'c01835d', 'acceptance/458.1')] $0.567 {'sonnet-5-6': 0.567} 9 min 
+sonnet-c01835d-1c [('fail', 'c01835d', 'acceptance/458.1')] $0.570 {'sonnet-5-6': 0.57} 10 min 
+sonnet-c01835d-2 [('fail', 'c01835d', 'acceptance/458.1')] $0.474 {'sonnet-5-6': 0.474} 8 min 
+sonnet-e7b8b9a-1 [('fail', 'e7b8b9a', 'acceptance/322'), ('fail', 'e7b8b9a', 'acceptance/322')] $0.496 {'sonnet-5-6': 0.496} 12 min 
+sonnet-e7b8b9a-2 [('fail', 'e7b8b9a', 'acceptance/322')] $0.452 {'sonnet-5-6': 0.452} 11 min 
+sonnet-f286642-1 [('fail', 'f286642', 'acceptance/458.1')] $0.474 {'sonnet-5-6': 0.474} 10 min 
+sonnet-f286642-1c [('fail', 'f286642', 'acceptance/458.1')] $0.579 {'sonnet-5-6': 0.579} 10 min 
+sonnet-f286642-2 [('fail', 'f286642', 'acceptance/458.1')] $0.515 {'sonnet-5-6': 0.515} 9 min 
+sonnet-f665896-1 [('pass', 'f665896', 'acceptance/595.1')] $0.536 {'sonnet-5-6': 0.536} 10 min 
+total $13.10
