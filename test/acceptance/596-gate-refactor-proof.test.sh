@@ -14,6 +14,7 @@ change() { gc_file tool.sh 'echo a better tool'; }
 rf_repo
 for c in broken red silent new_silent quiet_helper change; do rf_head "$c" "$c"; done
 gc_at start; gc_set ACCEPTANCE_TESTS "'\\.test\\.sh\$'"; gc_name filtered
+quiet_helper; gc_name filtered-quiet
 gc_save
 body="$(rf_body "$T1" "$T2" "$HELPER" "$NEW")"
 
@@ -29,7 +30,7 @@ proof silent start "didn't run: $T1" "didn't run: $T2" "didn't run: $HELPER"
 proof new_silent start "didn't run: $NEW"
 # By default each file of ACCEPTANCE_DIR is a test. With ACCEPTANCE_TESTS set, only the files that it matches are.
 proof quiet_helper start "didn't run: $HELPER"
-rf_pr quiet_helper milestone-2 filtered "$body"
+rf_pr filtered-quiet milestone-2 filtered "$body"
 fx_gate 9
 rf_owner "$HELPER"
 ! grep -qF "didn't run" "$OUT" || fail "a file that ACCEPTANCE_TESTS doesn't match needs no result"
