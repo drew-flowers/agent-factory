@@ -31,6 +31,15 @@ PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$)'
 # PRs that add a line matching this regex, a line that silences a tool, need the owner. Empty: no PR does.
 SUPPRESSIONS='shellcheck disable|noqa|eslint-disable|@ts-ignore|@ts-expect-error|type: ignore|NOLINT|@SuppressWarnings|pragma warning disable'
 
+# The rules comments.sh and file-size.sh, in .factory/rules/, check source files: the tracked files that
+# SOURCE_FILES matches, a grep -E regex from the checkout's root. comments.sh refuses a whole-line comment that
+# names no ADR, and is on when COMMENT_LINE, a grep -E regex for such a comment, isn't empty. file-size.sh is on
+# when MAX_FILE_LINES, the most lines of a source file, isn't empty. Turn a rule on in the change that makes the
+# source keep to it.
+# SOURCE_FILES='^src/.*\.py$'
+# COMMENT_LINE='^[[:space:]]*#'
+# MAX_FILE_LINES=
+
 # How many issues run-milestone builds at once, each in its own worktree. Above 1, /shape gives each
 # issue a "## Touches" section, and only issues whose Touches don't overlap are built together.
 PARALLEL=1
