@@ -87,9 +87,13 @@ A criterion still names the inputs that it covers. A generator over a named clas
 
 An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
 
+### Structure and code standards
+
+For a request that changes code, `/shape` drafts the project's code standards when it has none, and shows the structure as diagrams at gate 1. See [code design](code-design.md).
+
 ### Issues
 
-- An issue is one change that a user or a caller could notice, with as many criteria as it needs. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
+- An issue is one change that a user or a caller could notice, with as many criteria as it needs. A refactor that the owner asks for is the one exception. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md) and [ADR 0076](../adrs/0076-a-refactor-has-no-lock-of-its-own.md).
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
