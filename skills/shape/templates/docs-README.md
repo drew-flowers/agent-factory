@@ -10,6 +10,10 @@ One line for each file in the specs folder: a link, and what the area covers.
 
 One line for each file in the ADRs folder: a link, and the decision.
 
+## Code standards
+
+A link to each ADR of the project about its code: the layout of the source, what is data, comments, and the size of a file. To have no code standards, write a line in this section that is only the word None.
+
 ## Terms
 
 Words with a meaning in this repo that a newcomer could get wrong.
