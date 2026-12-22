@@ -355,7 +355,7 @@ else
       || no "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
   elif [ -n "$refactor" ]; then
     refactor_tests
-    held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | tr '\000' '\n')"
+    held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | LC_ALL=C tr '\000' '\n')"
   elif [ -z "$base_lock" ]; then
     no "no acceptance tests locked ($tag is missing)"
   else
