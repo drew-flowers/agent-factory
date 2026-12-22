@@ -36,6 +36,8 @@ files=(
   skills/shape/templates/gitattributes
   skills/shape/templates/lock-acceptance.sh
   skills/shape/templates/rules/bans.sh
+  skills/shape/templates/rules/comments.sh
+  skills/shape/templates/rules/file-size.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/review.sh
