@@ -13,6 +13,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
 - [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
+- [Model checks](specs/model-checks.md): How the factory finds the bad paths of a design before it builds the design.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
 
 ## ADRs
@@ -94,6 +95,19 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0075. Run one design review for each milestone](adrs/0075-one-design-review-for-each-milestone.md).
 - [0076. Give a refactor no lock of its own](adrs/0076-a-refactor-has-no-lock-of-its-own.md).
 - [0077. Ship rules for comments and file size, turned off](adrs/0077-rules-for-comments-and-file-size.md).
+- [0078. Check a design with TLA+ inside `/shape`, and leave out Lean](adrs/0078-check-a-design-with-tla-inside-shape.md).
+- [0079. Keep a model beside its spec](adrs/0079-a-model-lives-beside-its-spec.md).
+- [0080. Let the runner judge TLC's output, and keep TLC out of the check](adrs/0080-the-runner-judges-tlcs-output.md).
+- [0081. The layout of the source](adrs/0081-the-layout-of-the-source.md).
+- [0082. What is data](adrs/0082-what-is-data.md).
+- [0083. No limit on the size of a file](adrs/0083-no-limit-on-the-size-of-a-file.md).
+
+## Code standards
+
+- The layout of the source: [ADR 0081](adrs/0081-the-layout-of-the-source.md).
+- What is data: [ADR 0082](adrs/0082-what-is-data.md).
+- Comments: [ADR 0025](adrs/0025-three-kinds-of-comment.md) and [ADR 0034](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+- The size of a file: [ADR 0083](adrs/0083-no-limit-on-the-size-of-a-file.md).
 
 ## Lab findings
 
@@ -117,5 +131,6 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Spec:** a file in `docs/specs` that says what one area of the product does.
 - **ADR:** a file in `docs/adrs` that records one decision.
 - **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
+- **Model:** a TLA+ description of a spec's paths and promises. TLC, the checker for TLA+, tries every order of the paths.
 - **Principle:** a skill whose description starts with `Principle:`. It settles a decision that the criteria and the docs leave open (ADR 0035).
 - **Choice:** an option that a builder takes without the owner, because it is the best on three tests. It best serves the issue's Goal, it is the easiest to maintain, and it fits the existing patterns. The PR body records it in a `factory-choice:` line (ADR 0050).
