@@ -22,6 +22,7 @@ files=(
   .github/workflows/factory-lock.yml
   skills/audit/tools/audit.sh
   skills/lab/templates/gitignore
+  skills/lab/tools/check-model.sh
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/counts.sh
   skills/run-milestone/tools/usage.sh
