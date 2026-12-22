@@ -237,9 +237,10 @@ owner_rules() {
 
 # milestone_flags: set flags to the flags for the milestone review, and empty $human. Into a milestone branch, they
 # are the rules in $human, then each line of the PR body that starts with "factory-choice:", in the order of the
-# body. A PR that only the owner merges, as $owner_only says, keeps its reasons in $human. Each such line loses a CR at its end, and each ";" in it becomes ",", so that the factory-flags: comment, which
+# body. Each such line loses a CR at its end, and each ";" in it becomes ",", so that the factory-flags: comment, which
 # joins the flags with "; ", gives back one flag for it. Into the trunk there are none: a factory-choice: line sends
-# nothing to the owner. Bytes that aren't valid UTF-8 pass as they are.
+# nothing to the owner. Nor are there any for a PR that only the owner merges, as $owner_only says: its reasons stay
+# in $human. Bytes that aren't valid UTF-8 pass as they are.
 milestone_flags() {
   local body line
   flags=()
