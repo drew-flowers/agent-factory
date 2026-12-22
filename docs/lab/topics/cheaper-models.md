@@ -62,7 +62,7 @@ Items marked `(agent)` were added by the agent. Everything else is the owner's.
 
 ### E1: Does a cheaper verifier catch the known faults?
 
-Not agreed yet. Every choice below is the agent's.
+Agreed by the owner on 2026-12-22 ("Run E1"). Every choice below is the agent's.
 
 - **Question:** does `verify-pr` on Sonnet, or on Haiku, fail each PR that has a known fault, for that fault?
 - **Derivation:** the owner's answer is "No misses allowed". The experiment tests no number of the specs.
