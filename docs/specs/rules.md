@@ -41,14 +41,14 @@ A rule that the owner wants kept is a check that fails and names the fix. A rule
 
 - `ban:` is the banned text, as an extended regex. `in:` is a regex for the tracked files that the ban covers. `use:` is the fix that the check prints.
 - `bans.sh` finds the banned text anywhere in a covered file, in code, strings and comments alike.
-- `setup.sh` installs `rules/bans.sh`, an empty `bans` list, and a check template that runs the rules.
+- `setup.sh` installs `rules/bans.sh`, the two rules of [Comments and file size](#comments-and-file-size), an empty `bans` list, and a check template that runs the rules.
 - A project with its own linter adds a rule that calls it, such as `npx eslint --format unix .`.
 
 ### Comments and file size
 
 - The factory ships two rules for source files, `comments.sh` and `file-size.sh`. See [ADR 0077](../adrs/0077-rules-for-comments-and-file-size.md).
 - `SOURCE_FILES` in `.factory/config` is a regex for the tracked files that both rules cover.
-- `comments.sh` refuses a whole-line comment, except a line that names an ADR. `COMMENT_LINE` is a regex for such a comment in the project's language. When it is empty, the rule finds nothing.
+- `comments.sh` refuses a whole-line comment, except a line that names an ADR. A first line that starts with `#!` isn't a comment. `COMMENT_LINE` is a regex for such a comment in the project's language. When it is empty, the rule finds nothing.
 - `file-size.sh` refuses a file with more lines than `MAX_FILE_LINES`. When it is empty, the rule finds nothing.
 
 ### What goes to the owner

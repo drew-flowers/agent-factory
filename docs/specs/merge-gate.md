@@ -43,14 +43,14 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 
 - The gate reads the lock tags from origin each time it runs. A tag that only the clone has isn't a lock, and a tag that the clone has at another commit doesn't count. See [ADR 0015](../adrs/0015-gate-reads-locks-from-origin.md).
 - The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit.
-- The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) and [A refactor](#a-refactor) say. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock. It refuses a PR that changes a test in `ACCEPTANCE_DIR` that its issue's locks don't hold.
+- The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) and [A refactor](#a-refactor) say. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock. It refuses a PR that changes a test in `ACCEPTANCE_DIR` that its issue's locks don't hold, except as [A refactor](#a-refactor) says.
 - The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. The first commit of the PR's branch must be that commit, or a commit with the same patch, compared as for a verdict below. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
 
 ### An issue with no lock
 
 An issue that changes only prose has no locked tests. Its criteria are named changes and human checks. See [skill changes](skill-changes.md).
 
-- The gate accepts a PR with no lock only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
+- The gate accepts a PR with no lock for prose only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
 - Every file that the PR changes, adds or removes must be a Markdown file or a file in `EVALS_DIR`. The gate reads `EVALS_DIR` from the trunk's `.factory/config`, as it reads the other settings. No file may be in `ACCEPTANCE_DIR`. Any other file makes the gate refuse, and the reason names the file and says that the issue needs locked tests. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default.
 - For such an issue, the newest lock is `none`, and the verdict names it: `factory-verdict: <pass|fail|human> <commit> none`. The rules of [The verdict](#the-verdict) apply with `none` in place of a tag.
 - `/shape` gives an issue the label `factory:no-lock` when the owner approves its criteria. `setup.sh` creates the label.

@@ -8,7 +8,8 @@ The review of a PR reads only its diff. In the game project of ADR 0072, one fil
 
 - `run-milestone` runs one design review of the whole source, after each issue of the milestone is closed.
 - One round fixes at most 10 findings, in one refactor issue. The milestone PR lists the rest.
-- Neither the review nor its round blocks the milestone PR.
+- Neither the review nor its round blocks the milestone PR. When the refactor issue needs the owner, `run-milestone` closes it unmerged, and lists its findings.
+- The refactor issue goes to a builder with no `check-criteria` and no approval. It changes no behaviour, and the locked tests prove that.
 
 The owner chose one review, one round and no block. The limits and the order of the findings are the agent's.
 
