@@ -89,7 +89,7 @@ An example names each input that its result depends on, such as the air around a
 
 ### Model checks
 
-When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. Each confirmed bad path becomes a criterion. See [model checks](model-checks.md).
+When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. Each confirmed bad path becomes a criterion, or an out-of-scope line when the owner accepts it. See [model checks](model-checks.md).
 
 ### Structure and code standards
 

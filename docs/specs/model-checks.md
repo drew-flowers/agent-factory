@@ -28,14 +28,14 @@ A model check tries every order of a design's paths, and shows each path that br
 
 ### In `/shape`
 
-1. When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. The owner says yes or no.
+1. `/shape` offers a model check when a design adds a path, an actor or a promise to an area where several of them must hold together. It makes no offer when the area's spec already has a model, because step 5 runs that model again. The owner says yes or no. The yes takes the place of an experiment card.
 2. On a yes, `/shape` runs the check in the same conversation. The agent lists the promises and the paths, writes the model from the spec and the design, and runs it.
 3. The agent sorts each hit before it shows the hit to the owner:
    - **The model is wrong.** The agent corrects the model, and runs it again.
    - **The code exists.** A probe on the real code confirms the hit, or shows that the model is wrong.
    - **The design is wrong or silent.** The owner settles it.
-4. Each confirmed hit of the design becomes a criterion. A confirmed hit in shipped code, outside the design, goes to `/bug` or to the queue.
-5. When a design changes a spec that has a model, `/shape` changes the model with the spec and runs it again. It asks the owner nothing first.
+4. Each confirmed hit of the design becomes a criterion. A hit that the owner accepts becomes an out-of-scope line. A confirmed hit in shipped code, outside the design, goes to `/bug` or to the queue.
+5. When a design changes a spec that has a model, `/shape` changes the model with the spec and runs it again. It asks the owner nothing first. This also holds for a small change. A decision of the owner during a milestone run doesn't run the model again. The next `/shape` that changes the spec does.
 6. When the machine has no Java, or can't download the checker, `/shape` tells the owner that no model check ran. Then the design goes on.
 
 See [ADR 0078](../adrs/0078-check-a-design-with-tla-inside-shape.md).
@@ -46,6 +46,7 @@ A model check is one type of experiment, with an experiment card. When the topic
 
 ### The model
 
+- The `.cfg` file gives only the first state, the next states, the promises and the constants. The runner refuses any other statement, because some of them cut the search short.
 - A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. A line in the spec's `## Behaviour` names the model.
 - Each path is one named action of the model, and sets the variable `path` to its own name. TLC reports a state once, so without `path` it can hide a second path to the same state.
 
@@ -54,10 +55,10 @@ See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md).
 ### The runner
 
 - `check-model.sh` runs TLC, the checker for TLA+. It downloads TLC 1.7.4 on first use, and refuses a file with another checksum.
-- For each promise, it prints that the promise holds, or each path that breaks it, with the shortest steps to the break. A path that only runs after the break isn't in the list.
+- For each promise, it prints that the promise holds, or each path that breaks it, with the shortest steps to the break. It searches once for each promise, and doesn't go on from a state that breaks the promise. So one break never hides another, and a path that only runs after the break isn't in the list.
 - It stops with an error, and prints `holds` for no promise, in each of these cases:
   - TLC can't parse the model.
-  - TLC doesn't finish its search in 60 seconds. `FACTORY_MODEL_SECONDS` in the environment sets another limit.
+  - TLC doesn't finish a search in 60 seconds. `FACTORY_MODEL_SECONDS` in the environment sets another limit.
   - The model has no state.
   - A path of the model never runs.
   - TLC stops with an error of its own, or the machine has no Java or no TLC.
