@@ -92,6 +92,7 @@ The request can be anything from one small change to a whole project or a brain 
    - Ask: "Every criterion passes and you're still disappointed. Why?" Apply each answer as step 3 says. When an answer changes the design, return to step 4.
    - Check the design against `factory:in-progress` and `factory:review` issues, because `verify-pr` reads the docs too. Raise any conflict using [Changing existing issues](#changing-existing-issues).
    - Invoke the `ste` skill on the changes to the docs, roadmap included, because a long design session leaves shorthand that only you can read. Then show them to the owner and wait for their agreement.
+   - For a design that adds, removes or changes a main class, read the code that it touches, and show the structure as diagrams, as [Diagrams](#diagrams) says. Wait for the owner's agreement to the structure with the design.
 6. **Record it** in the docs, and keep them short. Start each new file from the templates in `${CLAUDE_SKILL_DIR}/templates/`:
    - **Specs** (`docs/specs/<area>.md`): edit the spec of each area the design changes, or add one for an area that has no spec. Its **Intent** starts with a **Core**: one or two sentences, with the quantity that matters. It quotes nobody, because a quote isn't a distillation of what the owner meant. It says what must be true and what would feel wrong, in words the owner approved. Follow the principle skill `from-first-principles` in each spec that you change.
    - **ADRs** (`docs/adrs/NNNN-<slug>.md`): one for each decision, including decisions against things, with the options rejected. Number it after the last one. Don't edit a merged ADR except its status: a changed decision is a new ADR, and the old one's status becomes "Superseded by NNNN".
@@ -154,13 +155,23 @@ Change the design first, then compare it with the open issues. A milestone that 
 
 ## Diagrams
 
-Show behaviour, not architecture, because that's what the owner will want to correct. Use one or two diagrams, one per concern:
+A diagram shows behaviour or structure.
+
+For behaviour, use one or two diagrams, one per concern:
 
 - Modes or lifecycles: state diagram.
 - Multi-step journeys: flowchart.
 - Several parts interacting: sequence diagram.
 - Screens and layout: ASCII wireframe.
 - Stored data: entity diagram.
+
+A diagram of structure shows how the code is organised:
+
+- Group the main classes by folder. Each box holds a name and its one job. An arrow says which class uses which.
+- Put the data files in the diagram, with the class that reads each one.
+- For a change to an existing structure, draw one diagram before and one after.
+- A diagram has at most 12 boxes. A larger design gets an overview, and one diagram for each part.
+- The names and the jobs follow the principle skills `solid-design` and `names-say-the-job`, and the project's code standards: each ADR that `## Code standards` of the docs index links, or the draft of step 4.
 
 Sketch in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the queue issue and the specs. Mark gaps and inventions with `?`. A transition with no event or a state with no way out is a question for the owner. When the session has a tool that publishes a private page that the owner can comment on, offer the owner such a page for the design. The queue issue holds the design too, so the work goes on when the owner declines the page.
 
@@ -182,6 +193,9 @@ What this issue doesn't do.
 ## Docs
 The specs and ADRs this issue builds on, by path, such as `docs/specs/<area>.md` and `docs/adrs/NNNN-<slug>.md`.
 
+## Structure
+The issue's part of the agreed structure, as **Structure** below this format says.
+
 ## Touches
 The paths or globs that this issue changes. Step 7 says which issues have this section.
 
@@ -192,7 +206,9 @@ Only when a locked test expects a behaviour that this issue changes: each test's
 Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks for.
 ```
 
-**Touches** names each path or glob that the design changes for the issue, and each shared file that every change of this kind edits, such as a project file, a route table or a registry. `run-milestone` reads it to choose which issues it builds together. A wrong guess costs a rebuild, not a bad merge.
+**Structure** is the section of an issue that adds or changes a main class. It holds the issue's part of the structure that the owner agreed at gate 1: each main class that the issue adds or changes, its folder, its job and the data that it reads.
+
+**Touches** names each path or glob that the design changes for the issue, and each shared file that every change of this kind edits, such as a project file, a route table or a registry. Where the issue's `## Structure` puts a new file, **Touches** names its folder. `run-milestone` reads it to choose which issues it builds together. A wrong guess costs a rebuild, not a bad merge.
 
 ## Acceptance criteria
 
