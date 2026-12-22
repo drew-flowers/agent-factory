@@ -10,7 +10,7 @@ ACCEPTANCE_DIR=test/acceptance
 ACCEPTANCE_TESTS='\.test\.sh$'
 
 # PRs touching paths matching this always need the owner.
-PROTECTED='^(\.factory/|\.claude/|CLAUDE\.md$)'
+PROTECTED='^(\.factory/|\.claude/|docs/lab/|CLAUDE\.md$)'
 
 # PRs that add a line matching this regex, a line that silences a tool, need the owner.
 SUPPRESSIONS='shellcheck (disable|source)|noqa'

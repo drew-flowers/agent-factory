@@ -99,6 +99,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 - [TLA+ and Lean on the factory](lab/formal-methods/README.md): eight faults that the two tools found in the gate and the skills. Milestones 5 and 7 fix them.
 - [Verify skill changes](lab/verify-skill-changes/README.md): one cheap call with no tools finds an escape hatch in skill text. Milestone 9 replaces evals with it.
+- [The lab](lab/LAB.md): the topics that `/lab` works on now, with their journals.
 
 ## Terms
 
