@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, test lock
-# hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, labels.
+# Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, the rules
+# for comments and file size, test lock hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
@@ -13,8 +13,10 @@ put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; 
 put config .factory/config
 put check.sh .factory/check.sh
 mkdir -p .factory/rules
-[ -e .factory/rules/bans.sh ] && echo "kept .factory/rules/bans.sh" \
-  || { cp "$T/rules/bans.sh" .factory/rules/bans.sh; chmod +x .factory/rules/bans.sh; echo "added .factory/rules/bans.sh"; }
+for rule in bans.sh comments.sh file-size.sh; do
+  [ -e ".factory/rules/$rule" ] && echo "kept .factory/rules/$rule" \
+    || { cp "$T/rules/$rule" ".factory/rules/$rule"; chmod +x ".factory/rules/$rule"; echo "added .factory/rules/$rule"; }
+done
 put bans .factory/bans
 put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
 put factory-lock.yml .github/workflows/factory-lock.yml
