@@ -34,6 +34,7 @@ flowchart LR
 | [run-milestone](skills/run-milestone/SKILL.md) | Work through a milestone without you, one issue at a time or several in parallel when they touch different files, then open one PR for you to review. Run it with `/loop`. |
 | [work-issue](skills/work-issue/SKILL.md) | Build one issue to a PR: acceptance tests first and locked, then implementation, then a fixed-rule merge gate. |
 | [verify-pr](skills/verify-pr/SKILL.md) | Check a PR against its issue in a fresh context and record a verdict for the gate. |
+| [review-design](skills/review-design/SKILL.md) | Read all the source of a milestone in a fresh context and report each place that breaks a written standard. `/run-milestone` runs it once before the milestone PR, and fixes what it can in one refactor issue. |
 | [ste](skills/ste/SKILL.md) | Write or rewrite text the owner has to review, so that it reads one way only. Applies the sentence rules of Simplified Technical English and removes the shorthand a long session leaves behind. |
 
 `ste` isn't a stage in the diagram. The other skills call it wherever text reaches the owner: both `/shape` gates, a lab handoff, a filed bug, an escalation and the milestone PR. You can also run it yourself on any text or file, for example `/ste docs/plan.md`.

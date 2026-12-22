@@ -39,7 +39,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
 
 2. **Pick the batch.** Run `bash ${CLAUDE_SKILL_DIR}/tools/pick-batch.sh <M>` in the clone. It prints one line for each open issue of the milestone, and the line says what this run does with the issue. When it exits 0 and writes a line on standard error, tell the owner what the line says.
-   - `wait <N>`, or `wait <N> depends on #<K>`: issue `<N>` waits for the owner. Give it to no builder.
+   - `wait <N>`, or `wait <N> depends on #<K>`: issue `<N>` waits for the owner. Give it to no builder. When `<N>` is the refactor issue of the design review, act as [A refactor issue that waits](#a-refactor-issue-that-waits) says.
    - `decided <N> <E>`, or `approval <N> <PR> <state>`: the owner decided on the newest escalation of issue `<N>`. Act on these lines before the other lines, one line at a time, in the order that `pick-batch.sh` prints them. For each line, `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/decision.sh <N>` prints the decision. Read the issue's newest escalation, the last item that this prints:
 
      ```bash
@@ -53,7 +53,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
    Give a builder only an issue that a `batch` line names, or the issue of a decision that this step makes the batch, as above.
 
 3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
-4. **Post the usage.** Do this at the end of the run, also when an issue is escalated or fails. Each builder and each lander is a subagent with an agent id, which the agent tool gives when the subagent starts or reports. During step 3, write down the agent id of each builder and each lander, with its issue. Name each one's role `builder-<N>` or `lander-<N>`, for issue `<N>`. Several builders of one issue have the same role. Then run `bash ${CLAUDE_SKILL_DIR}/tools/usage.sh --since <start> <role>=<agent id>...`, once, with each role and agent id of the run. Its lines for the roles that end with `-<N>` are the usage of issue `<N>`. It always prints the `coordination` line, the run's own usage. Post one comment on each issue of the batch: `gh api "repos/{owner}/{repo}/issues/<N>/comments" -F body=@<file>`. The comment starts with `factory-usage:`, then holds those lines, as the script printed them. The comment on the first issue of the batch also holds the `coordination` line. Post no comment on an issue of the milestone that is not in the batch. When it exits 1, an argument is wrong: fix it, and run the script again.
+4. **Post the usage.** Do this at the end of the run, also when an issue is escalated or fails. Each builder and each lander is a subagent with an agent id, which the agent tool gives when the subagent starts or reports. During step 3, write down the agent id of each builder and each lander, with its issue. Name each one's role `builder-<N>` or `lander-<N>`, for issue `<N>`. Several builders of one issue have the same role. The subagent of [The design review](#the-design-review) has the role `review-<N>`, for the refactor issue `<N>` that its report gave. When it gave no refactor issue, give `usage.sh` no role for it, so its usage counts as coordination. Then run `bash ${CLAUDE_SKILL_DIR}/tools/usage.sh --since <start> <role>=<agent id>...`, once, with each role and agent id of the run. Its lines for the roles that end with `-<N>` are the usage of issue `<N>`. It always prints the `coordination` line, the run's own usage. Post one comment on each issue of the batch: `gh api "repos/{owner}/{repo}/issues/<N>/comments" -F body=@<file>`. The comment starts with `factory-usage:`, then holds those lines, as the script printed them. The comment on the first issue of the batch also holds the `coordination` line. Post no comment on an issue of the milestone that is not in the batch, unless the run ran the design review. Such a run also posts a comment on the review's refactor issue `<N>`, with the lines of `review-<N>`. When the batch of such a run is empty, the comment with the `coordination` line goes on issue `<N>`, or, with no refactor issue, on the issue of the milestone with the lowest number. When `usage.sh` exits 1, an argument is wrong: fix it, and run the script again.
 5. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
 
 ## Building a batch
@@ -67,7 +67,7 @@ Builders work in parallel, each in its own checkout. Landers take the PRs to the
    - **Merged**, with the flags: the issue is done. Step 5 reports each of its flags with its reason, as the lander's report gives them.
    - **Fail**, with the findings and the round count: give the findings, the PR's branch and the round count to a fresh builder for that issue, as item 1 says. Its brief also names each file that the findings name, and tells the builder to start from the findings, the PR's diff and those files. Step 6 of `work-issue` says when the rounds stop.
    - **Work for a builder**, with what the script printed: start a fresh builder for that issue, as item 1 says, and give it the PR's branch and each line of the lander's report below its first line. When the owner has given you a decision on the issue, or told you that they merged a PR, [A decision outside an issue](#a-decision-outside-an-issue) comes first.
-   - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on.
+   - **Escalation:** the issue waits for the owner. Start no builder for it. The rest of the batch carries on. When the issue is the refactor issue of the design review, act as [A refactor issue that waits](#a-refactor-issue-that-waits) says.
 
    When a fresh builder reports the PR again, start a lander for it again, as this item says.
 
@@ -91,6 +91,7 @@ The lander takes one PR through CI, the verifier and the gate. Its brief names t
    - `LAND: NEEDS VERDICT`: go to item 2.
    - `LAND: BEHIND`: in its worktree, on the PR's branch, rebase and push as step 6 of `work-issue` says for `LAND: BEHIND`. When the rebase conflicts, abort it, push nothing, and report the conflict as work for a builder.
    - `LAND: CI FAILED` or `LAND: REFUSED`: report work for a builder, with what `land.sh` printed.
+   - `LAND: NEEDS OWNER`: post an escalation on the issue, with the parts that step 7 of `work-issue` gives it, and report it. The rest of its first line asks the owner to merge the PR, and the comment names each locked test that the PR changes: each file that `git diff --name-only origin/milestone-<M>...<head> -- <ACCEPTANCE_DIR>` prints, where `<head>` is the PR's head commit.
 
 The lander never fixes the work. It changes no file, and pushes nothing, except a rebase with no conflict on `LAND: BEHIND` and its push. Work for a builder goes to a builder, also when what the script printed names something that only the owner can change: the builder escalates it, as step 7 of `work-issue` says. When `verify-pr` stops with no verdict, or `land.sh` stops with no `LAND:` line, the lander runs it again once. When the second run also stops with no verdict or no `LAND:` line, the lander escalates on the issue as step 7 of `work-issue` says, and reports the escalation. Its report starts with one line that names one of these: the merge, the fail, work for a builder, or the escalation. Below that line, the report of a merge gives each flag, the report of a fail gives each finding of the verdict and the round count, and the report of work for a builder gives each line that the script printed, or the conflict of the rebase, unchanged.
 
@@ -126,8 +127,66 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
 
 ## When nothing is left to pick
 
-- **Every issue is closed:** finish the milestone (below), then notify the owner and end the loop.
-- **Open issues remain, all blocked:** notify the owner which issues need them and why, and end the loop. They decide each one with a comment on the issue that starts with `factory-decision:`, or merge or close its open approval PR. When the owner says in this session that they have done so, invoke the `loop` skill with `/run-milestone <M>` again.
+- **Every issue is closed:** when [The design review](#the-design-review) is due, run it first, and do what it says. When it creates a refactor issue, the run ends there. Otherwise finish the milestone (below), then notify the owner and end the loop.
+- **Open issues remain, all blocked:** the refactor issue of the design review is no such issue: act on it first, as [A refactor issue that waits](#a-refactor-issue-that-waits) says. For the other issues, notify the owner which issues need them and why, and end the loop. They decide each one with a comment on the issue that starts with `factory-decision:`, or merge or close its open approval PR. When the owner says in this session that they have done so, invoke the `loop` skill with `/run-milestone <M>` again.
+
+## The design review
+
+The design review is due when all of these hold:
+
+- Each issue of the milestone is closed.
+- The milestone changed source. Read the names of the files that it changed, `git diff --name-only origin/<trunk>...origin/milestone-<M>`, and judge each by the section "Source" of [`review-design`](../review-design/SKILL.md#source).
+- No milestone PR is open, as item 3 of [Finish the milestone](#finish-the-milestone) finds one.
+- No issue of the milestone has a line in its body that starts with `factory-design-review:`.
+
+Start a fresh subagent, with no model of its own, so it runs on the session's model. Its brief tells it to invoke `review-design <M>` and to report the output of the skill unchanged. A report starts with a line `design-review: <number of findings>`. When the subagent gives no report, do this once more with a new subagent. When that one gives no report either, the review gives no refactor issue.
+
+Take the findings whose fix changes no file in `ACCEPTANCE_DIR`, in the order of the report, and put the first 10 in one refactor issue. When there is no such finding, the review gives no refactor issue.
+
+When the review gives no refactor issue, post the usage as step 4 of [Each run](#each-run) says, so that the counts hold it, and go on to [Finish the milestone](#finish-the-milestone) at once, in this run.
+
+Otherwise create the refactor issue. It gets no `check-criteria` and no approval, because it changes no behaviour:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --refactor --risk high "Fix the findings of the design review of milestone <M>" < <file>
+```
+
+The file holds this body. Each finding in it has the form that the report gives it. `## Docs` names each spec and ADR that a finding in the issue quotes.
+
+```markdown
+## Goal
+The source keeps to the written standards that the design review found it to break.
+
+factory-design-review: milestone <M>
+
+## Acceptance criteria
+- [ ] <the fix of finding 1, as a named change>
+
+## Findings
+<each finding of the issue>
+
+## Docs
+`<path>`, `<path>`
+
+## Risk
+The design review chose these changes. The owner approved none of them.
+```
+
+When the report has findings that the issue doesn't hold, post them on the issue in one comment. The comment starts with the line `factory-design-review: milestone <M>`, and then holds each of them, in the order of the report and in the form that the report gives.
+
+Then post the usage, as step 4 of [Each run](#each-run) says, and end the run without finishing the milestone. The next run builds the issue as any other issue.
+
+### A refactor issue that waits
+
+The refactor issue of the design review is the issue whose body has a line that starts with `factory-design-review:`. It waits for the owner when a builder or a lander reports an escalation on it, or when `pick-batch.sh` prints `wait <N>` for it. Ask the owner for no decision. Close its PR, when it has one, and then the issue, with no merge:
+
+```bash
+gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f state=closed
+gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed -f state_reason=not_planned
+gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:needs-human"
+```
+
+Then, when no issue of the milestone is open, go on to [Finish the milestone](#finish-the-milestone) in this run.
 
 ## Finish the milestone
 
@@ -149,6 +208,9 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
    ## Notes
    The notes of the milestone, as [The notes pass](#the-notes-pass) writes them.
 
+   ## Design
+   The findings of the design review that aren't fixed, as [The design section](#the-design-section) writes them.
+
    ## Counts
    The output of counts.sh.
 
@@ -157,15 +219,30 @@ Write a problem that you notice as one line in the `## Notes` section of the mil
 
    In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   Write the `## Notes` section as [The notes pass](#the-notes-pass) says.
+   Write the `## Notes` section as [The notes pass](#the-notes-pass) says, and the `## Design` section as [The design section](#the-design-section) says.
+
+   In the `## Issues` section, the line of a refactor issue that was closed with no merge says so.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
 
+## The design section
+
+When a milestone PR is open, keep the `## Design` section of its body as it is. A later write of the body starts no design review.
+
+When you open the PR, write the section from the first case that holds:
+
+- **The milestone changed no source**, as [The design review](#the-design-review) judges it: the section says so.
+- **An issue of the milestone has a line in its body that starts with `factory-design-review:`.** The findings that aren't fixed are those of each comment on that issue that starts with `factory-design-review:`. When no PR of the issue merged, the findings of the issue's `## Findings` section aren't fixed either, and come first.
+- **The review of this run gave a report:** the findings that aren't fixed are those of the report.
+- **The review gave no report in two runs of it:** the section says that the design review didn't run.
+
+List at most 10 of the findings that aren't fixed, in their order, each with its file and line, its standard and its fix. Below the list, write the number of findings that the list leaves out. When the review found nothing, the section says so. When each finding is fixed, the section says so.
+
 ## The notes pass
 
-The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. Write it each time you write the PR's body:
+The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. A finding of the design review is no note: it goes in the `## Design` section, not in `## Notes`. Write it each time you write the PR's body:
 
 1. **Collect.** Take each `factory-note:` line of the bodies of the PRs of the milestone's issues. Take each note below the headings `Notes for the owner` and `Old faults` of their verdict comments, and each note that this skill wrote.
 2. **Merge.** Two notes that name the same fault in the same file are one note. The note names each issue that it came from.

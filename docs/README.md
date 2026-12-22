@@ -12,6 +12,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
+- [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
 
 ## ADRs
@@ -87,6 +88,12 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0069. Check the knock-ons before gate 2](adrs/0069-check-the-knock-ons-before-gate-2.md).
 - [0070. A wrong narrowing is a note, not a fail](adrs/0070-a-wrong-narrowing-is-a-note.md).
 - [0071. The agent starts the next skill on the owner's yes](adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
+- [0072. A design fault is code that breaks a written standard](adrs/0072-a-design-fault-breaks-a-written-standard.md).
+- [0073. Let `/shape` draft a project's code standards](adrs/0073-shape-drafts-a-projects-code-standards.md).
+- [0074. Show the structure as diagrams before the build](adrs/0074-show-the-structure-as-diagrams.md).
+- [0075. Run one design review for each milestone](adrs/0075-one-design-review-for-each-milestone.md).
+- [0076. Give a refactor no lock of its own](adrs/0076-a-refactor-has-no-lock-of-its-own.md).
+- [0077. Ship rules for comments and file size, turned off](adrs/0077-rules-for-comments-and-file-size.md).
 
 ## Lab findings
 
@@ -98,7 +105,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Owner:** the person who approves the design and reviews each milestone PR.
 - **Criterion:** one line in an issue's acceptance criteria. It says what someone can observe once the work is complete.
 - **Lazy reading:** a reading of a skill's text that keeps to its letter and does nothing more. `audit.sh` makes one with a small model, when a person or a session runs it by hand.
-- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, nothing may change them except two amendments that the verifier judges.
+- **Locked tests:** the acceptance tests for an issue. The builder writes them from the criteria before any code, then locks them with a tag in git, which a GitHub Action creates. After that, a builder may change them only by two amendments that the verifier judges. The owner's merge can also change a locked test: in an approval PR, in a refactor, or in a PR into the trunk before an issue starts.
 - **Lander:** a fresh subagent that `run-milestone` starts for one PR. It waits for CI, invokes the verifier and runs `land.sh`, then reports one line.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.

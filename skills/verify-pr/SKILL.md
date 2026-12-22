@@ -35,7 +35,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
 3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
 4. **Test each acceptance criterion.** For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`.
 
-   Then also find the evidence for each criterion. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says. For each other issue, the evidence that a criterion holds is a test that fails when the criterion doesn't hold, or a run of the product, as the project's `CLAUDE.md` describes, whose output you observe. A test that passes without proving its criterion, such as one that asserts too little or mocks the behaviour under test, is a fail finding with the cause `test` when a run of the product shows that the criterion doesn't hold. When a run of the product shows that the code meets the criterion, the run is its evidence, and the weak test is a note for the owner. Change the code on purpose to show that a test is weak only on an issue with the label `risk:high`. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric that step 1 read from the base as the project's `REVIEW.md`.
+   Then also find the evidence for each criterion. If the issue has the label `factory:no-lock`, it has no locked tests: judge its criteria as [An issue with no lock](#an-issue-with-no-lock) says. If the issue is a refactor, judge it as [A refactor](#a-refactor) says. For each other issue, the evidence that a criterion holds is a test that fails when the criterion doesn't hold, or a run of the product, as the project's `CLAUDE.md` describes, whose output you observe. A test that passes without proving its criterion, such as one that asserts too little or mocks the behaviour under test, is a fail finding with the cause `test` when a run of the product shows that the criterion doesn't hold. When a run of the product shows that the code meets the criterion, the run is its evidence, and the weak test is a note for the owner. Change the code on purpose to show that a test is weak only on an issue with the label `risk:high`. When a criterion names a class of input, such as "non-numeric" or "invalid", probe the whole class in this round. Find its hostile members as step 2 of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` says, with the rubric that step 1 read from the base as the project's `REVIEW.md`.
 
    The evidence for an example criterion is a test or a run of the product in the state that the criterion names. A probe of an example criterion is a run of the product in the criterion's scene with another value of one of its inputs, named or not. Such a probe is no evidence for that example criterion. Judge it as evidence for each other criterion of the issue whose condition, as **Conflicting criteria** in "Kinds of probe" writes it, covers the probe's state. List the result of each such probe that no criterion's condition covers as a note for the owner. A run that the rubric asks for, such as a probe of a hostile input that the rubric lists, is no such probe, also when it changes an input of an example's scene: judge it by the rubric.
 
@@ -79,7 +79,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have no plan or histor
    factory-verdict: <pass|fail|human> <full-commit-sha> <lock>
    ```
 
-   `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, `<lock>` is `none`.
+   `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, and for a refactor, `<lock>` is `none`.
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A note doesn't change the verdict.
 
@@ -122,5 +122,15 @@ An issue labelled `factory:no-lock` changes only prose. Its criteria are human c
 
 - **Each named change.** Read the diff for each change that a criterion names. A change that a criterion names and the diff lacks is a fail finding with the cause `code`. A change of the diff that no criterion names is a note for the owner.
 - **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
+
+Then record the verdict as step 8 says, with `none` as its lock.
+
+## A refactor
+
+A refactor changes structure and no behaviour. The section "A refactor" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a refactor and its named tests. Its criteria are named changes, and the diff is the evidence for each.
+
+- **Each named change.** A change that a criterion names and the diff lacks is a fail finding with the cause `code`.
+- **Behaviour.** Run each part of the product that the diff touches, as the project's `CLAUDE.md` describes, on the base and on the head, with the same inputs, and compare what each run gives. A behaviour that a run shows to differ between the base and the head is a fail finding with the cause `code`.
+- **Named tests.** Compare each named test that the diff changes with the base's copy. An assertion that expects another value, or that is gone, is a fail finding with the cause `test`.
 
 Then record the verdict as step 8 says, with `none` as its lock.

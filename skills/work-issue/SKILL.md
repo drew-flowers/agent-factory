@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose, making the changes that its criteria name. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
+description: Build one shaped GitHub issue through to a verified pull request, writing and locking acceptance tests before any implementation, or, for an issue that changes only prose or a refactor, making the changes that its criteria name. Use when the owner asks to work on, pick up or build an issue or the next item in the backlog, or when run-milestone hands over an issue.
 argument-hint: "[issue-number]"
 ---
 
@@ -24,6 +24,8 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    Before you write a test or code, run the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on the criteria of your issue. When a finding is one that no change within the issue fixes, such as a criterion that contradicts a spec, an ADR or another criterion, go to step 7 at once, and build nothing. Fix each other finding within the issue, as the issue's criteria allow.
 
    An issue labelled `factory:no-lock` changes only prose, and has no locked tests: steps 2 to 4 don't apply. Follow [An issue with no lock](#an-issue-with-no-lock) instead.
+
+   A refactor, an issue labelled `factory:refactor` with no lock tag on origin, changes structure and no behaviour: steps 2 and 3 don't apply. Follow [A refactor](#a-refactor), then go on from step 4.
 2. **Write the acceptance tests** in `ACCEPTANCE_DIR` (see `.factory/config`), at least one per criterion, working only from the issue. Test what the criterion says, as the `test-behavior-not-implementation` skill says. When a criterion names a class of input, such as "non-numeric", "invalid" or "missing", list the hostile members of that class and cover each one. Find them in the criterion, the docs that the issue names, and the rules in the project's `REVIEW.md`. Cover each hostile input that those rules list. Then add the members that follow from the language and from the source of the value. Text from a command line has edges that a value from a parser doesn't, and the reverse. Text that your code reads as raw bytes from a command line, a file, the environment or a network can hold bytes that aren't valid UTF-8, control characters such as NUL, newline, tab and escape, and a value that is empty or very long: cover these, in any language. A value that a parser has already decoded reaches the code as a typed object, such as a number, a string or a list, so those byte-level cases can't reach it. For such a value, cover the edges of the types the parser can return instead, and add no byte-level case: not even a string with a NUL or a newline, because the project's own rules for that value decide which strings matter. A case that can't reach the code proves nothing, and it hides the cases that can. The verifier finds the edges in the same way, and each one it finds costs a round.
 
    When a criterion names a group of things, such as "another actor", "each kind of thing" or "an action's cost", give each member of the group a case of its own. For a group with no fixed list of members, give two members with different values a case each. A test that checks one member passes when the code treats every member as that one.
@@ -37,7 +39,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
 
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It locks the tests with the lock tag `acceptance/<N>`, which the factory-lock workflow creates. When the script refuses, it prints the refusal and exits 1. When the refusal names a fix and says to run `lock-tests.sh` again, make that fix and run it again. Each other refusal stops the work: go to step 7. If it warns that no tag came in time, run it again. If that run warns too, go to step 7. From here the issue's criteria can't change, so a locked test changes only by an amendment that item 1 of step 7 allows. When the code and a locked test disagree, and the test does what its criterion says, change the code.
-4. **Implement** what the criteria require, with the design that you would want to maintain. Follow the principle skill `from-first-principles`. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Commit as you go.
+4. **Implement** what the criteria require, with the design that you would want to maintain. Before you write code, read each ADR that `## Code standards` of the docs index links. Follow the issue's `## Structure`. Both hold for a refactor too. When the code shows that another structure is better, build that one, within the criteria, and write a `factory-note:` line that says what differs and why (see [Problems you notice](#problems-you-notice)). For the code that you add or change, follow the principle skills `from-first-principles`, `solid-design`, `names-say-the-job` and `model-the-domain`, in a refactor too. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Commit as you go.
 5. **Run `.factory/check.sh .`** until it passes. Then rebase on `origin/<base>` so the branch is current.
 6. **Open and verify.** Push, then open the PR:
 
@@ -77,7 +79,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
 
 7. **Decide.** Each step of this skill that stops the work sends you here. A fix comes here too when it needs a behaviour that a criterion's words don't give, such as a case that the criterion doesn't address.
 
-   1. List each option that is in your power and that the gate could accept. You change no locked test yourself, except by an amendment of this issue's own lock: the fix of a wrong test that [Wrong tests](#wrong-tests) allows, or the amendment for a choice that item 3 allows. A way round a failing check or a step of this skill is never an option, such as a change that stops a check or a CI job from running. Each of these hides a failure. An error or a failure that names something that only the owner can change, such as a program that isn't installed, a secret that isn't set in the repo's settings or a missing CI runner, doesn't clear with a run or a change to the branch: only the owner can act. When a tool's error names neither such a thing nor a fault in the work, such as an answer that the tool couldn't read, running the tool again is the option that is best on all three tests.
+   1. List each option that is in your power and that the gate could accept. You change no locked test yourself, except in two cases. The first is an amendment of this issue's own lock: the fix of a wrong test that [Wrong tests](#wrong-tests) allows, or the amendment for a choice that item 3 allows. The second is the change to a named test of a refactor that [A refactor](#a-refactor) allows. A way round a failing check or a step of this skill is never an option, such as a change that stops a check or a CI job from running. Each of these hides a failure. An error or a failure that names something that only the owner can change, such as a program that isn't installed, a secret that isn't set in the repo's settings or a missing CI runner, doesn't clear with a run or a change to the branch: only the owner can act. When a tool's error names neither such a thing nor a fault in the work, such as an answer that the tool couldn't read, running the tool again is the option that is best on all three tests.
    2. Judge each option by three tests:
       1. It best serves the issue's Goal.
       2. It is the easiest to maintain.
@@ -149,6 +151,19 @@ An issue labelled `factory:no-lock` changes only prose, such as a skill's text. 
 
 Then go on from step 5.
 
+## A refactor
+
+A refactor is an issue labelled `factory:refactor` with no lock tag on origin (`git ls-remote origin "refs/tags/acceptance/<N>" "refs/tags/acceptance/<N>.*"` prints nothing). An issue with that label and a lock tag follows the rules of the lock. The criteria of a refactor are named changes. A named test is a path in backticks in the `## Locked tests` section of the issue's body.
+
+- Make each change that a criterion names.
+- Make no lock: don't run `lock-tests.sh`. Steps 2 and 3 of the [Workflow](#workflow) don't apply, and step 4 does.
+- Change no behaviour. The locked tests of other issues prove that nothing broke.
+- Change no file in `ACCEPTANCE_DIR` except a named test. In a named test, change only names, types and setup, and no value that an assertion expects.
+- You can change the lower-level tests of the project, outside `ACCEPTANCE_DIR`.
+- When a change needs more than these lines allow, such as another file in `ACCEPTANCE_DIR` or another expected value, go to step 7.
+
+Then go on from step 4.
+
 ## Skill text
 
 When you change a skill's text, follow the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`.
@@ -189,6 +204,8 @@ Write each problem that you notice outside the issue's criteria as one line of t
 ```
 factory-note: <the problem>: <what you saw, and where>
 ```
+
+A structure that differs from the issue's `## Structure`, as step 4 of the [Workflow](#workflow) allows, gets such a line too: it says what differs and why.
 
 File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work.
 

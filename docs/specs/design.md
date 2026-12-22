@@ -87,12 +87,16 @@ A criterion still names the inputs that it covers. A generator over a named clas
 
 An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
 
+### Structure and code standards
+
+For a request that changes code, `/shape` drafts the project's code standards when it has none, and shows the structure as diagrams at gate 1. See [code design](code-design.md).
+
 ### Issues
 
-- An issue is one change that a user or a caller could notice, with as many criteria as it needs. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md).
+- An issue is one change that a user or a caller could notice, with as many criteria as it needs. A refactor that the owner asks for is the one exception. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md) and [ADR 0076](../adrs/0076-a-refactor-has-no-lock-of-its-own.md).
 - The builder implements what the criteria require, with the design that it would want to maintain.
-- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code.
-- Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027).
+- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code, except a refactor.
+- Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027). A refactor is the exception. An issue with the label `factory:refactor` has no lock of its own. Its builder may change the files that its `## Locked tests` names. When the PR changes a file in `ACCEPTANCE_DIR`, only the owner merges it (ADR 0076).
 - Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. The owner settles each finding at gate 2, with the measured value beside each number. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
 - Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
