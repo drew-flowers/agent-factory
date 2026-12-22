@@ -12,6 +12,8 @@
 # it can't say. A search must be complete: TLC's exit code and its "No error has been found" don't count.
 # It downloads TLC 1.7.4 into ${XDG_CACHE_HOME:-$HOME/.cache}/agent-factory/ on first use.
 # FACTORY_MODEL_SECONDS, a whole number above 0, is the time limit of each search. Unset or empty, it's 60.
+# It searches the whole model once, for its first state and the paths that run, then once for each promise, under
+# a CONSTRAINT of that promise, so that TLC checks a state that breaks it and goes no further from that state.
 # It runs TLC on a copy of the model, so the model's folder doesn't change.
 # Needs java, curl for the download, and sha256sum or shasum. Runs on macOS's bash 3.2.
 set -u
@@ -84,7 +86,6 @@ config_words() {
 tr -d '\000' < "$config" | cmp -s - "$config" || die "$config holds a NUL byte"
 words="$(config_words "$config")" || die "$config has a comment or a string that doesn't end"
 
-# promises: the names under INVARIANT. statements: every other word, which each search gets as its config.
 promises=() statements=() section="" seen=" "
 while IFS= read -r word; do
   case "$word" in
@@ -222,7 +223,6 @@ breaks() {
     END { flush(); exit unnamed }' "$work/out"
 }
 
-# The whole model, with no promise, shows whether it has a first state and whether each path runs.
 printf '%s\n' ${statements[@]+"${statements[@]}"} > "$work/run.cfg"
 search -coverage 1
 judge
@@ -232,7 +232,6 @@ idle="$(never_run)" || die "TLC didn't print which paths ran"
 
 report="" status=0
 for promise in "${promises[@]}"; do
-  # CONSTRAINT makes TLC check a state that breaks the promise, and go no further from it.
   printf '%s\n' ${statements[@]+"${statements[@]}"} "CONSTRAINT $promise" "INVARIANT $promise" > "$work/run.cfg"
   search -continue
   judge
