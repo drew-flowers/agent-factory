@@ -5,20 +5,22 @@
 # The runner stops at the limit, and no java that it started still runs.
 model clean
 export FAKE_HANG=whole FACTORY_MODEL_SECONDS=1
-run
+run_timed
 refused '1 second'
+slept 1
 [ -s "$FAKE_PIDS" ] || fail "the fake java didn't start"
 while read -r p; do
   ! kill -0 "$p" 2>/dev/null || fail "java $p still runs"
 done < "$FAKE_PIDS"
 
-# The limit is for each search: three searches, which take longer together than the limit.
-export FAKE_HANG="" FAKE_DELAY=0.8 FACTORY_MODEL_SECONDS=2
-run
+# The limit is for each search: each of three searches has a timer of its own, with the whole limit.
+export FAKE_HANG="" FACTORY_MODEL_SECONDS=2
+run_timed
 status 0
+slept 2 2 2
 lines 'Bounded: holds' 'Fresh: holds'
 [ "$(grep -c '^java ' "$FAKE_LOG")" -ge 3 ] || fail "the fixture"
-unset FAKE_DELAY FACTORY_MODEL_SECONDS
+unset FACTORY_MODEL_SECONDS
 
 # The default is 60 seconds. A fake sleep lets that time pass at once, and each longer setting too.
 real_sleep="$(command -v sleep)"

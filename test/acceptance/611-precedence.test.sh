@@ -17,7 +17,7 @@ refused CONSTRAINT
 # A break, and a search for the next promise that isn't complete at the limit.
 model cache
 export FACTORY_MODEL_SECONDS=1 FAKE_HANG=Bounded
-run
+run_timed
 refused '1 second'
 unset FACTORY_MODEL_SECONDS FAKE_HANG
 

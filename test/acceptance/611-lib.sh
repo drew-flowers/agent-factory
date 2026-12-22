@@ -7,6 +7,7 @@
 # stops at a break only under CONSTRAINT, and it reports a deadlock unless -deadlock or CHECK_DEADLOCK FALSE turns
 # that off. It writes TLC's metadata folder, where a real run writes it.
 # The cache's jar is the text GOOD-JAR, and fake sha256sum and shasum give it the checksum of TLC 1.7.4.
+# run_timed stands in for the time: no test waits for the runner's limit.
 # shellcheck shell=bash
 set -u
 
@@ -17,7 +18,7 @@ FX="$(mktemp -d)"
 trap 'kill_fakes; rm -rf "$FX"' EXIT
 GOOD_SHA=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 export HOME="$FX/home" XDG_CACHE_HOME="$FX/cache" FAKE_LOG="$FX/log" FAKE_PIDS="$FX/pids" GOOD_SHA
-unset FACTORY_MODEL_SECONDS FAKE_HANG FAKE_DELAY FAKE_WHOLE FAKE_CURL JAVA_TOOL_OPTIONS _JAVA_OPTIONS
+unset FACTORY_MODEL_SECONDS FAKE_HANG FAKE_ARMED FAKE_HUNG FAKE_WHOLE FAKE_CURL JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 JAR="$XDG_CACHE_HOME/agent-factory/tla2tools.jar"
 BIN="$FX/bin"
 mkdir -p "$HOME" "$BIN" "${JAR%/*}" "$FX/models"
@@ -64,12 +65,13 @@ promise="$(awk '$1 == "inv" { print $2; exit }' <<<"$words")"
 grep -qx 'dead off' <<<"$words" && deadlock=off
 mkdir -p "${meta:-states}/26-12-22"
 name="${promise:-whole}"
+[ -z "${FAKE_ARMED:-}" ] || read -r _ < "$FAKE_ARMED"
 case " ${FAKE_HANG:-} " in
   *" $name "*)
     echo $$ >> "$FAKE_PIDS"
+    [ -z "${FAKE_HUNG:-}" ] || echo > "$FAKE_HUNG"
     exec python3 -c 'import signal; signal.alarm(60); signal.pause()' ;;
 esac
-[ -z "${FAKE_DELAY:-}" ] || sleep "$FAKE_DELAY"
 if [ -n "$promise" ] && ! grep -qx "con $promise" <<<"$words"; then name="$promise.all"; fi
 if [ "$deadlock" = check ] && [ -f "$FAKE_TLC/deadlock.out" ]; then name=deadlock; fi
 if [ "$name" = whole ] && [ -n "${FAKE_WHOLE:-}" ]; then name="$FAKE_WHOLE"; fi
@@ -119,6 +121,27 @@ esac
 FAKE
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
+
+# The fake sleep of run_timed writes its argument to $FX/sleeps, lets the fake java go on, and ends once a fake
+# java hangs. Until then it blocks, so the runner has to stop it.
+mkdir "$FX/timer"
+mkfifo "$FX/armed" "$FX/hung"
+cat > "$FX/timer/sleep" <<FAKE
+#!/usr/bin/env bash
+echo "\$1" >> "$FX/sleeps"
+echo > "\$FAKE_ARMED"
+read -r _ < "\$FAKE_HUNG"
+FAKE
+chmod +x "$FX/timer/sleep"
+
+# run_timed: as run, with a time limit that passes only for a search that hangs.
+run_timed() {
+  : > "$FX/sleeps"
+  PATH="$FX/timer:$PATH" FAKE_ARMED="$FX/armed" FAKE_HUNG="$FX/hung" run
+}
+
+# slept <limit>...: the runner started one timer for each search of the last run_timed, each of these seconds.
+slept() { [ "$(cat "$FX/sleeps")" = "$(printf '%s\n' "$@")" ] || fail "expected the timers $*, got: $(cat "$FX/sleeps")"; }
 
 # model <scenario>: a fresh copy of the scenario's model, in $MODEL_DIR, with $MODEL its .tla file. The fake java
 # answers with the scenario's recordings.
