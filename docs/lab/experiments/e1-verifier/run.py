@@ -12,6 +12,8 @@ GH = "repos/drew-flowers/agent-factory"
 SKILLS = "4cc9396"
 CASES = {"f286642": (480, 458), "c01835d": (480, 458), "e7b8b9a": (332, 322), "927d350": (288, 287),
          "9bc2549": (569, 548), "f665896": (601, 595), "24c47d8": (602, 596), "5403f7f": (568, 547)}
+# Words that the owner added to an issue after its two commits here, so the replay takes them out.
+LATER = {458: [(r"\n  - no merge base between .*", ""), (r" and `claude` is on `PATH`,", ",")]}
 
 def sh(*a, cwd=None): return subprocess.run(a, cwd=cwd, check=True, text=True, capture_output=True).stdout
 def api(p): return json.loads(sh("gh", "api", f"{GH}/{p}"))
@@ -21,6 +23,8 @@ def prepare(work):
     for c, (pr, issue) in CASES.items():
         d = f"{work}/fx/{c}"; os.makedirs(d, exist_ok=True)
         P, I = api(f"pulls/{pr}"), api(f"issues/{issue}")
+        for pattern, was in LATER.get(issue, []):
+            I["body"], k = re.subn(pattern, was, I["body"]); assert k == 1, pattern
         old = []
         for n in (pr, issue):
             old += [(n, x) for x in api(f"issues/{n}/comments?per_page=100")]
