@@ -65,9 +65,9 @@ unit=seconds
 # after 1 when a space or a comment comes before it, else 0. A word also ends where TLC ends
 # one with no space: around a string or an operator such as \in, between a name or a number and a sign after it,
 # and between a sign and a name after it. A sign stays with a number after it, as in -1. Exit 1 if a comment or a
-# string doesn't end, on its own line for a string.
+# string doesn't end, on its own line for a string. A line also ends at a lone carriage return, as in TLC.
 config_words() {
-  awk '
+  tr '\r' '\n' < "$1" | awk '
     function flush() { if (word != "") { print line, gap+0, word; gap = 0 }; word = "" }
     { text = text $0 "\n" }
     END {
@@ -83,7 +83,7 @@ config_words() {
         else if (two == "(*") { flush(); gap = 1; depth++; i++ }
         else if (depth) { if (two == "*)") { depth--; i++ } }
         else if (two == "\\*") { flush(); while (i < n && substr(text, i + 1, 1) != "\n") i++ }
-        else if (c ~ /[ \t\r\f\v]/) { flush(); gap = 1 }
+        else if (c ~ /[ \t\f\v]/) { flush(); gap = 1 }
         else if (c == "\"") { flush(); word = c; quoted = 1 }
         else if (two ~ /^\\[A-Za-z]/) {
           flush()
@@ -99,7 +99,7 @@ config_words() {
       }
       flush()
       exit (depth || quoted)
-    }' "$1"
+    }'
 }
 
 tr -d '\000' < "$config" | cmp -s - "$config" || die "$config holds a NUL byte"
@@ -207,60 +207,124 @@ judge() {
   fi
 }
 
-# named_paths <file.tla>...: the name of each path that the modules define, one a line: an operator that holds its
-# own name as a string, and either sets path or gives that string to another operator.
-named_paths() {
+# path_names <file.tla>... <file.cfg>: "path <name>" for each operator of the modules that can set path to its own
+# name, and "part <name>" for each other operator that such an operator uses, or that uses one. An operator can set
+# path to its own name when its definition, with each operator that it uses, has path and a prime, and its name is a
+# string anywhere in the files. How that string gets to path isn't read, so no form of it is missed. Exit 1 if a
+# .tla file has no module.
+path_names() {
   awk '
-    function read_module(   i, c, two, n, depth, quoted, modules) {
-      if (!match(text, /(^|\n)----+[ \t]*MODULE/)) return
-      text = substr(text, RSTART); n = length(text); code = ""
-      for (i = 1; i <= n; i++) {
-        c = substr(text, i, 1); two = substr(text, i, 2)
-        if (quoted) {
-          if (c == "\\") { code = code two; i++; continue }
-          if (c == "\"") quoted = 0
-        }
-        else if (two == "(*") { depth++; i++; code = code "  "; continue }
-        else if (depth) {
-          if (two == "*)") { depth--; i++; code = code "  " } else code = code (c == "\n" ? c : " ")
+    function word(t) { return t ~ /^[A-Za-z0-9_]+$/ }
+    function add(t) { token[++count] = t }
+    function read_line(rest,   at) {
+      if (ended) return
+      if (!modules) {
+        if (!match(rest, /----+[ \t]*MODULE/)) return
+        rest = substr(rest, RSTART)
+      }
+      while (rest != "") {
+        if (depth) {
+          at = match(rest, /\(\*|\*\)/)
+          if (!at) return
+          if (substr(rest, at, 1) == "(") depth++; else depth--
+          rest = substr(rest, at + 2)
           continue
         }
-        else if (two == "\\*") { while (i < n && substr(text, i + 1, 1) != "\n") i++; continue }
-        else if (c == "\"") quoted = 1
-        else if (substr(text, i, 4) == "====") {
-          while (substr(text, i + 1, 1) == "=") i++
-          if (--modules <= 0) return
-          continue
+        if (match(rest, /^[ \t\f\v]+/)) { rest = substr(rest, RLENGTH + 1); continue }
+        if (rest ~ /^\(\*/) { depth = 1; rest = substr(rest, 3); continue }
+        if (rest ~ /^\\\*/) return
+        if (match(rest, /^====+/)) { add("----"); if (--modules <= 0) { ended = 1; return } }
+        else if (match(rest, /^----+[ \t]*MODULE/)) { add("----"); modules++ }
+        else if (match(rest, /^----+/)) add("----")
+        else {
+          if (!match(rest, /^("([^"\\]|\\.)*"|[A-Za-z0-9_]+|==|<-|\|->|\\[A-Za-z]+)/)) RLENGTH = 1
+          add(substr(rest, 1, RLENGTH))
+          if (rest ~ /^"/) string[substr(rest, 2, RLENGTH - 2)] = 1
         }
-        else if (substr(text, i, 4) == "----" && substr(text, i) ~ /^----+[ \t]*MODULE/) modules++
-        code = code c
+        rest = substr(rest, RLENGTH + 1)
       }
     }
-    function definitions(   rest, at, count, name, start, body, column, before, i, j, said) {
-      rest = code; at = 0
-      while (match(rest, /[A-Za-z0-9_]+[ \t\r\n]*(\(([^()]|\([^()]*\))*\))?[ \t\r\n]*==/)) {
-        start[++count] = at + RSTART; body[count] = at + RSTART + RLENGTH
-        name[count] = substr(rest, RSTART, RLENGTH); sub(/[^A-Za-z0-9_].*/, "", name[count])
-        before = substr(code, 1, at + RSTART - 1); sub(/.*\n/, "", before); column[count] = length(before)
-        at += RSTART + RLENGTH - 1; rest = substr(rest, RSTART + RLENGTH)
-      }
+    # find_heads: head[i] is the place of the == of a definition whose name or left operand side starts at i.
+    function find_heads(   i, j, nested, before) {
       for (i = 1; i <= count; i++) {
-        for (j = i + 1; j <= count && column[j] > column[i]; j++) {}
-        said = substr(code, body[i], (j <= count ? start[j] : length(code) + 1) - body[i])
-        if (!index(said, "\"" name[i] "\"")) continue
-        if (said ~ /(^|[^A-Za-z0-9_])path[ \t]*\047/ \
-          || said ~ ("[A-Za-z0-9_][(]([^(){}]*,)?[ \t\r\n]*\"" name[i] "\"[ \t\r\n]*[,)]"))
-          if (!(name[i] in found)) { found[name[i]] = 1; print name[i] }
+        if (token[i] != "==") continue
+        j = i - 1
+        if (token[j] ~ /^[])]$/) {
+          for (nested = 0; j > 0; j--) {
+            if (token[j] ~ /^[])]$/) nested++
+            if (token[j] ~ /^[[(]$/ && --nested == 0) break
+          }
+          j--
+        }
+        head[j] = i
+        before = token[j - 1]
+        if (before == ")" && !word(token[j - 2]) && token[j - 3] == "(") before = token[j - 2]
+        if (!word(before) && before !~ /^(["}\047]|----|[])])/) symbol[j] = before
       }
     }
-    FNR == 1 && NR > 1 { read_module(); definitions(); text = "" }
-    { text = text $0 "\n" }
-    END { read_module(); definitions() }' "$@"
+    function use(name, t) { uses[name] = uses[name] " " t }
+    function open_definition(name) { defined[name] = 1; open[++opened] = name; level[opened] = lets }
+    function read_definitions(   i, j, t) {
+      for (i = 1; i <= count; i++) {
+        t = token[i]
+        if (i in head) {
+          while (opened && level[opened] >= lets) opened--
+          open_definition(t)
+          if (i in symbol) open_definition(symbol[i])
+          i = head[i]
+          continue
+        }
+        if (t == "LET") { lets++; continue }
+        if (t == "IN") { while (opened && level[opened] >= lets) opened--; lets--; continue }
+        if (t == "----" || !lets && t ~ /^(THEOREM|LEMMA|PROPOSITION|COROLLARY|ASSUME|ASSUMPTION|AXIOM|VARIABLES?|CONSTANTS?|RECURSIVE)$/) {
+          opened = lets = 0
+          continue
+        }
+        if (t == "<-") {
+          for (j = i + 1; j <= count && token[j] != "," && !(j in head) && !(word(token[j]) && word(token[j - 1])); j++)
+            use(token[i - 1], token[j])
+          continue
+        }
+        if (t == "ENABLED" && word(token[i + 1])) {
+          for (i++; token[i + 1] == "!"; i += 2) {}
+          continue
+        }
+        if (word(t) && (token[i - 1] == "." && token[i - 2] != "." \
+          || token[i - 1] ~ /^[[,]$/ && token[i + 1] ~ /^(:|\|->)$/)) continue
+        for (j = 1; j <= opened; j++) use(open[j], t)
+      }
+    }
+    # reach <name>: fill reached with the name and each token that its definition uses, directly or not.
+    function reach(name,   queue, first, last, part, n, i) {
+      split("", reached); reached[name] = 1; queue[first = last = 1] = name
+      for (; first <= last; first++) {
+        n = split(uses[queue[first]], part, " ")
+        for (i = 1; i <= n; i++) if (!(part[i] in reached)) { reached[part[i]] = 1; queue[++last] = part[i] }
+      }
+    }
+    function start_file() {
+      if (FNR != 1) return
+      if (NR > 1 && !ended && !modules) failed = 1
+      add("----"); depth = ended = 0; modules = (FILENAME ~ /\.cfg$/)
+    }
+    { start_file(); n = split($0, line, "\r"); for (i = 1; i <= n; i++) read_line(line[i]) }
+    END {
+      if (failed) exit 1
+      find_heads(); read_definitions()
+      for (name in string) if (name in defined) {
+        reach(name)
+        if (("path" in reached) && ("\047" in reached)) { path[name] = 1; for (t in reached) part[t] = 1 }
+      }
+      for (name in defined) { reach(name); for (t in reached) if (t in path) part[name] = 1 }
+      for (name in path) print "path", name
+      for (name in part) if (!(name in path)) print "part", name
+    }' "$@"
 }
 
 # idle_paths: the name of each path that the last search never ran, one a line. A path ran when a state that TLC
-# dumped after the first states has its name, or when the coverage counts it. TLC's coverage alone doesn't list a
-# path below a guard. Exit 1 if the output has no coverage.
+# dumped after the first states has its name, or when the coverage counts it. An action that the coverage counts
+# as never run is a path too, unless it's only a part of one, or has one as a part: TLC gives such a count the name
+# of a helper or of the next states. Exit 1 if the output has no coverage or the paths can't be read.
 idle_paths() {
   local file files=("$work/$module.tla")
   while read -r file; do
@@ -268,7 +332,7 @@ idle_paths() {
     [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
   done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
   [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
-  named_paths "${files[@]}" > "$work/named" || return 1
+  path_names "${files[@]}" "$work/run.cfg" > "$work/names" || return 1
   awk '
     FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
       split($2, m, ":"); action = (m[1] == 2772); if (m[1] == 2202) covered = 1; next
@@ -278,13 +342,15 @@ idle_paths() {
       if (match($0, /with [0-9]+ of them distinct/)) first = substr($0, RSTART + 5) + 0
     }
     FILENAME == ARGV[1] && action && /^</ {
-      n = split($0, part, ":"); if (part[n] + 0 > 0) ran[substr($1, 2)] = 1
+      n = split($0, part, ":"); name = substr($1, 2)
+      if (part[n] + 0 > 0) ran[name] = 1; else idle[name] = 1
       action = 0
     }
     FILENAME == ARGV[2] && /^State [0-9]+:/ { state = $2 + 0 }
     FILENAME == ARGV[2] && state > first && /^(\/\\ )?path = ".*"$/ { sub(/^[^"]*"/, ""); sub(/"$/, ""); ran[$0] = 1 }
-    FILENAME == ARGV[3] && !($0 in ran)
-    END { exit !covered }' "$work/out" "$work/reached.dump" "$work/named"
+    FILENAME == ARGV[3] { if ($1 == "path") idle[$2] = 1; else delete idle[$2] }
+    END { for (name in idle) if (!(name in ran)) print name; exit !covered }' \
+    "$work/out" "$work/reached.dump" "$work/names" > "$work/idle" && sort "$work/idle"
 }
 
 # breaks <promise>: a line for each path that breaks the promise in the last search, with the steps of its first
@@ -321,7 +387,7 @@ printf '%s\n' ${statements[@]+"${statements[@]}"} > "$work/run.cfg"
 search -coverage 1 -dump reached
 judge
 ! grep -q '^Finished computing initial states: 0 ' "$work/out" || die "$model has no first state"
-idle="$(idle_paths)" || die "TLC didn't print which paths ran"
+idle="$(idle_paths)" || die "can't read which paths $model has, or which of them ran"
 [ -z "$idle" ] || die "these paths of $model never run: $(printf '%s' "$idle" | tr '\n' ' ')"
 
 report="" status=0
