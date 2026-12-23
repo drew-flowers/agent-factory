@@ -15,7 +15,7 @@ A fifth verdict failed after the first version of the form. That version let a m
 - The runner accepts only models that keep one fixed form (owner). The spec [Model checks](../specs/model-checks.md#the-model) gives the form.
 - The form is a closed list of the places where the word `path` stands (owner: "Let's do the closed list"). The runner refuses each other place, and doesn't interpret it.
 - The error names each definition or statement that breaks the form.
-- The runner covers each model that an agent writes in good faith from the guide (owner). It makes no promise for a model that someone writes to hide a path.
+- The runner covers the models that an agent writes in good faith from the guide (owner). The spec names three mistakes that it doesn't find, and the guide warns of them. The runner makes no promise for a model that someone writes to hide a path.
 - The guide on how to write a model gives the form.
 
 This replaces an earlier decision of the owner on issue #611. That decision accepted a wrong `holds` for one kind of path that never runs. The model joins the name of such a path from parts, and a path that ran uses it or is part of it.

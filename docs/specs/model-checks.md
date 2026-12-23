@@ -47,7 +47,7 @@ A model check is one type of experiment, with an experiment card. The model stay
 ### The model
 
 - The `.cfg` file gives only the first state, the next states, the promises and the constants. The runner refuses any other statement, because some of them cut the search short.
-- A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. A line in the spec's `## Behaviour` names the model.
+- A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. TLC reads only letters, digits and `_` in the name of a model. So in the two file names, `_` stands for each other character of `<area>`: the model of `merge-gate` is `merge_gate.tla`. A line in the spec's `## Behaviour` names the model.
 - Each path is one named action of the model, and sets the variable `path` to its own name. TLC reports a state once, so without `path` it can hide a second path to the same state.
 - A model keeps one fixed form, so that the runner knows each path and can tell which paths ran:
   - Each path is a definition in the model's own file, outside any `LET`. No other module holds the word `path`.
@@ -59,6 +59,7 @@ A model check is one type of experiment, with an experiment card. The model stay
     - A subscript, such as `_path` or `_<<x, path>>`.
   - The mark `'` comes only right after the name of a variable.
   - A first state gives `path` a value that isn't the name of a path, such as `"Init"`.
+- A path takes no value from a parameter or from `\E`, because the runner can't tell which values ran. The agent writes one path for each value. The runner doesn't check this rule.
 - Each other place of `path` breaks the form, also one that only reads it, such as `log' = Append(log, path)`. The words around `path` can't show whether the model reads or writes it.
 
 See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md) and [ADR 0084](../adrs/0084-a-model-writes-each-path-in-one-form.md).
@@ -74,7 +75,11 @@ See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md) and [ADR 0084](../
   - The model doesn't keep the fixed form. The error names each definition or statement that breaks the form.
   - A path of the model never runs.
   - TLC stops with an error of its own, or the machine has no Java or no TLC.
-- These errors cover each model that an agent writes in good faith from the guide, with its mistakes. The runner makes no promise for a model that someone writes to hide a path.
+- These errors cover the models that an agent writes in good faith from the guide, with its mistakes, except in three cases. In each of them, the runner can print `holds` although a path never runs, so the guide warns of them:
+  - A path forgets the mark `'`, and writes `path = "Jump"`.
+  - An action never writes `path'`.
+  - A path takes a value from a parameter or from `\E`, and one of the values never runs.
+- The runner makes no promise for a model that someone writes to hide a path.
 - The project's check and CI never run TLC. The tests of the runner use a fake `java`.
 
 See [ADR 0080](../adrs/0080-the-runner-judges-tlcs-output.md).

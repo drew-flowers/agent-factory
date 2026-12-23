@@ -7,6 +7,7 @@ A model finds the most when it runs again after its spec gains a path. In the tr
 ## Decision
 
 - A model lives beside its spec, in the specs folder. A line in the spec names it (owner: "Beside the spec").
+- The model has the name of its spec, with `_` for each character that TLC doesn't read in a name, such as `-`.
 - A model that starts in a lab topic moves there when `/shape` takes the topic.
 
 ## Options rejected
