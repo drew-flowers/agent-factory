@@ -10,6 +10,8 @@
 #   <promise>: broken by <path>: <step> > <step> > <path>
 # Exit 0 when each promise holds, 1 when one breaks, and 2, with the cause on stderr and no line on stdout, when
 # it can't say. A search must be complete: TLC's exit code and its "No error has been found" don't count.
+# A path that never runs is such a cause. One form isn't found: a path whose name is computed, such as "Ju" \o "mp",
+# and that is a helper or a group of a path that ran.
 # It downloads TLC 1.7.4 into ${XDG_CACHE_HOME:-$HOME/.cache}/agent-factory/ on first use.
 # FACTORY_MODEL_SECONDS, a whole number above 0, is the time limit of each search. Unset or empty, it's 60.
 # It searches the whole model once, for its first state and the paths that run, then once for each promise, under
@@ -239,7 +241,7 @@ path_setters() {
         else if (match(rest, /^----+[ \t]*MODULE/)) { add("----"); modules++ }
         else if (match(rest, /^----+/)) add("----")
         else {
-          if (!match(rest, /^("([^"\\]|\\.)*"|[A-Za-z0-9_]+|==|<-|\|->|\\[A-Za-z]+)/)) RLENGTH = 1
+          if (!match(rest, /^("([^"\\]|\\.)*"|[A-Za-z0-9_]+|\\[A-Za-z]+)/) && !match(rest, symbols)) RLENGTH = 1
           add(substr(rest, 1, RLENGTH))
           if (rest ~ /^"/) string[substr(rest, 2, RLENGTH - 2)] = 1
         }
@@ -261,7 +263,7 @@ path_setters() {
         head[j] = i
         before = token[j - 1]
         if (before == ")" && !word(token[j - 2]) && token[j - 3] == "(") before = token[j - 2]
-        if (!word(before) && before !~ /^(["}\047]|----|[])])/) symbol[j] = before
+        if (!word(before) && before !~ /^(["}\047]|----|[])]|>>|\^[+*#])/) symbol[j] = before
       }
     }
     function use(name, t) { uses[name] = uses[name] " " t }
@@ -294,7 +296,7 @@ path_setters() {
           for (i++; token[i + 1] == "!"; i += 2) {}
           continue
         }
-        if (word(t) && (token[i - 1] == "." && token[i - 2] != "." \
+        if (word(t) && (token[i - 1] == "." \
           || token[i - 1] ~ /^[[,]$/ && token[i + 1] ~ /^(:|\|->)$/)) continue
         for (j = 1; j <= opened; j++) use(open[j], t)
       }
@@ -311,6 +313,10 @@ path_setters() {
       if (FNR != 1) return
       if (NR > 1 && !ended && !modules) failed = 1
       add("----"); depth = ended = 0; modules = (FILENAME ~ /\.cfg$/)
+    }
+    BEGIN {
+      symbols = "^(/\\\\|\\\\/|\\\\\\\\|==|<-|\\|->|->|<<|>>|=>|<=>|<=|=<|>=|\\.\\.\\.?|\\+\\+|--|\\*\\*|//|\\^[\\^+*#]" \
+        "|%%|##|\\$\\$|\\?\\?|!!|&&|\\|\\||@@|:>|<:|::?=|\\|-|-\\||\\|=|=\\|)"
     }
     { start_file(); n = split($0, line, "\r"); for (i = 1; i <= n; i++) read_line(line[i]) }
     END {
@@ -340,8 +346,8 @@ path_setters() {
 # coverage counts it. Idle are the named setters that didn't run, and each action that the coverage counts as never
 # run, unless it's only a part of a path, or has one as a part: TLC gives such a count the name of a helper or of the
 # next states. Unsure is each other setter that didn't run, unless a path that ran uses it, as a helper, or it uses
-# one, as the next states do. So a path that isn't named, and is itself a part or a group of a path that ran, isn't in
-# the list. Exit 1 if the output has no coverage or the modules can't be read.
+# one, as a group. So a path that isn't named, and is itself a helper or a group of a path that ran, isn't in the list.
+# Exit 1 if the output has no coverage or the modules can't be read.
 unrun_paths() {
   local file files=("$work/$module.tla")
   while read -r file; do

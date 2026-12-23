@@ -1,0 +1,20 @@
+State 1:
+/\ path = "Init"
+/\ x = 0
+/\ y = 0
+
+State 2:
+/\ path = "Step"
+/\ x = 1
+/\ y = 0
+
+State 3:
+/\ path = "Step"
+/\ x = 2
+/\ y = 0
+
+State 4:
+/\ path = "Step"
+/\ x = 3
+/\ y = 0
+

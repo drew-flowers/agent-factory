@@ -27,6 +27,11 @@ run
 refused 'can be paths that never run: Check Choose Cut Joined LoadUser'
 ! grep -qE 'Step|Go' "$FX/err" || fail "a path that ran, or a part of one, is named"
 
+# A joined name again: Tight has no space around /\, and Tuple ends in >>, right before the next definition.
+model symbols
+run
+refused 'can be paths that never run: Tight Tuple'
+
 # An operator that isn't a path, but has its own name as a string, is no path that never runs.
 model ran
 run
