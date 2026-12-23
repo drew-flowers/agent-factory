@@ -1,0 +1,28 @@
+# Fails a milestone's PR into the trunk unless it raises the version in .claude-plugin/plugin.json above the trunk's.
+# An installed plugin updates only when that version changes.
+name: plugin-version
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  plugin-version:
+    if: ${{ startsWith(github.head_ref, 'milestone-') }}
+    runs-on: ubuntu-latest
+    steps:
+      # The PR's merge commit, whose first parent is the trunk.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Compare the plugin's version with the trunk's
+        run: |
+          set -euo pipefail
+          f=.claude-plugin/plugin.json
+          old="$(git show "HEAD^1:$f" | jq -er .version)"
+          new="$(jq -er .version "$f")"
+          if [ "$old" = "$new" ] || ! printf '%s\n%s\n' "$old" "$new" | sort -V -C; then
+            echo "::error file=$f::The version is $new, and the trunk has $old. Raise it above $old: each milestone releases a new version."
+            exit 1
+          fi
+          echo "The version goes from $old to $new."
