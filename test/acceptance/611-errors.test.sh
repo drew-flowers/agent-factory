@@ -50,6 +50,13 @@ run
 refused Shrink Reset
 ! grep -q 'Grow' "$FX/err" || fail "a path that ran is named"
 
+# A path that never runs, whose name is joined from parts, so that the text doesn't hold it. The runner names each
+# operator that can be such a path. LoadUser ran, and its name is joined too.
+model joined
+run
+refused DropUser Do
+! grep -q 'LoadUser' "$FX/err" || fail "a path that ran is named"
+
 # No memory, and a promise that TLC can't evaluate.
 model memory
 run
