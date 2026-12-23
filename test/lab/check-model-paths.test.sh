@@ -5,16 +5,6 @@
 . "$(dirname "$0")/../acceptance/611-lib.sh"
 export REC="$ROOT/test/lab/check-model-paths"
 
-# The fake java of the library writes no states, so this one adds the recorded dump where TLC writes it.
-mkdir "$FX/dumps"
-cat > "$FX/dumps/java" <<FAKE
-#!/usr/bin/env bash
-case " \$* " in *" -dump reached "*) cp "\$FAKE_TLC/reached.dump" reached.dump ;; esac
-exec "$BIN/java" "\$@"
-FAKE
-chmod +x "$FX/dumps/java"
-export PATH="$FX/dumps:$PATH"
-
 # never <scenario> <module> <paths>: the runner names these paths, and no other, as paths that never run.
 never() {
   model "$1"
@@ -30,8 +20,21 @@ never helper Helper Jump
 never forms Forms "Braces FromConfig FromList Infix Joined Local Member Nested Parameter Primed Record Renamed \
 Renaming Return Space Sum"
 
+# A name that the text doesn't hold: joined, cut out of a string, the name of a field, or given to a helper that
+# has the guard. Step and Go are in paths that ran.
+model computed
+run
+refused 'can be paths that never run: Check Choose Cut Joined LoadUser'
+! grep -qE 'Step|Go' "$FX/err" || fail "a path that ran, or a part of one, is named"
+
 # An operator that isn't a path, but has its own name as a string, is no path that never runs.
 model ran
+run
+status 0
+lines 'Small: holds'
+
+# Each path runs: one whose name is joined, one in two parts, and each with a helper that only reads path.
+model live
 run
 status 0
 lines 'Small: holds'

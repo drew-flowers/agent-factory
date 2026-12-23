@@ -207,12 +207,14 @@ judge() {
   fi
 }
 
-# path_names <file.tla>... <file.cfg>: "path <name>" for each operator of the modules that can set path to its own
-# name, and "part <name>" for each other operator that such an operator uses, or that uses one. An operator can set
-# path to its own name when its definition, with each operator that it uses, has path and a prime, and its name is a
-# string anywhere in the files. How that string gets to path isn't read, so no form of it is missed. Exit 1 if a
-# .tla file has no module.
-path_names() {
+# path_setters <file.tla>... <file.cfg>: what the text says about the operators of the modules that can set path: those
+# whose definition, with each operator that it uses, has path and a prime. The text can't say which of them is a path,
+# because a name can be computed. Exit 1 if a .tla file has no module.
+#   setter <name>       the operator can set path
+#   uses <name> <name>  a setter uses another setter, directly or not
+#   named <name>        the setter's own name is a string anywhere in the files, so it's a path
+#   part <name>         the operator isn't named, and is used by a named one or uses one
+path_setters() {
   awk '
     function word(t) { return t ~ /^[A-Za-z0-9_]+$/ }
     function add(t) { token[++count] = t }
@@ -263,13 +265,16 @@ path_names() {
       }
     }
     function use(name, t) { uses[name] = uses[name] " " t }
-    function open_definition(name) { defined[name] = 1; open[++opened] = name; level[opened] = lets }
+    function open_definition(name, operand) {
+      if (!operand) operator[name] = 1
+      defined[name] = 1; open[++opened] = name; level[opened] = lets
+    }
     function read_definitions(   i, j, t) {
       for (i = 1; i <= count; i++) {
         t = token[i]
         if (i in head) {
           while (opened && level[opened] >= lets) opened--
-          open_definition(t)
+          open_definition(t, i in symbol)
           if (i in symbol) open_definition(symbol[i])
           i = head[i]
           continue
@@ -311,28 +316,40 @@ path_names() {
     END {
       if (failed) exit 1
       find_heads(); read_definitions()
-      for (name in string) if (name in defined) {
+      for (name in defined) {
         reach(name)
-        if (("path" in reached) && ("\047" in reached)) { path[name] = 1; for (t in reached) part[t] = 1 }
+        if (!("path" in reached) || !("\047" in reached)) continue
+        if (name in operator) setter[name] = 1
+        if (name in string) { path[name] = 1; for (t in reached) part[t] = 1 }
       }
-      for (name in defined) { reach(name); for (t in reached) if (t in path) part[name] = 1 }
-      for (name in path) print "path", name
+      for (name in defined) {
+        reach(name)
+        for (t in reached) {
+          if (t in path) part[name] = 1
+          if (t != name && (t in setter) && (name in setter)) print "uses", name, t
+        }
+      }
+      for (name in setter) print "setter", name
+      for (name in path) print "named", name
       for (name in part) if (!(name in path)) print "part", name
     }' "$@"
 }
 
-# idle_paths: the name of each path that the last search never ran, one a line. A path ran when a state that TLC
-# dumped after the first states has its name, or when the coverage counts it. An action that the coverage counts
-# as never run is a path too, unless it's only a part of one, or has one as a part: TLC gives such a count the name
-# of a helper or of the next states. Exit 1 if the output has no coverage or the paths can't be read.
-idle_paths() {
+# unrun_paths: "idle <name>" for each path that the last search never ran, and "unsure <name>" for each operator that
+# can be such a path. A path ran when a state that TLC dumped after the first states has its name, or when the
+# coverage counts it. Idle are the named setters that didn't run, and each action that the coverage counts as never
+# run, unless it's only a part of a path, or has one as a part: TLC gives such a count the name of a helper or of the
+# next states. Unsure is each other setter that didn't run, unless a path that ran uses it, as a helper, or it uses
+# one, as the next states do. So a path that isn't named, and is itself a part or a group of a path that ran, isn't in
+# the list. Exit 1 if the output has no coverage or the modules can't be read.
+unrun_paths() {
   local file files=("$work/$module.tla")
   while read -r file; do
     file="$work/${file##*/}"
     [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
   done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
   [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
-  path_names "${files[@]}" "$work/run.cfg" > "$work/names" || return 1
+  path_setters "${files[@]}" "$work/run.cfg" > "$work/setters" || return 1
   awk '
     FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
       split($2, m, ":"); action = (m[1] == 2772); if (m[1] == 2202) covered = 1; next
@@ -347,10 +364,23 @@ idle_paths() {
       action = 0
     }
     FILENAME == ARGV[2] && /^State [0-9]+:/ { state = $2 + 0 }
-    FILENAME == ARGV[2] && state > first && /^(\/\\ )?path = ".*"$/ { sub(/^[^"]*"/, ""); sub(/"$/, ""); ran[$0] = 1 }
-    FILENAME == ARGV[3] { if ($1 == "path") idle[$2] = 1; else delete idle[$2] }
-    END { for (name in idle) if (!(name in ran)) print name; exit !covered }' \
-    "$work/out" "$work/reached.dump" "$work/names" > "$work/idle" && sort "$work/idle"
+    FILENAME == ARGV[2] && state > first && /^(\/\\ )?path = ".*"$/ {
+      sub(/^[^"]*"/, ""); sub(/"$/, ""); ran[$0] = path[$0] = 1
+    }
+    FILENAME != ARGV[3] { next }
+    $1 == "setter" { setter[$2] = 1 }
+    $1 == "uses" { user[++links] = $2; used[links] = $3 }
+    $1 == "named" { idle[$2] = path[$2] = 1 }
+    $1 == "part" { delete idle[$2] }
+    END {
+      for (name in idle) if (!(name in ran)) print "idle", name
+      for (i = 1; i <= links; i++) {
+        if ((user[i] in path) && (user[i] in ran)) linked[used[i]] = 1
+        if ((used[i] in path) && (used[i] in ran)) linked[user[i]] = 1
+      }
+      for (name in setter) if (!(name in ran) && !(name in idle) && !(name in linked)) print "unsure", name
+      exit !covered
+    }' "$work/out" "$work/reached.dump" "$work/setters" > "$work/unrun" && sort "$work/unrun"
 }
 
 # breaks <promise>: a line for each path that breaks the promise in the last search, with the steps of its first
@@ -387,8 +417,15 @@ printf '%s\n' ${statements[@]+"${statements[@]}"} > "$work/run.cfg"
 search -coverage 1 -dump reached
 judge
 ! grep -q '^Finished computing initial states: 0 ' "$work/out" || die "$model has no first state"
-idle="$(idle_paths)" || die "can't read which paths $model has, or which of them ran"
-[ -z "$idle" ] || die "these paths of $model never run: $(printf '%s' "$idle" | tr '\n' ' ')"
+unrun="$(unrun_paths)" || die "can't read which paths $model has, or which of them ran"
+if [ -n "$unrun" ]; then
+  idle="$(sed -n 's/^idle //p' <<< "$unrun" | tr '\n' ' ')"
+  unsure="$(sed -n 's/^unsure //p' <<< "$unrun" | tr '\n' ' ')"
+  [ -z "$idle" ] || printf 'check-model: these paths of %s never run: %s\n' "$model" "${idle% }" >&2
+  [ -z "$unsure" ] || printf 'check-model: these operators of %s can be paths that never run: %s\n%s\n' "$model" \
+    "${unsure% }" "Each can set path, but no path that ran uses it, or is a part of it." >&2
+  exit 2
+fi
 
 report="" status=0
 for promise in "${promises[@]}"; do
