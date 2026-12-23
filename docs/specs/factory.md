@@ -24,6 +24,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 ### Roles
 
+- **`/onboard`** does the work that is about the whole project: the install, the check, the code standards, the first terms and the first domain model. See [onboarding](onboarding.md).
 - **`/shape`** draws out what the owner means, from the purpose down, and turns it into an agreed design (gate 1). It records the design in the docs. See [design](design.md). Then it splits it into issues with testable criteria and a risk label (gate 2).
 - **`check-criteria`** checks draft criteria in a fresh context, before the owner approves them. It runs before gate 2, and on the follow-up issue that `run-milestone` drafts for a decision (see [Escalations](#escalations)). Its section "Kinds of probe" is the one list of the kinds of probe. `/work-issue` and `/verify-pr` also run probes from that list. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0046](../adrs/0046-one-decision-one-approval.md).
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. It coordinates only: a builder builds each issue, and a lander takes each PR to the gate, so its own context stays small. See [ADR 0054](../adrs/0054-a-lander-takes-each-pr-to-the-gate.md). When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
@@ -33,7 +34,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **`review-design`** reads the whole source of a milestone once, in a fresh context, and reports each place that breaks a written standard. It fails no PR. See [code design](code-design.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved.
-- **Handoffs:** `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
+- **Handoffs:** `/onboard`, `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
 
 ### Branches
 
@@ -44,11 +45,11 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 - `docs/specs` holds one spec for each area of the product, as it will be once the open milestone merges. A change edits the spec in place. A spec can have a model beside it, in a `.tla` and a `.cfg` file. See [model checks](model-checks.md).
 - `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
-- `docs/README.md` indexes the specs and ADRs and defines the terms. Readers read the index, then only the files the work needs.
+- `docs/README.md` indexes the specs, the ADRs and the domain models, and defines [the terms](design.md#terms). Readers read the index, then only the files the work needs.
 - `docs/roadmap.md` holds the milestones already placed, in order.
 - The folders are settings in `.factory/config`: `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`.
 - `/shape` commits its changes to the docs to the milestone branch. The owner reviews them with the code in the milestone PR.
-- Each issue names the docs it builds on, in a `## Docs` section. The builder and the verifier read those. The builder also reads each ADR that `## Code standards` of the docs index links. The verifier reads them from the milestone branch, so a PR can't change the spec that judges it.
+- Each issue names the docs it builds on, in a `## Docs` section. The builder and the verifier read those, and the terms. The builder also reads each ADR that `## Code standards` of the docs index links. The verifier reads them from the PR's base, so a PR can't change the spec that judges it.
 - Builders don't change the docs, and the gate flags a PR that does.
 - While a design is open, its queue issue marks what the agent proposed, so the owner can veto it. The docs hold only what the owner approved.
 
@@ -57,7 +58,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - An idea, a roadmap change or a problem noticed during a build is a GitHub issue labelled `factory:needs-refinement`. Builders don't take it. The owner can file one from the GitHub app.
 - During a run, an agent files no queue issue. It writes a problem that it notices as a `factory-note:` line in its PR body, and the milestone PR lists each note. The owner decides at the review which notes become queue issues. See [ADR 0066](../adrs/0066-agents-file-no-queue-issues-during-a-run.md).
 - The milestone PR lists at most 10 notes, with duplicates merged. Each note says what ignoring it would cost, and comes with a pick: `fix now`, `queue` or `drop`. The owner keeps notes by their numbers in one comment, and only those become queue issues. A note that the owner doesn't keep is gone. See [ADR 0068](../adrs/0068-the-owner-picks-the-notes.md).
-- `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. `/shape` closes the issue when it records the design.
+- `/shape` works on the queue issues that its request names. A design in progress is the body of its queue issue, so another session can continue it. A draft of `/onboard` is too. `/shape` closes the issue when it records the design.
 
 ### The flow
 

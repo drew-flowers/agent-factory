@@ -23,4 +23,4 @@ The owner chose this over the principles alone: "let's be ambitious here". The s
 
 ## Status
 
-Accepted.
+Accepted. Its line on which skill drafts the standards is superseded by 0091.

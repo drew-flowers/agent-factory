@@ -12,6 +12,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [The trunk](specs/trunk.md): The trunk is the branch the factory merges work into.
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
+- [Onboarding](specs/onboarding.md): How a project gets the factory, and keeps its files, terms and domain model up to date.
 - [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Model checks](specs/model-checks.md): How the factory finds the bad paths of a design before it builds the design.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
@@ -105,6 +106,12 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0085. Check the tests before each request for a lock](adrs/0085-check-the-tests-before-each-request-for-a-lock.md).
 - [0086. The gate doesn't check that a first lock only adds tests](adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md).
 - [0087. Add no guard for a faulty new test or a real sleep](adrs/0087-no-guard-for-a-faulty-new-test-or-a-real-sleep.md).
+- [0088. One place defines each term, and each agent reads it](adrs/0088-one-place-defines-each-term.md).
+- [0089. Agree a domain model before the structure](adrs/0089-a-domain-model-before-the-structure.md).
+- [0090. Give each domain pattern a trigger](adrs/0090-each-pattern-has-a-trigger.md).
+- [0091. A skill, `/onboard`, does the project-wide work](adrs/0091-onboard-does-the-project-wide-work.md).
+- [0092. Replace an installed file only when the owner agrees](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
+- [0093. Retire the milestone "Easy to adopt"](adrs/0093-retire-easy-to-adopt.md).
 
 ## Code standards
 
@@ -131,10 +138,18 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
 - **Trunk:** the branch the factory merges work into. Its spec is in the list above.
 - **Milestone branch:** `milestone-<M>`, where a milestone's issue PRs merge before the owner reviews it.
-- **Queue:** the open issues labelled `factory:needs-refinement`, which wait for `/shape`.
+- **Queue:** the open issues labelled `factory:needs-refinement`. Each one waits for `/shape`, or holds a draft of `/onboard`.
 - **Spec:** a file in `docs/specs` that says what one area of the product does.
 - **ADR:** a file in `docs/adrs` that records one decision.
+- **Domain model:** the section of a spec that gives each main thing of an area, its states, what changes them, what it refuses, and each rule with its keeper. Not: a TLA+ model.
+- **Keeper:** the one thing of the domain model that makes sure a rule holds.
+- **Pattern:** one of the seven shapes for code in the principle skill `domain-patterns`, such as a value object.
+- **Changeset:** the draft issues and roadmap edits that `/shape` shows the owner at gate 2.
+- **Verdict:** the verifier's answer on a PR: `pass`, `fail` or `human`.
+- **Finding:** a fault that a probe, the verifier or the design review reports. Only a finding of a fixed check fails a PR (ADR 0065). The verifier writes each other finding as a note.
+- **Note:** a line for the owner that fails nothing. The owner picks which notes become work.
+- **Escalation:** a comment on an issue that asks the owner for a decision and stops the work on that issue.
 - **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
-- **Model:** a TLA+ description of a spec's paths and promises. TLC, the checker for TLA+, tries every order of the paths.
+- **Model:** a TLA+ description of a spec's paths and promises. TLC, the checker for TLA+, tries every order of the paths. Not: the domain model, or a Claude model.
 - **Principle:** a skill whose description starts with `Principle:`. It settles a decision that the criteria and the docs leave open (ADR 0035).
 - **Choice:** an option that a builder takes without the owner, because it is the best on three tests. It best serves the issue's Goal, it is the easiest to maintain, and it fits the existing patterns. The PR body records it in a `factory-choice:` line (ADR 0050).

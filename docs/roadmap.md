@@ -79,7 +79,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
    - `verify-pr` step 4 reads the latest lock from origin. (#161)
    - The check runs its tests in parallel, so the macOS job takes less time. (#163)
    - `FACTORY_PARALLEL` overrides `PARALLEL`, so the owner changes it without a PR. (#164)
-   Not: a retrospective skill. Asking a repo for its standards, which stays in "Easy to adopt". Comments in the tests, and comments after code on the same line.
+   Not: a retrospective skill. Asking a repo for its standards. Comments in the tests, and comments after code on the same line.
 9. **From intent to the best version**: done when the factory's discovery and specification draw out what the owner means. They also set up builders to build the best version of it. [Flora.Hopper](https://github.com/drew-flowers/flora.hopper) is the proof. It is the owner's endless-runner game, in the spirit of Chrome's offline dinosaur game. Its reaction window is the time between the moment an obstacle becomes visible and the last moment that the player can jump:
    - The new `/shape` reads Hopper's code, spec and history, and plays Hopper back as a test of how fast the player reacts.
    - It derives the jump, the rock sizes, the speed ramp and the gap between obstacles from the reaction window, each with its reasoning.
@@ -192,20 +192,20 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The list prices of the models that the factory uses now. (#608, #623)
     - Five places where a skill, a script or a spec is wrong. (#492, #496, #497, #524, #624)
     Not: a check in the gate that a first lock only adds tests ([ADR 0086](adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md)). A guard for a faulty new test or a real sleep ([ADR 0087](adrs/0087-no-guard-for-a-faulty-new-test-or-a-real-sleep.md)). A count of verifier escapes. (#520)
-20. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory context that its code standards don't hold. A project can find out that its installed factory files are out of date.
-    Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
-    Also in scope:
-    - A setup script for a Claude Code cloud environment that installs what the check needs.
-    - `trunk.sh` names the trunk in a new repo before its first push.
-    - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
-    - Test helpers that several issues share, in a project's locked test folder. (#100)
-    - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
+20. **Code that follows the domain**: done when the owner corrects a product's terms and rules before the build, and can follow each rule that a design changes from the spec to its test and to the one place in the code that keeps it. A project that already has code gets there with one command. To try it, run `/onboard` on a project such as dungeon-game, then `/shape` a feature that changes one of its rules.
+    Scope: [Onboarding](specs/onboarding.md), and the domain model in [Design](specs/design.md#the-domain-model).
+    - The terms of the product, which each agent reads. See [ADR 0088](adrs/0088-one-place-defines-each-term.md).
+    - A domain model before the structure. See [ADR 0089](adrs/0089-a-domain-model-before-the-structure.md).
+    - A principle skill, `domain-patterns`. See [ADR 0090](adrs/0090-each-pattern-has-a-trigger.md).
+    - `/onboard`, which takes the project-wide work from `/shape`. See [ADR 0091](adrs/0091-onboard-does-the-project-wide-work.md).
+    - `setup.sh --check`, and a refresh of the installed files. See [ADR 0092](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
+    Not: marks for the core, supporting and generic areas of a product. A rule for where one area ends and the next begins. A move of `setup.sh` out of `skills/shape`. The other items of "Easy to adopt" ([ADR 0093](adrs/0093-retire-easy-to-adopt.md)).
 21. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
     - **Upstream watch:** read changes in Claude Code, in models and in the `ste` upstream, and propose changes.
-    - **Benchmark:** run the factory on the example project with each model, and record the pass rate, rounds and cost.
+    - **Benchmark:** run the factory on one project with each model, and record the pass rate, rounds and cost.
     - **Verifier audit:** run the verifier again on a sample of merged PRs, with a different model, and record how often a pass was wrong.
     - **Hygiene:** remind the owner of old escalations, remove stale branches, worktrees and tags, and run the sweep of each skill's text (ADR 0053).
     - **Housekeeping:** every N issues, find duplication, missed reuse and drift from the repo's patterns. Propose moving rules from Claude's memory files into the repo's docs.
