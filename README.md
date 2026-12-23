@@ -28,7 +28,7 @@ flowchart LR
 | skill | what it does |
 |---|---|
 | [lab](skills/lab/SKILL.md) | Explore a design with the owner before it's ready for shape: enumerate systems and how they interact, choose how deep each goes, and build and review small throwaway experiments. Keeps a system catalog, interaction matrix and topic journals across sessions. |
-| [shape](skills/shape/SKILL.md) | Turn what you want, from one change to a brain dump for a whole project, into an agreed design, an ordered roadmap of milestones, and testable GitHub issues for the next one. Rework the plan or existing issues whenever your picture changes. |
+| [shape](skills/shape/SKILL.md) | Turn what you want, from one change to a brain dump for a whole project, into an agreed design, an ordered roadmap of milestones, and testable GitHub issues for the next one. It can check a design with a model, which tries every order of the design's paths. Rework the plan or existing issues whenever your picture changes. |
 | [check-criteria](skills/check-criteria/SKILL.md) | Check the draft criteria of a changeset in a fresh context, before you approve them, with the verifier's kinds of probe. `/shape` runs it before it shows you the changeset. |
 | [bug](skills/bug/SKILL.md) | File a bug against what you already approved: reproduce it, quote the criterion it breaks, and queue a fix whose tests must fail before it. Anything not covered goes to shape. |
 | [run-milestone](skills/run-milestone/SKILL.md) | Work through a milestone without you, one issue at a time or several in parallel when they touch different files, then open one PR for you to review. Run it with `/loop`. |
@@ -56,7 +56,7 @@ Each rule exists to stop a specific way that autonomous agents fail.
 
 ## Quick start
 
-Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a GitHub remote, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in. Python 3 is optional: `/ste` uses it for its linter.
+Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a GitHub remote, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in. Python 3 is optional: `/ste` uses it for its linter. Java is optional: the model check of `/shape` and `/lab` uses it.
 
 ```
 /plugin marketplace add drew-flowers/agent-factory
