@@ -118,10 +118,16 @@ replace() {
   exit 0
 }
 
-# open_project <repo-dir>: go to the folder, in a git repo, and load its config, which a shell must be able to run.
+# open_project <repo-dir>: go to the folder that the path names, in a git repo, and load its config, which a shell
+# must be able to run.
+# The path reaches cd with "./" or "/" in front, and -P: cd reads more than a path, as "-" is $OLDPWD, a bare name can
+# be a variable's (cdable_vars), and ".." after a link leads back to the link's folder. GIT_DIR and GIT_WORK_TREE go,
+# because they make git answer for another repo, so that a folder outside git would count as in one.
 open_project() {
-  local config
-  { [ -n "$1" ] && cd -- "$1" 2>/dev/null; } || die "can't open the folder: '$1'"
+  local config dir="$1"
+  case "$dir" in /*) ;; *) dir="./$dir" ;; esac
+  { [ -n "$1" ] && cd -P -- "$dir" 2>/dev/null; } || die "can't open the folder: '$1'"
+  unset GIT_DIR GIT_WORK_TREE
   [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
   if [ -e .factory/config ]; then
     config="$(sed $'s/\r$//' .factory/config)" || die "can't read .factory/config"
