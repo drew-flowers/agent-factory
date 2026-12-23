@@ -2,32 +2,174 @@
 # Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, the rules
 # for comments and file size and the file that they source, test lock hook, the lock and clean-up workflows, the review
 # rubric REVIEW.md, the docs folders, labels.
-# Safe to rerun: it never overwrites existing files.
+# Safe to rerun: it never overwrites existing files. It adds no file that KEEP_FILES in .factory/config lists.
 #   setup.sh <repo-dir>
+# With --check, it changes nothing, and prints "missing <path>" for each installed file that is missing, "differs
+# <path>" for each file of the factory that differs from its template in more than line endings, and "setting <NAME>"
+# for each setting that the template config names and the project's config doesn't. It skips each file that
+# KEEP_FILES lists. Exit 0: no line. Exit 1: a line.
+#   setup.sh --check <repo-dir>
+# With --replace, it writes one file of the factory again, as in a new project, and prints "replaced <path>". It
+# refuses any other path, and a path that KEEP_FILES lists.
+#   setup.sh --replace <repo-dir> <path>
+# Exit 2: --check or --replace can't run, or an unknown option. The reason is on stderr.
 set -eu
+unset CDPATH
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 source "$T/../tools/labels.sh"
+KEEP_FILES=""
+
+# die <reason>...: print the reason on stderr, and exit 2.
+die() { echo "setup.sh: $*" >&2; exit 2; }
+
+# The files of the factory, one "<template> <path>" each.
+factory_files() {
+  cat <<'FILES'
+source-files.sh .factory/source-files.sh
+rules/bans.sh .factory/rules/bans.sh
+rules/comments.sh .factory/rules/comments.sh
+rules/file-size.sh .factory/rules/file-size.sh
+lock-acceptance.sh .claude/hooks/lock-acceptance.sh
+factory-lock.yml .github/workflows/factory-lock.yml
+factory-cleanup.yml .github/workflows/factory-cleanup.yml
+FILES
+}
+
+# The files that belong to the project once they're installed, one "<template> <path>" each. Needs DOCS_DIR.
+project_files() {
+  cat <<FILES
+config .factory/config
+check.sh .factory/check.sh
+bans .factory/bans
+REVIEW.md REVIEW.md
+settings.json .claude/settings.json
+docs-README.md $DOCS_DIR/README.md
+roadmap.md $DOCS_DIR/roadmap.md
+FILES
+}
+
+# load_config: set DOCS_DIR, SPECS_DIR, ADRS_DIR and KEEP_FILES from .factory/config or their defaults, and take none
+# of them from the environment, because a variable left in a shell mustn't change what setup.sh writes.
+load_config() {
+  unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES
+  [ ! -e .factory/config ] || eval "$(sed $'s/\r$//' .factory/config)"
+  DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+  KEEP_FILES="${KEEP_FILES:-}"
+}
+
+# kept <path>: KEEP_FILES lists <path>.
+kept() {
+  local listed found=1
+  set -f
+  for listed in $KEEP_FILES; do [ "$listed" != "$1" ] || found=0; done
+  set +f
+  return "$found"
+}
+
+# install_file <template> <path>: write <path>, which doesn't exist, from the template, with its mode.
+install_file() {
+  cp "$T/$1" "$2"
+  case "$1" in rules/*) chmod +x "$2" ;; esac
+}
+
+# differs <template> <path>: <path> differs from the template in more than line endings.
+differs() {
+  local rc=0
+  { [ -f "$2" ] && [ -r "$2" ]; } || die "can't read $2"
+  cmp -s <(LC_ALL=C sed $'s/\r$//' "$T/$1") <(LC_ALL=C sed $'s/\r$//' "$2") || rc=$?
+  [ "$rc" -le 1 ] || die "can't compare $2"
+  [ "$rc" = 1 ]
+}
+
+# check: what --check does, in the repo. Exits.
+check() {
+  local template path name config="" found=0
+  while read -r template path; do
+    if kept "$path"; then continue; fi
+    if [ ! -e "$path" ]; then echo "missing $path"; found=1
+    elif differs "$template" "$path"; then echo "differs $path"; found=1
+    fi
+  done < <(factory_files)
+  while read -r template path; do
+    if ! kept "$path" && [ ! -e "$path" ]; then echo "missing $path"; found=1; fi
+  done < <(project_files)
+  if [ -e .factory/config ]; then
+    config="$(sed $'s/\r$//' .factory/config)"
+    while IFS= read -r name; do
+      LC_ALL=C grep -aqE "^[[:space:]]*#?[[:space:]]*$name=" <<<"$config" || { echo "setting $name"; found=1; }
+    done < <(sed -nE 's/^[[:space:]]*#?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$T/config" | awk '!seen[$0]++')
+  fi
+  exit "$found"
+}
+
+# replace <path>: what --replace does, in the repo. Exits.
+replace() {
+  local template path found="" new
+  while read -r template path; do
+    [ "$path" != "$1" ] || found="$template"
+  done < <(factory_files)
+  [ -n "$found" ] || die "not a file of the factory: '$1'"
+  ! kept "$1" || die "KEEP_FILES in .factory/config lists $1"
+  [ ! -d "$1" ] || die "$1 is a folder"
+  new="$1.new.$$"
+  { mkdir -p "${1%/*}" && rm -f "$new" && install_file "$found" "$new" && mv -f "$new" "$1"; } \
+    || { rm -f "$new"; die "can't replace $1"; }
+  echo "replaced $1"
+  exit 0
+}
+
+# open_project <repo-dir>: go to the folder that the path names, in a git repo, and load its config, which a shell
+# must be able to run.
+# The path reaches cd with "./" or "/" in front, and -P: cd reads more than a path, as "-" is $OLDPWD, a bare name can
+# be a variable's (cdable_vars), and ".." after a link leads back to the link's folder. GIT_DIR and GIT_WORK_TREE go,
+# because they make git answer for another repo, so that a folder outside git would count as in one.
+open_project() {
+  local config dir="$1"
+  case "$dir" in /*) ;; *) dir="./$dir" ;; esac
+  { [ -n "$1" ] && cd -P -- "$dir" 2>/dev/null; } || die "can't open the folder: '$1'"
+  unset GIT_DIR GIT_WORK_TREE
+  [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
+  if [ -e .factory/config ]; then
+    config="$(sed $'s/\r$//' .factory/config)" || die "can't read .factory/config"
+    (eval "$config") >/dev/null || die "a shell can't run .factory/config"
+  fi
+  set +e
+  load_config >/dev/null
+  set -e
+}
+
+case "${1-}" in
+  --check)
+    [ $# = 2 ] || die "usage: setup.sh --check <repo-dir>"
+    open_project "$2"
+    check ;;
+  --replace)
+    [ $# = 3 ] || die "usage: setup.sh --replace <repo-dir> <path>"
+    open_project "$2"
+    replace "$3" ;;
+  -*) die "unknown option: $1" ;;
+esac
+for arg in "${@:2}"; do
+  case "$arg" in -*) die "unknown option here: $arg" ;; esac
+done
+
 cd "${1:?usage: setup.sh <repo-dir>}"
 git rev-parse --is-inside-work-tree >/dev/null
-mkdir -p .factory .claude/hooks .github/workflows
+mkdir -p .factory/rules .claude/hooks .github/workflows
 
-put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
+# put <template> <path>: add the file, unless it exists or KEEP_FILES lists it.
+put() {
+  if [ -e "$2" ]; then echo "kept $2"
+  elif kept "$2"; then echo "skipped $2: KEEP_FILES lists it"
+  else install_file "$1" "$2"; echo "added $2"
+  fi
+}
 put config .factory/config
+load_config
+while read -r template path; do put "$template" "$path"; done < <(factory_files)
 put check.sh .factory/check.sh
-put source-files.sh .factory/source-files.sh
-mkdir -p .factory/rules
-for rule in bans.sh comments.sh file-size.sh; do
-  [ -e ".factory/rules/$rule" ] && echo "kept .factory/rules/$rule" \
-    || { cp "$T/rules/$rule" ".factory/rules/$rule"; chmod +x ".factory/rules/$rule"; echo "added .factory/rules/$rule"; }
-done
 put bans .factory/bans
-put lock-acceptance.sh .claude/hooks/lock-acceptance.sh
-put factory-lock.yml .github/workflows/factory-lock.yml
-put factory-cleanup.yml .github/workflows/factory-cleanup.yml
 put REVIEW.md REVIEW.md
-unset DOCS_DIR SPECS_DIR ADRS_DIR
-eval "$(sed $'s/\r$//' .factory/config)"
-DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
 mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
 put docs-README.md "$DOCS_DIR/README.md"
 put roadmap.md "$DOCS_DIR/roadmap.md"
