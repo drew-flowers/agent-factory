@@ -47,7 +47,7 @@
 # closed, of the milestone's issues' branches. Below it, a list item for each, in order of issue number, then of PR
 # number, then of the lines in the body: its issue, the text after the mark, and its PR's URL. A line counts only from
 # its first byte, and a CR at its end is dropped.
-# Last, when a comment on an issue of the milestone starts with "factory-usage:", a part "### Usage": a list item for
+# Last, as usage-part.sh prints it, when a comment on an issue of the milestone starts with "factory-usage:", a part "### Usage": a list item for
 # each issue, lowest number first, then "coordination" and "total". Each holds, for each model, the input, cache write,
 # cache read and output tokens, which are the sums of the matching lines of the comments, as usage.sh prints them, and
 # the model's dollars at the list prices in ../prices, beside this script, or "unknown" when the file doesn't list the
@@ -65,6 +65,9 @@ M="${1:-}"
 [ $# = 1 ] && [[ "$M" =~ ^[1-9][0-9]*$ ]] || { echo "usage: counts.sh [--file] <milestone number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 CAUSES="criterion test check code tooling other"
+SHARED_CAUSES="criterion test check tooling"
+here="$(dirname "${BASH_SOURCE[0]}")"
+source "$here/github-read.sh"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
 
 # principles <skills folder>...: print the name of each principle skill in the folders, one a line, sorted, each
@@ -102,24 +105,11 @@ narrowed_lines() {
     | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n
 }
 
-# get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call and returns 2.
-get() {
-  gh api --paginate "$1" --jq "$2" || { echo "counts.sh: GitHub call failed: GET $1" >&2; return 2; }
-}
-
 # milestone_issues: print each issue of the milestone with its criteria, "<issue> <criteria>", tab-separated. The
-# criteria are the checklist lines in the issue's "## Acceptance criteria" sections. A heading of level 1 or 2
-# starts a section. A fence opens a code block, which the same kind of fence closes. On a failed call, it returns 2.
+# criteria are the checklist lines in the issue's "## Acceptance criteria" sections. On a failed call, it returns 2.
 milestone_issues() {
-  get "$R/issues?milestone=$M&state=all&per_page=100" 'def criteria: (. // "") | split("\n") | map(sub("\r$"; ""))
-    | reduce .[] as $l ({in: false, fence: null, n: 0};
-        ([$l | capture("^ {0,3}(?<f>```|~~~)") | .f] | first) as $f
-        | if .fence != null then (if $f == .fence then .fence = null else . end)
-          elif $f != null then .fence = $f
-          elif ($l | test("^ {0,3}#{1,2}([ \t]|$)")) then .in = ($l | test("^ {0,3}##[ \t]+acceptance criteria[ \t#]*$"; "i"))
-          elif .in and ($l | test("^[ \t]*([-*+]|[0-9]+[.)])[ \t]+\\[[ xX]\\]([ \t]|$)")) then .n += 1
-          else . end)
-    | .n;
+  get "$R/issues?milestone=$M&state=all&per_page=100" "$(section_def)"'def criteria:
+    [section("acceptance criteria")[] | select(test("^[ \t]*([-*+]|[0-9]+[.)])[ \t]+\\[[ xX]\\]([ \t]|$)"))] | length;
     .[] | select(.pull_request | not) | "\(.number)\t\(.body | criteria)"'
 }
 
@@ -155,7 +145,7 @@ pr_comment_facts() {
       | (select($f > 0)
          | "F\t'"$n"'\t\($f)",
            ($l[] | select(startswith("factory-cause:")) | sub("^factory-cause:"; "") | gsub("^[ \t]+|[ \t]+$"; "")
-            | (if . == "criterion" or . == "test" or . == "check" or . == "code" or . == "tooling" then . else "other" end)
+            | . as $c | (if ("'"$CAUSES"'" | split(" ") | index([$c])) then . else "other" end)
             | "C\t'"$n"'\t\(.)\t\($u)")),
         (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
   done
@@ -241,9 +231,9 @@ decided() {
 # shared_causes: from the facts on stdin, print one line for each cause other than code or other that two or more
 # issues share: "<cause> <issues>", tab-separated, with the issues as "#12, #13".
 shared_causes() {
-  awk -F '\t' '$1 == "C" && $3 != "code" && $3 != "other" && !seen[$3 FS $2]++ {
+  awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "C" && !seen[$3 FS $2]++ {
       k[$3]++; list[$3] = list[$3] (k[$3] > 1 ? ", " : "") "#" $2 }
-    END { split("criterion test check tooling", c, " "); for (i = 1; i <= 4; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }'
+    END { n = split(shared, c, " "); for (i = 1; i <= n; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }'
 }
 
 # history_facts: print "H <milestone> <cause> <verdict comment's URL>", tab-separated, for each fail verdict cause of
@@ -280,6 +270,14 @@ decisions="$(awk -F '\t' "$answers"' $1 == "Q" {print "- #" $2 ": " $5 " (" $4 "
 escalations="$(awk -F '\t' '$1 == "X" {
   print "- #" $2 ": " $4 " (" $3 "), " ($5 == "" ? "no decision" : "answered: " $6 " (" $5 ")") }' <<<"$facts")"
 
+# file_queue_issue <title> <body>: create a queue issue, and print its number. On a failed call, it names the call
+# and returns 2.
+file_queue_issue() {
+  local path="$R/issues"
+  gh api "$path" -f title="$1" -f body="$2" -f 'labels[]=factory:needs-refinement' --jq .number \
+    || { echo "counts.sh: GitHub call failed: POST $path" >&2; return 2; }
+}
+
 queue=""
 decisions_queue=""
 if [ -n "$file" ] && { [ -n "$repeated" ] || [ -n "$decisions" ]; }; then
@@ -297,10 +295,7 @@ $links
 
 factory-source: run
 $mark"
-    path="$R/issues"
-    num="$(gh api "$path" -f title="The cause $cause came up in more than one issue of milestone $M" -f body="$body" \
-      -f 'labels[]=factory:needs-refinement' --jq .number)" \
-      || { echo "counts.sh: GitHub call failed: POST $path" >&2; exit 2; }
+    num="$(file_queue_issue "The cause $cause came up in more than one issue of milestone $M" "$body")" || exit 2
     queue="$queue$cause	#$num
 "
   done <<<"$repeated"
@@ -317,10 +312,7 @@ $quotes
 
 factory-source: run
 $mark"
-  path="$R/issues"
-  num="$(gh api "$path" -f title="Decisions that no principle covers in milestone $M" -f body="$body" \
-    -f 'labels[]=factory:needs-refinement' --jq .number)" \
-    || { echo "counts.sh: GitHub call failed: POST $path" >&2; exit 2; }
+  num="$(file_queue_issue "Decisions that no principle covers in milestone $M" "$body")" || exit 2
   decisions_queue="#$num"
 fi
 
@@ -354,10 +346,10 @@ if [ -n "$repeated" ]; then
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi
-awk -F '\t' '$1 == "H" && $3 != "code" && $3 != "other" {
+awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "H" {
     if (!(($3, $2) in seen)) { seen[$3, $2] = 1; k[$3]++; ms[$3] = ms[$3] (k[$3] > 1 ? ", " : "") $2 }
     if (!(($3, $4) in linked)) { linked[$3, $4] = 1; urls[$3] = urls[$3] (urls[$3] == "" ? "" : ", ") $4 } }
-  END { n = split("criterion test check tooling", c, " ")
+  END { n = split(shared, c, " ")
     for (i = 1; i <= n; i++) if (k[c[i]] > 1) lines = lines "- " c[i] ": milestones " ms[c[i]] ": " urls[c[i]] "\n"
     if (lines != "") printf "\n%s", lines }' <<<"$history"
 echo
@@ -392,71 +384,4 @@ if [ -n "$narrowed" ]; then
   awk -F '\t' '{ print "- #" $1 ": " $4 " (" $5 ")" }' <<<"$narrowed"
 fi
 
-if grep -q '^V' <<<"$facts"; then
-  prices=""
-  if [ -r "$plugin_skills/run-milestone/prices" ]; then
-    prices="$(awk '{ sub(/\r$/, ""); n = split($0, f, " ") }
-      n == 2 && f[1] == "date:" && f[2] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ { print "D\t" f[2] }
-      n == 5 && f[2] ~ /^input=[0-9]+(\.[0-9]+)?$/ && f[3] ~ /^cache_write=[0-9]+(\.[0-9]+)?$/ \
-        && f[4] ~ /^cache_read=[0-9]+(\.[0-9]+)?$/ && f[5] ~ /^output=[0-9]+(\.[0-9]+)?$/ {
-          print "M\t" f[1] "\t" substr(f[2], 7) "\t" substr(f[3], 13) "\t" substr(f[4], 12) "\t" substr(f[5], 8) }' \
-      "$plugin_skills/run-milestone/prices")"
-  fi
-  echo
-  echo "### Usage"
-  echo
-  awk -F '\t' -v issues="$numbers" '
-    function readable(s) { return s ~ /^[0-9]+$/ && length(s) <= 15 }
-    function add(scope, model,   i) {
-      if (!((scope, model) in seen)) { seen[scope, model] = 1; models[scope] = models[scope] model "\n" }
-      for (i = 1; i <= 4; i++) tok[scope, model, i] += v[i]
-    }
-    # line(scope): the models of the scope, sorted, each with its tokens and its dollars. Sets sum and unlisted.
-    function line(scope,   k, list, i, j, t, m, d, out) {
-      k = split(models[scope], list, "\n")
-      for (i = 2; i < k; i++) { t = list[i]; for (j = i - 1; j >= 1 && list[j] > t; j--) list[j + 1] = list[j]; list[j + 1] = t }
-      sum = 0; unlisted = 0; out = ""
-      for (i = 1; i < k; i++) {
-        m = list[i]
-        out = out (out == "" ? "" : ", ") sprintf("%s input=%.0f cache_write=%.0f cache_read=%.0f output=%.0f", m,
-          tok[scope, m, 1], tok[scope, m, 2], tok[scope, m, 3], tok[scope, m, 4])
-        if (m in pin) {
-          d = (tok[scope, m, 1] * pin[m] + tok[scope, m, 2] * pcw[m] + tok[scope, m, 3] * pcr[m] + tok[scope, m, 4] * pout[m]) / 1000000
-          sum += d
-          out = out sprintf(" $%.2f", d)
-        } else { unlisted = 1; out = out " unknown" }
-      }
-      return out
-    }
-    function dollars() { return (unlisted ? "at least " : "") sprintf("$%.2f", sum) }
-    $1 == "D" { date = $2 }
-    $1 == "M" { pin[$2] = $3; pcw[$2] = $4; pcr[$2] = $5; pout[$2] = $6 }
-    $1 == "F" { fails[$2] += $3; tf += $3 }
-    $1 == "U" {
-      n = split($3, f, " ")
-      if (n == 3 && f[2] == "usage:" && f[3] == "unknown") { if (f[1] != "coordination") partial[$2]++; next }
-      if (n != 6 || f[1] !~ /^[A-Za-z][A-Za-z0-9_-]*$/ || f[3] !~ /^input=/ || f[4] !~ /^cache_write=/ \
-        || f[5] !~ /^cache_read=/ || f[6] !~ /^output=/) next
-      v[1] = substr(f[3], 7); v[2] = substr(f[4], 13); v[3] = substr(f[5], 12); v[4] = substr(f[6], 8)
-      for (i = 1; i <= 4; i++) if (!readable(v[i])) next
-      for (i = 1; i <= 4; i++) v[i] += 0
-      if (f[1] == "coordination") { add("coordination", f[2]); coord = 1 }
-      else { add("#" $2, f[2]); has[$2] = 1 }
-      add("total", f[2]); any = 1
-    }
-    END {
-      if (date != "") printf "Dollars are estimates at the list prices of %s, from skills/run-milestone/prices.\n\n", date
-      ni = split(issues, is, " ")
-      for (i = 1; i <= ni; i++) {
-        n = is[i]
-        if (!has[n]) { printf "- #%s: usage unknown\n", n; continue }
-        s = line("#" n)
-        printf "- #%s: %s; fail verdicts %d%s; %s\n", n, s, fails[n], (partial[n] ? "; some usage unknown" : ""), dollars()
-      }
-      if (coord) { s = line("coordination"); printf "- coordination: %s; %s\n", s, dollars() }
-      else print "- coordination: usage unknown"
-      if (any) { s = line("total"); printf "- total: %s; fail verdicts %d; %s\n", s, tf, dollars() }
-      else print "- total: usage unknown"
-    }' <<<"$prices
-$facts"
-fi
+bash "$here/usage-part.sh" "$numbers" <<<"$facts"

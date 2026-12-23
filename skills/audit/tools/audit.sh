@@ -62,7 +62,10 @@ for a in "$here/../standards.md" "$@"; do
 done
 shift "$n"
 exec python3 - "$@" <<'PY'
-import os, re, shutil, subprocess, sys
+import collections, os, re, shutil, subprocess, sys
+
+Part = collections.namedtuple("Part", "name first last text changed base")
+Finding = collections.namedtuple("Finding", "part file line words why")
 
 SYSTEM = """You audit instruction text for AI agents, from the files of a "skill". An agent that has never seen any \
 earlier version of the text will read it and follow it. That agent is a lazy reader: it keeps only to the letter of \
@@ -120,8 +123,8 @@ def line_count(data):
 
 
 def part(arg):
-    """(name, from, to, bytes of the lines) for one file argument, a pair (the argument to open, the argument as the
-    caller wrote it). The name is the file's path as the caller wrote it."""
+    """The Part for one file argument, a pair (the argument to open, the argument as the caller wrote it), with no
+    changed lines and no base part. Its name is the file's path as the caller wrote it."""
     (opened, name), lo, hi = arg, None, None
     m = re.match(r"^(.*):([0-9]+)-([0-9]+)$", opened, re.S)
     if m and not os.path.exists(opened):
@@ -130,7 +133,7 @@ def part(arg):
     data = read((opened, name), "the file")
     n = line_count(data)
     if lo is None:
-        return name, 1, n, data
+        return Part(name, 1, n, data, [], None)
     if lo < 1:
         die("%s: the range %s-%s starts before line 1" % (name, m.group(2), m.group(3)))
     if lo > hi:
@@ -141,7 +144,7 @@ def part(arg):
     text = b"\n".join(lines[lo - 1:hi])
     if hi < len(lines):
         text += b"\n"
-    return name, lo, hi, text
+    return Part(name, lo, hi, text, [], None)
 
 
 def unfenced(lines):
@@ -265,14 +268,14 @@ def changed_lines(top, base, head, rel, n):
     """The changed lines of the file rel, which has n lines at head: each line that git diff base...head adds or
     changes, and where the diff deletes lines and adds none in their place, the line before and the line after. It
     reads the lines of each hunk, not the range in the hunk's header, so a context line that a git setting or the
-    environment puts in a hunk, such as diff.interHunkContext or GIT_DIFF_OPTS, isn't a changed line."""
+    environment puts in a hunk, such as diff.interHunkContext or GIT_DIFF_OPTS, isn't a changed line. A run of "-"
+    and "+" lines between two other lines is one change: when it has no "+" line, the lines at head before and after
+    it are changed lines."""
     out = git("--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
               "--no-relative", "--text", "--unified=0", "%s...%s" % (base, head), "--", rel, cwd=top)
     if out is None:
         die("git can't diff %s...HEAD for %s" % (base, rel))
     changed, at, deleted, added = set(), None, False, False
-    # at is the number at head of the next line of the hunk. A run of "-" and "+" lines between two other lines is
-    # one change: when it has no "+" line, the lines at head before and after it are changed lines.
     for l in out.split(b"\n") + [b"@@"]:
         if l.startswith(b"-") or l.startswith(b"+"):
             if at is None:
@@ -301,20 +304,18 @@ def text_of(lines, lo, hi):
 
 
 def changed_parts(base_ref, files):
-    """The parts that audit.sh --base sends for files, and the base parts for a case. A part is (name, from, to, bytes
-    of the lines, its changed lines, the index of its base part in the base parts, or None when it has none). A base
-    part has no changed lines and no base part. Each part from HEAD is a section with a changed line. Its base part is
-    a section of the file at the base with the same heading line: the n-th section with a heading line at HEAD has the
-    n-th at the base, or the last at the base when the base has fewer. A base part that more than one part shares is
-    sent once."""
+    """The parts that audit.sh --base sends for files, and the base parts for a case. Each part from HEAD is a section
+    with a changed line. Its base part is a section of the file at the base with the same heading line: the n-th
+    section with a heading line at HEAD has the n-th at the base, or the last at the base when the base has fewer. A
+    base part that more than one part shares is sent once. It diffs from the merge base, as git diff <ref>...HEAD
+    does. A shallow clone, or a ref with no history in common with HEAD, has none, and only the caller can fetch the
+    history that holds it."""
     out = git("rev-parse", "--show-toplevel")
     if not out or not out.strip():
         die("the current folder isn't in a git repo, which --base needs")
     top = os.fsdecode(out.rstrip(b"\r\n"))
     base = commit(top, base_ref, base_ref)
     head = commit(top, "HEAD", "HEAD")
-    # A changed line comes from git diff <ref>...HEAD, which diffs from the merge base. A shallow clone, or a ref with
-    # no history in common with HEAD, has none, and only the caller can fetch the history that holds it.
     if not git("merge-base", base, head, cwd=top):
         die("git finds no merge base between %s and HEAD: fetch more history, such as with git fetch --unshallow"
             % base_ref)
@@ -349,9 +350,9 @@ def changed_parts(base_ref, files):
                 blo, bhi = olds[min(nth, len(olds) - 1)]
                 if (name, blo, bhi) not in sent:
                     sent[(name, blo, bhi)] = len(base_parts)
-                    base_parts.append((name, blo, bhi, text_of(was_lines, blo, bhi), [], None))
+                    base_parts.append(Part(name, blo, bhi, text_of(was_lines, blo, bhi), [], None))
                 at = sent[(name, blo, bhi)]
-            parts.append((name, lo, hi, text_of(lines, lo, hi), these, at))
+            parts.append(Part(name, lo, hi, text_of(lines, lo, hi), these, at))
     return parts, base_parts
 
 
@@ -380,7 +381,7 @@ if not files:
 standards = read(pairs[0], "the standards file")
 the_case = case(case_file) if case_file is not None else None
 if base_ref is None:
-    parts, base_parts = [part(a) + ([], None) for a in files], []
+    parts, base_parts = [part(a) for a in files], []
 else:
     parts, base_parts = changed_parts(base_ref, files)
 
@@ -399,12 +400,13 @@ def message(parts):
         msg += [b"# The case\n\n## State\n\n", the_case[0].encode("utf-8", "surrogateescape"),
                 b"\n## Criterion\n\n", the_case[1].encode("utf-8", "surrogateescape"), b"\n"]
     msg.append(b"# The text\n")
-    for name, lo, hi, text, changed, based in parts:
-        msg.append(("\n## The file %s, lines %d to %d\n\n" % (name, lo, hi)).encode("utf-8", "surrogateescape"))
-        if changed:
-            msg.append(("Changed lines: %s\n\n" % ", ".join(str(l) for l in changed)).encode("ascii"))
-        msg.append(text)
-        if text and not text.endswith(b"\n"):
+    for p in parts:
+        msg.append(("\n## The file %s, lines %d to %d\n\n" % (p.name, p.first, p.last))
+                   .encode("utf-8", "surrogateescape"))
+        if p.changed:
+            msg.append(("Changed lines: %s\n\n" % ", ".join(str(l) for l in p.changed)).encode("ascii"))
+        msg.append(p.text)
+        if p.text and not p.text.endswith(b"\n"):
             msg.append(b"\n")
     return b"".join(msg)
 
@@ -470,11 +472,11 @@ def words_pattern(words):
 
 
 class Reading:
-    """One reading of parts by the model: the findings in its answer to their message, each as (the index of its
-    part, its file, its line, the words, why). With words, the message asks only whether those words are a trap."""
+    """One reading of parts by the model: the findings in its answer to their message, each as a Finding, whose part
+    is the index of its part in parts. With words, the message asks only whether those words are a trap."""
 
     def __init__(self, parts, words=None):
-        self.texts = [(p[0], p[1], p[3].decode("utf-8", "surrogateescape")) for p in parts]
+        self.texts = [(p.name, p.first, p.text.decode("utf-8", "surrogateescape")) for p in parts]
         self.bare_texts = [unmarked(text) for name, lo, text in self.texts]
         message_ = message(parts)
         if words is not None:
@@ -519,7 +521,7 @@ class Reading:
             found = self.places(words)
             if found:
                 k, name, n = next((p for p in found if p[2] == line), found[0])
-                return k, name, n, words, why
+                return Finding(k, name, n, words, why)
         if readable:
             raise Unreadable("a finding quotes words that aren't in the text that was sent: " + l)
         raise Unreadable("can't read this line of claude's answer: " + l)
@@ -542,20 +544,19 @@ def new_at_base(f):
     """True when the finding f, on an unchanged line of a part with a base part, isn't a trap at the base: the
     reading at the base doesn't quote its words, and neither does the answer to one more call that asks the model
     about those words in the base part. The reading at the base varies from run to run, so it can miss old words."""
-    words = same_words(f[3])
+    words = same_words(f.words)
     if words in at_base:
         return False
-    return words not in set(same_words(g[3]) for g in Reading([base_parts[parts[f[0]][5]]], f[3]).findings)
+    old = Reading([base_parts[parts[f.part].base]], f.words).findings
+    return words not in set(same_words(g.words) for g in old)
 
 
 findings = Reading(parts).findings
 if base_ref is not None:
-    # A finding on a changed line stands. With a case, so does a finding on an unchanged line when its section has
-    # no base section, or when it isn't a trap at the base.
-    at_base = set(same_words(f[3]) for f in Reading(base_parts).findings) if the_case and base_parts else set()
-    findings = [f for f in findings if f[2] in parts[f[0]][4]
-                or the_case is not None and (parts[f[0]][5] is None or new_at_base(f))]
-out = ['audit: finding %s:%d: "%s": %s' % (name, n, words, why) for k, name, n, words, why in findings]
+    at_base = set(same_words(f.words) for f in Reading(base_parts).findings) if the_case and base_parts else set()
+    findings = [f for f in findings if f.line in parts[f.part].changed
+                or the_case is not None and (parts[f.part].base is None or new_at_base(f))]
+out = ['audit: finding %s:%d: "%s": %s' % (f.file, f.line, f.words, f.why) for f in findings]
 
 sys.stdout.flush()
 sys.stdout.buffer.write(("\n".join(out or ["audit: none"]) + "\n").encode("utf-8", "surrogateescape"))

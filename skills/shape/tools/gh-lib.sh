@@ -8,8 +8,9 @@
 #   exit 2  a call to GitHub failed; the message names it
 # Runs on macOS's bash 3.2.
 export LC_ALL=C
-SELF="$(basename "$0")"
 R="repos/{owner}/{repo}"
+source "$(dirname "${BASH_SOURCE[0]}")/../../run-milestone/tools/github-read.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/labels.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/shape.XXXXXX")" || { echo "$SELF: can't make a temporary folder" >&2; exit 2; }
 trap 'rm -rf "$TMP"' EXIT
 
@@ -51,15 +52,11 @@ call() {
   gh api -X "$method" "$path" "$@" || { echo "$SELF: GitHub call failed: $method $path" >&2; return 2; }
 }
 
-# get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.
-get() {
-  gh api --paginate "$1" --jq "$2" || { echo "$SELF: GitHub call failed: GET $1" >&2; return 2; }
-}
-
-# ensure_label <name> <color> <description>: create the label unless the repo has it.
+# ensure_label <name>: create the label unless the repo has it, with the colour and the description of labels.sh.
 ensure_label() {
-  local names
+  local names color description
   names="$(get "$R/labels?per_page=100" '.[].name')" || exit 2
   if printf '%s\n' "$names" | grep -qxF -- "$1"; then return 0; fi
-  call POST "$R/labels" -f name="$1" -f color="$2" -f description="$3" > /dev/null || exit 2
+  read -r color description <<<"$(label_style "$1")"
+  call POST "$R/labels" -f name="$1" -f color="$color" -f description="$description" > /dev/null || exit 2
 }

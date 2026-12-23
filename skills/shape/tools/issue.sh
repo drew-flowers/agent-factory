@@ -71,15 +71,15 @@ case "$cmd" in
     if [ -n "$has_milestone" ]; then fields+=(-F "milestone=$milestone"); fi
     if [ -n "$no_lock" ]; then fields+=(-f "labels[]=factory:no-lock"); fi
     if [ -n "$light" ]; then
-      ensure_label factory:light C5DEF5 "Changes only the words of a skill, not what a reader does"
+      ensure_label factory:light
       fields+=(-f "labels[]=factory:light")
     fi
     if [ -n "$refactor" ]; then
-      ensure_label factory:refactor D4C5F9 "Changes structure and no behaviour: no lock of its own"
+      ensure_label factory:refactor
       fields+=(-f "labels[]=factory:refactor")
     fi
     if [ "$type" = bug ]; then
-      ensure_label type:bug D73A4A "Breaks behaviour the owner approved"
+      ensure_label type:bug
       fields+=(-f "labels[]=type:bug")
     fi
     call POST "$R/issues" -f title="${args[0]}" -F body=@- "${fields[@]}" --jq .number < "$TMP/body" || exit 2

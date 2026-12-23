@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, the rules
-# for comments and file size, test lock hook, the lock and clean-up workflows, the review rubric REVIEW.md, the docs folders, labels.
+# for comments and file size and the file that they source, test lock hook, the lock and clean-up workflows, the review
+# rubric REVIEW.md, the docs folders, labels.
 # Safe to rerun: it never overwrites existing files.
 #   setup.sh <repo-dir>
 set -eu
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
+source "$T/../tools/labels.sh"
 cd "${1:?usage: setup.sh <repo-dir>}"
 git rev-parse --is-inside-work-tree >/dev/null
 mkdir -p .factory .claude/hooks .github/workflows
@@ -12,6 +14,7 @@ mkdir -p .factory .claude/hooks .github/workflows
 put() { [ -e "$2" ] && echo "kept $2" || { cp "$T/$1" "$2"; echo "added $2"; }; }
 put config .factory/config
 put check.sh .factory/check.sh
+put source-files.sh .factory/source-files.sh
 mkdir -p .factory/rules
 for rule in bans.sh comments.sh file-size.sh; do
   [ -e ".factory/rules/$rule" ] && echo "kept .factory/rules/$rule" \
@@ -45,19 +48,15 @@ if ! { [ -f CLAUDE.md ] && grep -q '^## Factory' CLAUDE.md; }; then
   cat "$T/CLAUDE-factory.md" >> CLAUDE.md
 fi
 
-# Create the label, or update it if it exists.
+# label <name>: create the label, or update it if it exists, with the colour and the description of labels.sh.
 label() {
-  gh api "repos/{owner}/{repo}/labels" -f name="$1" -f color="$2" -f description="$3" >/dev/null 2>&1     || gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$2" -f description="$3" >/dev/null
+  local color description
+  read -r color description <<<"$(label_style "$1")"
+  gh api "repos/{owner}/{repo}/labels" -f name="$1" -f color="$color" -f description="$description" >/dev/null 2>&1 \
+    || gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$color" -f description="$description" >/dev/null
 }
-label factory:ready 0E8A16 "Shaped and ready to build"
-label factory:in-progress FBCA04 "An agent is building this"
-label factory:review 1D76DB "PR open, awaiting verification or the gate"
-label factory:needs-human D93F0B "Stopped: the owner needs to decide"
-label factory:flagged C5DEF5 "Merged into a milestone; check it at the milestone review"
-label factory:needs-refinement 5319E7 "Waiting for /shape: not for builders"
-label factory:no-lock BFD4F2 "Changes only prose: no locked tests, so the gate shows it to the owner"
-label factory:refactor D4C5F9 "Changes structure and no behaviour: no lock of its own"
-label type:bug D73A4A "Breaks behaviour the owner approved"
-label risk:low C2E0C6 "Tests can prove it and mistakes are cheap"
-label risk:high B60205 "Always needs the owner"
+for name in factory:ready factory:in-progress factory:review factory:needs-human factory:flagged \
+  factory:needs-refinement factory:no-lock factory:refactor type:bug risk:low risk:high; do
+  label "$name"
+done
 echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github, REVIEW.md, the docs and CLAUDE.md."
