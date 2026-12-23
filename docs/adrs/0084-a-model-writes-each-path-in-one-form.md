@@ -14,12 +14,12 @@ Two models on TLC 1.7.4 showed why. They hold the same words and differ in one o
 - The runner refuses each other model, and names each operator that breaks the form.
 - The guide on how to write a model gives the form.
 
-This replaces an earlier decision of the owner on issue #611. That decision accepted a wrong `holds` for a path that never runs, whose name is joined from parts, and that a path that ran uses or holds.
+This replaces an earlier decision of the owner on issue #611. That decision accepted a wrong `holds` for one kind of path that never runs. The model joins the name of such a path from parts, and a path that ran uses it or is part of it.
 
 ## Options rejected
 
-- **Accept each way to write a name, and refuse a model when a word leaves a doubt:** the wrong `holds` that the earlier decision accepted would stay. The runner would also keep a long search through the text.
-- **Follow each word through the model to `path`:** the last three verdicts each found a form that such a rule read wrongly.
+- **Accept each way to write a name, and refuse a model when a word leaves a doubt.** The wrong `holds` that the earlier decision accepted would stay. The runner would also keep a long search through the text.
+- **Follow each word through the model to `path`.** The last three verdicts each found a form that such a rule read wrongly.
 
 ## Consequences
 
