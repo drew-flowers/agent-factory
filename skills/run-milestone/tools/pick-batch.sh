@@ -20,11 +20,18 @@
 # "[". A section ends at the next heading of level 1 or 2, and lines in a fenced code block don't count.
 # <P> is FACTORY_PARALLEL when it is a whole number of 1 or more, else PARALLEL in .factory/config in the current
 # directory when it is one, else 1. A value it ignores, it names on standard error with the value it used.
+# It collects facts, one a line, tab-separated, for each open issue of the milestone, where each flag is 1 or 0:
+#   I <N> <needs-human> <resume> <ready> <bug> <number of Touches entries>
+#   D <N> <K>          for each issue <K> that <N> depends on
+#   T <N> <prefix>     for each Touches entry: its part before *, ? or [
+# Then the statuses: S <N> wait | decided <E> | approval <PR> <state>, for each open issue with factory:needs-human,
+# and X <K> closed | open | wait for each dependency that isn't an open issue of the milestone.
 #   exit 0  it printed the lines
 #   exit 1  bad arguments; it prints its usage
 #   exit 2  a call to GitHub failed; it names the call, and prints no line
 # Run it in the repo's clone. Runs on macOS's bash 3.2.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/github-read.sh"
 M="${1:-}"
 [ $# = 1 ] && [[ "$M" =~ ^[1-9][0-9]*$ ]] || { echo "usage: pick-batch.sh <milestone number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
@@ -53,24 +60,7 @@ ignored() { printf "pick-batch.sh: ignored %s, which isn't a whole number of 1 o
 [ -z "$bad_env" ] || ignored "FACTORY_PARALLEL='$FACTORY_PARALLEL'"
 [ -z "$bad_config" ] || ignored "PARALLEL='$config' in .factory/config"
 
-# get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.
-get() {
-  gh api --paginate "$1" --jq "$2" || { echo "pick-batch.sh: GitHub call failed: GET $1" >&2; return 2; }
-}
-
-# The facts of each open issue of the milestone, tab-separated:
-#   I <N> <needs-human> <resume> <ready> <bug> <Touches entries>   each flag 1 or 0
-#   D <N> <K>                                                      for each issue <K> that <N> depends on
-#   T <N> <prefix>                                                 for each Touches entry: its part before *, ? or [
-facts="$(get "$R/issues?milestone=$M&state=open&per_page=100" 'def lines: (. // "") | split("\n") | map(sub("\r$"; ""));
-  def section($name): reduce lines[] as $l ({in: false, fence: null, out: []};
-      ([$l | capture("^ {0,3}(?<f>```|~~~)") | .f] | first) as $f
-      | if .fence != null then (if $f == .fence then .fence = null else . end)
-        elif $f != null then .fence = $f
-        elif ($l | test("^ {0,3}#{1,2}([ \t]|$)")) then .in = ($l | test("^ {0,3}##[ \t]+" + $name + "[ \t#]*$"; "i"))
-        elif .in then .out += [$l]
-        else . end)
-    | .out;
+facts="$(get "$R/issues?milestone=$M&state=open&per_page=100" "$(section_def)"'
   def flag($names): if any(.[]; . as $x | $names | index([$x]) != null) then 1 else 0 end;
   .[] | select(.pull_request | not) | .number as $n | [.labels[].name] as $l
   | [.body | section("touches")[] | scan("`([^`]+)`") | .[0] | gsub("[\t\r\n]"; " ") | sub("[*?\\[].*$"; "")] as $t
@@ -94,8 +84,6 @@ status() {
 
 open_issues="$(awk -F '\t' '$1 == "I" {print $2}' <<<"$facts" | sort -n -u)"
 
-# The status of each issue: S <N> wait | decided <E> | approval <PR> <state>, for each open issue with
-# factory:needs-human, and X <K> closed | open | wait for each dependency that isn't an open issue of the milestone.
 more=""
 for n in $(awk -F '\t' '$1 == "I" && $3 == 1 {print $2}' <<<"$facts"); do
   s="$(status "$n")" || exit 2

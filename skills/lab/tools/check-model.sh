@@ -19,7 +19,7 @@
 # Exit 0 when each promise holds, 1 when one breaks, and 2, with the cause on stderr and no line on stdout, when
 # it can't say. A search must be complete: TLC's exit code and its "No error has been found" don't count.
 # A path that never runs is such a cause, and so is a model that breaks the form.
-# It downloads TLC 1.7.4 into ${XDG_CACHE_HOME:-$HOME/.cache}/agent-factory/ on first use.
+# fetch-tlc.sh downloads TLC 1.7.4 on first use. model-form.awk reads the form of the modules.
 # FACTORY_MODEL_SECONDS, a whole number above 0, is the time limit of each search. Unset or empty, it's 60.
 # It searches the whole model once, for its first state and the paths that run, then once for each promise, under
 # a CONSTRAINT of that promise, so that TLC checks a state that breaks it and goes no further from that state.
@@ -29,12 +29,24 @@
 set -u
 export LC_ALL=C
 
-URL=https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+here="$(CDPATH='' cd "$(dirname "$0")" && pwd)" || exit 2
+
+TLC_READERS='
+  function is_failure(code, severity) {
+    return (severity == 1 || severity == 2) && code != 2110 && code != 2107 && code != 2121
+  }
+  # path_of(line): whether the line of a state gives path a string. When it does, value is that string.
+  function path_of(line) {
+    if (line !~ /^(\/\\ )?path = ".*"$/) return 0
+    sub(/^[^"]*"/, "", line); sub(/"$/, "", line)
+    value = line
+    return 1
+  }
+'
 
 die() { printf 'check-model: %s\n' "$*" >&2; exit 2; }
 
-work="" download="" java_pid="" timer_pid=""
+work="" java_pid="" timer_pid=""
 
 # stop_search: kill the process group of the running TLC and that of its timer, if there are any.
 stop_search() {
@@ -50,7 +62,6 @@ stop_search() {
 clean_up() {
   stop_search
   [ -z "$work" ] || rm -rf "$work"
-  [ -z "$download" ] || rm -f "$download"
 }
 trap clean_up EXIT
 trap 'exit 130' INT
@@ -142,30 +153,7 @@ done <<< "$words"
 
 command -v java >/dev/null || die "there's no java on PATH, and TLC needs it"
 
-# sha256 <file>: print the file's SHA-256.
-sha256() {
-  local sum
-  if command -v sha256sum >/dev/null; then sum="$(sha256sum < "$1")"; else sum="$(shasum -a 256 < "$1")"; fi
-  printf '%s' "${sum%% *}"
-}
-
-[ -n "${XDG_CACHE_HOME:-${HOME:-}}" ] || die "HOME or XDG_CACHE_HOME must be set"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/agent-factory"
-[[ "$cache" == /* ]] || cache="$PWD/$cache"
-jar="$cache/tla2tools.jar"
-if [ -e "$jar" ]; then
-  if [ "$(sha256 "$jar")" != "$SHA256" ]; then
-    rm -f "$jar"
-    die "$jar didn't have the checksum of TLC 1.7.4, so it's removed: run again to download it"
-  fi
-else
-  mkdir -p "$cache" && download="$(mktemp "$cache/download.XXXXXX")" || die "can't write in $cache"
-  curl -fsSL -o "$download" "$URL" || die "can't download tla2tools.jar from $URL"
-  [ "$(sha256 "$download")" = "$SHA256" ] \
-    || die "the tla2tools.jar from $URL doesn't have the checksum of TLC 1.7.4, so it's removed"
-  mv "$download" "$jar" || die "can't write $jar"
-  download=""
-fi
+jar="$(bash "$here/fetch-tlc.sh")" || exit
 
 work="$(mktemp -d)" && mkdir "$work/tmp" || die "can't make a temporary folder"
 dir="$(dirname -- "$model")"
@@ -196,9 +184,9 @@ search() {
 # cause: what TLC printed about why it stopped: its lines outside any message, and its error messages but those of
 # a broken promise.
 cause() {
-  awk '
+  awk "$TLC_READERS"'
     /^@!@!@STARTMSG / { split($2, m, ":"); inside = 1
-      show = (m[2] == 1 || m[2] == 2) && m[1] != 2110 && m[1] != 2107 && m[1] != 2121; next }
+      show = is_failure(m[1], m[2]); next }
     /^@!@!@ENDMSG / { inside = 0; next }
     /^(Picked up|Parsing file|Semantic processing) / { next }
     !inside || show' "$work/out" | grep -v '^[[:space:]]*$' | head -n 30
@@ -206,146 +194,15 @@ cause() {
 
 # judge: exit 2 unless the last search was complete, with no error but a broken promise.
 judge() {
-  if [ "$code" != 0 ] && [ "$code" != 12 ] || ! awk '
+  if [ "$code" != 0 ] && [ "$code" != 12 ] || ! awk "$TLC_READERS"'
     /^@!@!@STARTMSG / { split($2, m, ":")
-      if ((m[2] == 1 || m[2] == 2) && m[1] != 2110 && m[1] != 2107 && m[1] != 2121) bad = 1 }
+      if (is_failure(m[1], m[2])) bad = 1 }
     /^[0-9]+ states generated, .* 0 states left on queue\./ { complete = 1 }
     END { exit (bad || !complete) }' "$work/out"; then
     printf 'check-model: TLC stopped before it finished a search of %s (exit %s):\n' "$model" "$code" >&2
     cause >&2
     exit 2
   fi
-}
-
-# model_form <file.tla>...: how the modules keep the form of a path, in tab-separated lines. The first one is the
-# model. Exit 1 if a file has no module.
-#   path <name>         the definition writes path' = "<name>"
-#   broken <name>       the definition or the statement, such as VARIABLES of <module>, breaks the form
-#   uses <name> <name>  the definition has the name of another one in it
-# A place in a LET belongs to the definition around it. The word path breaks the form in each place that
-# read_places doesn't list.
-model_form() {
-  awk '
-    function word(t) { return t ~ /^[A-Za-z0-9_]+$/ }
-    function add(t) { token[++count] = t; file_of[count] = files }
-    function read_line(rest,   at, t) {
-      if (ended) return
-      if (!modules) {
-        if (!match(rest, /----+[ \t]*MODULE/)) return
-        rest = substr(rest, RSTART)
-      }
-      while (rest != "") {
-        if (depth) {
-          at = match(rest, /\(\*|\*\)/)
-          if (!at) return
-          if (substr(rest, at, 1) == "(") depth++; else depth--
-          rest = substr(rest, at + 2)
-          continue
-        }
-        if (match(rest, /^[ \t\f\v]+/)) { rest = substr(rest, RLENGTH + 1); continue }
-        if (rest ~ /^\(\*/) { depth = 1; rest = substr(rest, 3); continue }
-        if (rest ~ /^\\\*/) return
-        if (rest ~ /^----+[ \t]*MODULE/) modules++
-        if (!match(rest, /^(----+|====+|"([^"\\]|\\.)*"|[A-Za-z0-9_]+|\\[A-Za-z]+)/) && !match(rest, symbols))
-          RLENGTH = 1
-        t = substr(rest, 1, RLENGTH)
-        rest = substr(rest, RLENGTH + 1)
-        sub(/^----+$/, "----", t); sub(/^====+$/, "====", t)
-        add(t == "\\land" ? "/\\" : t == "\\lor" ? "\\/" : t)
-        if (t == "====" && --modules <= 0) { ended = 1; return }
-      }
-    }
-    # name_before <i>: the place of the name of the definition that has its == at i, or of its last operand.
-    function name_before(i,   nested) {
-      if (token[--i] !~ /^[])]$/) return i
-      for (; i > 1; i--) {
-        if (token[i] ~ /^[])]$/) nested++
-        if (token[i] ~ /^[[(]$/ && --nested == 0) break
-      }
-      return i - 1
-    }
-    # find_owners: owner[i] is the definition or the statement that the token at i is in.
-    function find_owners(   i, lets, module, nested, name, head, starts) {
-      for (i = 1; i <= count; i++) {
-        if (token[i] == "LET") lets++
-        else if (token[i] == "IN") lets--
-        else if (lets) continue
-        else if (token[i] == "==") head[name_before(i)] = 1
-        else if (token[i] ~ statement || token[i] == "INSTANCE" && token[i - 1] != "==") starts[i] = 1
-      }
-      for (i = 1; i <= count; i++) {
-        if (token[i] ~ /^(----|====)$/) name = ""
-        if (token[i] == "MODULE") module[++nested] = token[i + 1]
-        if (i in head) {
-          name = (token[i - 1] ~ infix) ? token[i - 1] : token[i]
-          defined[name] = 1
-        }
-        else if (i in starts) name = token[i] " of " module[nested]
-        owner[i] = name
-        foreign[i] = (nested != 1 || file_of[i] != 1)
-        if (token[i] == "====") nested--
-      }
-    }
-    # ends_part <t>: a definition, or an operand that is a string, can end before the token t.
-    function ends_part(t) { return word(t) || t ~ /^(-[.]|----|====)$/ }
-    # is_subscript <i>: the part that starts at the token at i is a subscript, also in brackets, as in _(vars).
-    function is_subscript(i) {
-      if (token[i - 1] == "(") i--
-      return token[i - 1] ~ /^([WS]F)?_$/
-    }
-    # in_tuple <i>: the token at i is in a tuple of variables that is a subscript or a whole definition.
-    function in_tuple(i,   from, to) {
-      for (from = i; (token[from] in variable) || token[from] == ","; from--);
-      for (to = i; (token[to] in variable) || token[to] == ","; to++);
-      if (token[from] != "<<" || token[to] != ">>") return 0
-      if (is_subscript(from)) return 1
-      if (token[from - 1] != "==" || !ends_part(token[to + 1])) return 0
-      return tuple[token[from - 2]] = 1
-    }
-    function writes_name(i) {
-      return token[i + 1] == "\047" && token[i + 2] == "=" && token[i + 3] == "\"" owner[i] "\"" \
-        && (ends_part(token[i + 4]) || token[i + 4] ~ /^(\/\\|\\\/|=>|[]),}]|>>)$/ \
-          || token[i + 4] == "[" && token[i + 5] == "]")
-    }
-    function read_places(   i, j, t) {
-      for (i = 1; i <= count; i++) if (token[i] ~ /^VARIABLES?$/)
-        for (j = i + 1; j; j = (token[j + 1] == ",") ? j + 2 : 0) variable[token[j]] = listed[j] = 1
-      for (i = 1; i <= count; i++) {
-        t = token[i]
-        if (t == "\047" && (!(token[i - 1] in variable) || token[i - 2] ~ /^[!.]$/)) broken[owner[i]] = 1
-        if (t != "path") continue
-        if (foreign[i]) broken[owner[i]] = 1
-        else if (listed[i] || token[i + 1] ~ /^(=|#|\/=|\\in|\\notin)$/) continue
-        else if (writes_name(i)) path[owner[i]] = 1
-        else if (!is_subscript(i) && !in_tuple(i)) broken[owner[i]] = 1
-      }
-      for (i = 1; i <= count; i++) {
-        t = token[i]
-        if ((t in tuple) && token[i + 1] != "==" && !is_subscript(i)) broken[owner[i]] = 1
-        sub(/^([WS]F)?_/, "", t)
-        if ((t in defined) && owner[i] != "" && t != owner[i] && !((owner[i], t) in uses)) {
-          uses[owner[i], t] = 1
-          print "uses\t" owner[i] "\t" t
-        }
-      }
-    }
-    BEGIN {
-      statement = "^(THEOREM|LEMMA|PROPOSITION|COROLLARY|ASSUME|ASSUMPTION|AXIOM|VARIABLES?|CONSTANTS?|RECURSIVE)$"
-      doubled = "\\+\\+|--|\\*\\*|//|\\^\\^|%%|##|&&|\\|\\||[$][$]|[?][?]|!!|@@"
-      symbols = "^(/\\\\|\\\\/|==|=>|/=|<<|>>|[.][.]|-[.]|" doubled ")"
-      infix = "^(\\\\[A-Za-z]+|" doubled ")$"
-    }
-    FNR == 1 {
-      if (NR > 1 && !ended && !modules) failed = 1
-      add("----"); files++; depth = ended = modules = 0
-    }
-    { n = split($0, line, "\r"); for (i = 1; i <= n; i++) read_line(line[i]) }
-    END {
-      if (failed) exit 1
-      find_owners(); read_places()
-      for (name in path) print "path\t" name
-      for (name in broken) print "broken\t" name
-    }' "$@"
 }
 
 # path_faults: the faults of the paths in the last search, in tab-separated lines. Exit 1 if the output has no
@@ -364,8 +221,8 @@ path_faults() {
     [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
   done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
   [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
-  model_form "${files[@]}" > "$work/form" || return 1
-  awk -F'\t' '
+  awk -f "$here/model-form.awk" "${files[@]}" > "$work/form" || return 1
+  awk -F'\t' "$TLC_READERS"'
     FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
       split($0, m, /[ :]/); action = m[2]; if (action == 2202) covered = 1; next
     }
@@ -380,9 +237,7 @@ path_faults() {
       action = 0
     }
     FILENAME == ARGV[2] && /^State [0-9]+:/ { state = substr($0, 7) + 0 }
-    FILENAME == ARGV[2] && /^(\/\\ )?path = ".*"$/ {
-      sub(/^[^"]*"/, ""); sub(/"$/, ""); ran[$0] = 1; if (state <= firsts) first[$0] = 1
-    }
+    FILENAME == ARGV[2] && path_of($0) { ran[value] = 1; if (state <= firsts) first[value] = 1 }
     FILENAME != ARGV[3] { next }
     $1 == "path" { path[$2] = some = 1 }
     $1 == "broken" { broken[$2] = 1 }
@@ -405,7 +260,7 @@ path_faults() {
 # breaks <promise>: a line for each path that breaks the promise in the last search, with the steps of its first
 # break, which a search of one worker finds in the fewest steps. Exit 1 if a state of a break has no path.
 breaks() {
-  awk -v promise="$1" '
+  awk -v promise="$1" "$TLC_READERS"'
     function first() { if (!started++) print promise ": broken by the first state" }
     function flush(   i, steps) {
       if (!tracing) return
@@ -428,7 +283,7 @@ breaks() {
       }
       next
     }
-    code == 2217 && /^(\/\\ )?path = ".*"$/ { sub(/^[^"]*"/, ""); sub(/"$/, ""); step[states] = $0; named++ }
+    code == 2217 && path_of($0) { step[states] = value; named++ }
     END { flush(); exit unnamed }' "$work/out"
 }
 

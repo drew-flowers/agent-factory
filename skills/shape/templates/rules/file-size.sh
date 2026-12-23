@@ -6,48 +6,31 @@
 # Prints "<file>:<line>: <what's wrong>: <what to do instead>" for each file, where <line> is the first line over
 # the limit. Exits 0 when it finds nothing, 1 when it finds something, and 2 when a setting is wrong or it can't
 # read a file.
+# It sources source-files.sh from the folder above its own.
 # Runs on macOS's bash 3.2.
 #   file-size.sh <checkout>
 set -u
+here="$(CDPATH='' cd "$(dirname "$0")" && pwd)" || exit 2
 cd "${1:?usage: file-size.sh <checkout>}" || exit 2
 export LC_ALL=C
-config=.factory/config
-[ -e "$config" ] || exit 0
-[ -f "$config" ] && [ -r "$config" ] || { echo "$config: can't read it" >&2; exit 2; }
-unset SOURCE_FILES MAX_FILE_LINES
-set +u
-eval "$(sed $'s/\r$//' "$config")" || { echo "$config: the shell can't read it" >&2; exit 2; }
-set -u
+unset MAX_FILE_LINES
+. "$here/../source-files.sh" || exit 2
 [ -n "${MAX_FILE_LINES:-}" ] || exit 0
-
-# valid <setting> <regex>: exit 2, naming the setting, unless grep -E can read the regex. grep exits 2 when it
-# can't.
-valid() {
-  printf '' | grep -E -e "$2" >/dev/null 2>&1
-  [ $? -ne 2 ] || { echo "$config: grep -E can't read $1: $2" >&2; exit 2; }
-}
-
-[ -n "${SOURCE_FILES:-}" ] || { echo "$config: SOURCE_FILES is unset or empty: set it to a regex for the source files" >&2; exit 2; }
-valid SOURCE_FILES "$SOURCE_FILES"
+need_source_files
 max="${MAX_FILE_LINES#"${MAX_FILE_LINES%%[!0]*}"}"
 case "$MAX_FILE_LINES" in *[!0123456789]*) max="" ;; esac
-[ -n "$max" ] || { echo "$config: MAX_FILE_LINES must be a whole number of 1 or more, not: '$MAX_FILE_LINES'" >&2; exit 2; }
+[ -n "$max" ] || { echo ".factory/config: MAX_FILE_LINES must be a whole number of 1 or more, not: '$MAX_FILE_LINES'" >&2; exit 2; }
 [ ${#max} -le 9 ] || max=999999999
 
-git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git checkout: $PWD" >&2; exit 2; }
-files=()
-while IFS= read -r -d '' f; do files+=("$f"); done < <(git ls-files -z)
-[ ${#files[@]} -gt 0 ] || exit 0
-
 found=0
-while IFS= read -r k; do
-  f="${files[$((k - 1))]}"
-  [ -f "$f" ] || continue
-  [ -r "$f" ] || { echo "$f: can't read it" >&2; exit 2; }
-  lines="$(grep -ac '' < "$f")"
-  [ "$lines" -gt "$max" ] || continue
+# report <file>: print a line when the file is too long, and then set found to 1.
+report() {
+  local lines
+  lines="$(grep -ac '' < "$1")"
+  [ "$lines" -gt "$max" ] || return 0
   printf '%s:%s: %s lines, more than MAX_FILE_LINES=%s: split it into files that each do one job\n' \
-    "$f" "$((max + 1))" "$lines" "$max"
+    "$1" "$((max + 1))" "$lines" "$max"
   found=1
-done < <(for f in "${files[@]}"; do printf '%s\n' "${f//$'\n'/ }"; done | grep -anE -e "$SOURCE_FILES" | cut -d: -f1)
+}
+each_source_file report
 exit "$found"

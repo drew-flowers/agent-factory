@@ -11,7 +11,6 @@ set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Origin's branches, one full ref name a line. One listing answers every question that this script asks of origin.
 if ! heads="$(git ls-remote --heads origin)"; then
   echo "build-branch.sh: git ls-remote can't reach origin" >&2
   exit 2

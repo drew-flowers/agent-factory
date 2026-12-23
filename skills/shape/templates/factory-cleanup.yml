@@ -1,7 +1,6 @@
 # Runs when a PR closes, from the base branch's copy of this file. For a merged PR from an issue-<N>-... branch of
 # this repo, it deletes that branch, removes factory:review, factory:in-progress and factory:needs-human from issue
-# <N>, and closes issue <N> when the PR merged into a branch that isn't the default branch. For any merged PR, it
-# deletes the old branches acceptance/<N> and acceptance/<N>.<k> whose issue is closed. It never touches a tag.
+# <N>, and closes issue <N> when the PR merged into a branch that isn't the default branch. It never touches a tag.
 # Cloud sessions can't delete branches, so this workflow does.
 name: factory-cleanup
 on:
@@ -16,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Delete merged branches and old acceptance branches
+      - name: Delete the merged issue branch and tidy its issue
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -3,6 +3,9 @@
 # and while the gate says "CI still running" it waits with ci-wait.sh and runs the gate again. Then it says what to
 # do next, in a last line "LAND: <result>". Run it in the repo's clone, after the verifier's verdict. Its settings
 # are ci-wait.sh's. It never pushes, rebases or verifies: the result says which of those the builder does.
+# The gate refuses to run from a copy that isn't the trunk's, so it runs the trunk's own bytes. A repo whose trunk
+# holds no gate, such as a project that uses the plugin's, runs the gate beside this script. The gate's reasons are
+# the lines after "GATE: NOT READY", and a refusal of any other shape is one that it doesn't know.
 # Exit status, with the result and what the builder does:
 #   0  MERGED            the gate merged the PR, or had merged it already
 #   1  REFUSED           ci-wait.sh stopped for another reason, such as a bad setting, or the gate refused for a
@@ -29,8 +32,6 @@ tmp="$(mktemp -d)" || refuse "can't make a folder for the gate"
 trap 'rm -rf "$tmp"' EXIT
 log="$tmp/log"
 
-# The trunk's copy of the gate: it refuses to run from a copy that isn't the trunk's, so run the trunk's own bytes.
-# A repo whose trunk holds no gate, such as a project that uses the plugin's, runs the gate beside this script.
 gate="$tools/merge-gate.sh"
 trunk="$(bash "$tools/trunk.sh")" || refuse "can't find the trunk"
 git fetch -q --no-tags origin "+refs/heads/$trunk:refs/remotes/origin/$trunk" || refuse "can't fetch $trunk"
@@ -63,7 +64,6 @@ while :; do
     1) ;;
     *) result 1 REFUSED ;;
   esac
-  # The reasons are the lines after "GATE: NOT READY". Any other shape of refusal is one that land.sh doesn't know.
   reasons="$(awk '/^GATE: NOT READY$/ { on = 1; next } on && NF' "$log" | tr -d '\r')"
   [ -n "$reasons" ] || result 1 REFUSED
   if grep -q '^- CI still running: ' <<<"$reasons"; then wait_for_ci; continue; fi
