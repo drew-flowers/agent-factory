@@ -26,11 +26,15 @@ eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current)"
 [[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
+lock_subject="Add acceptance tests for #$n"; amend_subject="Amend acceptance tests for #$n"
 marker="$(git rev-parse --git-path "factory-amend-$n")"
 
+# issue_locks: read ref names on stdin, and print each one that is a lock tag of issue $n, without "refs/tags/" and
+# without "^{}".
+issue_locks() { sed -E 's#^refs/tags/##; s#\^\{\}$##' | grep -E "^acceptance/$n(\.[0-9]+)?$"; }
+
 remote="$(git ls-remote --tags origin)" || { echo "can't read origin's tags" >&2; exit 1; }
-locks="$(awk '{print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
-  | grep -E "^acceptance/$n(\.[0-9]+)?$" | sort -u || true)"
+locks="$(awk '{print $2}' <<<"$remote" | issue_locks | sort -u || true)"
 locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
 amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
 
@@ -159,15 +163,13 @@ undo_head() {
   echo "  git reset --soft HEAD^" >&2
   if origin_holds HEAD; then
     echo "Origin's branch holds that commit, so replace it there too:" >&2
-    echo "  git push --force-with-lease origin $branch" >&2
+    force_push_line
   fi
 }
 
 # undo_branch: print, to stderr, how to undo a first lock's commit that has code after it.
 undo_branch() {
-  echo "The tests are in a commit with code after it. Start the branch again from $base: keep the tests, lock" \
-    "them, and only then commit code." >&2
-  restart_push
+  restart_branch "The tests are in a commit with code after it. "
 }
 
 # fetch_base: set base to the branch that the issue's PR targets, milestone-<M> or the trunk, and fetch it.
@@ -184,7 +186,19 @@ fetch_base() {
 # again from the base.
 restart_push() {
   echo "Then replace the old branch on origin before you run lock-tests.sh again:" >&2
-  echo "  git push --force-with-lease origin $branch" >&2
+  force_push_line
+}
+
+# force_push_line: print, to stderr, the command that replaces the branch on origin.
+force_push_line() { echo "  git push --force-with-lease origin $branch" >&2; }
+
+# restart_branch <reason> [<from>]: print, to stderr, the reason, the instruction to start the branch again from
+# <from>, $base by default, and the push that replaces the old branch on origin. The instruction follows the reason
+# with nothing between them, so the reason ends with the space or the newline that parts them.
+restart_branch() {
+  printf '%sStart the branch again from %s: keep the tests, lock them, and only then commit code.\n' \
+    "$1" "${2:-$base}" >&2
+  restart_push
 }
 
 # first_on_base <commit>: the tests come before the code, so a first lock's commit is one commit on top
@@ -195,20 +209,26 @@ first_on_base() {
   fetch_base
   [ "$(git rev-list --count "$1" --not "refs/remotes/origin/$base")" != 0 ] || return 0
   git reset -q -- "$ACCEPTANCE_DIR"
-  echo "$branch has a commit that $base lacks, so its tests wouldn't come before the code." >&2
-  echo "Start the branch again from $base: keep the tests, lock them, and only then commit code." >&2
-  restart_push
+  restart_branch "$branch has a commit that $base lacks, so its tests wouldn't come before the code."$'\n'
   exit 1
 }
 
-# changed_tests <git diff arguments>...: set kept to the files in ACCEPTANCE_DIR that the diff modifies, deletes,
-# renames, or changes the mode or the type of: each change but an added file. One a line, indented. A renamed file
-# counts by its old name.
+# changed_tests <git diff arguments>...: set changed_earlier_tests to the files in ACCEPTANCE_DIR that the diff
+# modifies, deletes, renames, or changes the mode or the type of: each change but an added file. One a line,
+# indented. A renamed file counts by its old name.
 changed_tests() {
   local f
-  kept=""
-  while IFS= read -r -d '' f; do kept="$kept  $f"$'\n'; done \
+  changed_earlier_tests=""
+  while IFS= read -r -d '' f; do changed_earlier_tests="$changed_earlier_tests  $f"$'\n'; done \
     < <(git diff --no-renames --diff-filter=a --name-only -z "$@" -- ":(literal)$ACCEPTANCE_DIR")
+}
+
+# refuse_changed_earlier_tests <first line> [<next step>]: print, to stderr, the first line, the files in
+# $changed_earlier_tests, and that a first lock keeps each of them, with the next step after it on the same line.
+refuse_changed_earlier_tests() {
+  echo "$1" >&2
+  printf '%s' "$changed_earlier_tests" >&2
+  echo "Keep each of them as it is at $base: a first lock only adds tests.${2:-}" >&2
 }
 
 # only_tests <commit>: a first lock's commit only adds files in ACCEPTANCE_DIR. Exit 1, with nothing pushed or
@@ -220,21 +240,18 @@ only_tests() {
   git diff --quiet --no-renames "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR" || s=$?
   [ "$s" = 0 ] || [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
   changed_tests "$sha^" "$sha"
-  [ "$s" = 1 ] || [ -n "$kept" ] || return 0
+  [ "$s" = 1 ] || [ -n "$changed_earlier_tests" ] || return 0
   if [ "$s" = 1 ]; then
     while IFS= read -r -d '' f; do files+=("$f"); done \
       < <(git diff --no-renames --name-only -z "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR")
-    echo "$sha, the commit \"Add acceptance tests for #$n\", changes files outside $ACCEPTANCE_DIR:" >&2
+    echo "$sha, the commit \"$lock_subject\", changes files outside $ACCEPTANCE_DIR:" >&2
     printf '  %s\n' "${files[@]}" >&2
   fi
-  if [ -n "$kept" ]; then
-    echo "$sha, the commit \"Add acceptance tests for #$n\", changes files that are in $ACCEPTANCE_DIR at $base:" >&2
-    printf '%s' "$kept" >&2
-    echo "Keep each of them as it is at $base: a first lock only adds tests." >&2
+  if [ -n "$changed_earlier_tests" ]; then
+    refuse_changed_earlier_tests \
+      "$sha, the commit \"$lock_subject\", changes files that are in $ACCEPTANCE_DIR at $base:"
   fi
-  echo "A first lock may change only the tests, and only add them. Start the branch again from its base: keep" \
-    "the tests, lock them, and only then commit code." >&2
-  restart_push
+  restart_branch "A first lock may change only the tests, and only add them. " "its base"
   exit 1
 }
 
@@ -247,7 +264,7 @@ relock_after_code() {
   local first
   fetch_base
   first="$(git rev-list --reverse HEAD --not "refs/remotes/origin/$base" | head -n 1)"
-  [ -n "$first" ] && [ "$(git log -1 --format=%s "$first")" = "Add acceptance tests for #$n" ] || return 0
+  [ -n "$first" ] && [ "$(git log -1 --format=%s "$first")" = "$lock_subject" ] || return 0
   only_tests "$first"
   check_commit "$first" undo_branch
   origin_holds "$first" || git push -q origin "$branch"
@@ -271,12 +288,11 @@ git add -- "$ACCEPTANCE_DIR"
 if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
   subject="$(git log -1 --format=%s)"
   head_tagged=""
-  awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
-    | grep -qE "^acceptance/$n(\.[0-9]+)?$" && head_tagged=1
-  if [ -z "$head_tagged" ] && [ "$subject" = "Amend acceptance tests for #$n" ] && [ -n "$locked" ]; then
+  awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | issue_locks | grep -q . && head_tagged=1
+  if [ -z "$head_tagged" ] && [ "$subject" = "$amend_subject" ] && [ -n "$locked" ]; then
     check_commit "$(git rev-parse HEAD)" undo_head
     push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
-  elif [ -z "$head_tagged" ] && [ "$subject" = "Add acceptance tests for #$n" ] && [ -z "$locked" ]; then
+  elif [ -z "$head_tagged" ] && [ "$subject" = "$lock_subject" ] && [ -z "$locked" ]; then
     first_on_base HEAD^
     only_tests HEAD
     check_commit "$(git rev-parse HEAD)" undo_head
@@ -291,20 +307,19 @@ fi
 if [ -e "$marker" ]; then
   reason="$(clean_reason < "$marker")" || exit 1
   check_tests undo_nothing --cached
-  git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
+  git commit -q -m "$amend_subject" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$lock.$((amends + 1))" "$reason"
 fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
 first_on_base HEAD
 changed_tests --cached HEAD
-if [ -n "$kept" ]; then
+if [ -n "$changed_earlier_tests" ]; then
   git reset -q -- "$ACCEPTANCE_DIR"
-  echo "the tests to lock change files that are in $ACCEPTANCE_DIR at $base:" >&2
-  printf '%s' "$kept" >&2
-  echo "Keep each of them as it is at $base: a first lock only adds tests. Then run lock-tests.sh again." >&2
+  refuse_changed_earlier_tests "the tests to lock change files that are in $ACCEPTANCE_DIR at $base:" \
+    " Then run lock-tests.sh again."
   exit 1
 fi
 check_tests undo_nothing --cached
-git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
+git commit -q -m "$lock_subject" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"

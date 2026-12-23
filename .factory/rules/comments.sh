@@ -29,6 +29,7 @@ files=(
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/builder-model.sh
   skills/run-milestone/tools/counts.sh
+  skills/run-milestone/tools/file-counts.sh
   skills/run-milestone/tools/github-read.sh
   skills/run-milestone/tools/pick-batch.sh
   skills/run-milestone/tools/usage-part.sh

@@ -20,6 +20,9 @@ refuse() { echo "$SELF: $1" >&2; usage; }
 # whole <text>: whether <text> is a whole number from 1 to 999999999, with no sign, no zero in front and no space.
 whole() { [[ "$1" =~ ^[1-9][0-9]{0,8}$ ]]; }
 
+# check_number <text> <what>: refuse unless <text> is a whole number above 0.
+check_number() { whole "$1" || refuse "$2 must be a whole number above 0"; }
+
 # valid_file <file>: whether the file holds only UTF-8, and no NUL byte.
 valid_file() {
   iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 || return 1
@@ -32,14 +35,14 @@ valid_text() {
   valid_file "$TMP/text"
 }
 
-# title <text>: refuse unless <text> is a title: valid UTF-8, with something other than white space in it.
-title() {
+# check_title <text>: refuse unless <text> is a title: valid UTF-8, with something other than white space in it.
+check_title() {
   [[ "$1" =~ [^[:space:]] ]] || refuse "the title is empty"
   valid_text "$1" || refuse "the title isn't valid UTF-8"
 }
 
-# stdin_body: copy standard input to $TMP/body, and refuse unless it's a text that GitHub can hold.
-stdin_body() {
+# read_body: copy standard input to $TMP/body, and refuse unless it's a text that GitHub can hold.
+read_body() {
   cat > "$TMP/body" || { echo "$SELF: can't read standard input" >&2; exit 2; }
   valid_file "$TMP/body" || refuse "the body isn't valid UTF-8, or holds a NUL byte"
 }
