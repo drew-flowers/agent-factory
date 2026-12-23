@@ -285,46 +285,66 @@ finish() {
   return 1
 }
 
-if [ "$(q .merged)" = true ]; then
-  if [ -n "$n" ]; then
-    labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
-    if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
-      tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
-        || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
-      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || without_lock
-    fi
-    owner_rules
-    milestone_flags
-    [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
-    if [ "$DRY" != --dry-run ]; then finish || exit 1; fi
-  fi
-  echo "GATE: ALREADY MERGED"; exit 0
-fi
+# lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing. Reads $locks.
+lockref() {
+  if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null 2>&1; then echo "$locks/$1"; fi
+}
 
-[ "$(q .state)" = open ] || no "PR isn't open"
-[ "$(q .draft)" = false ] || no "PR is a draft"
-[ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
-git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
+# on_base: the first lock's parent is a commit of the base. Reads $base_lock.
+on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
 
-if [ -z "$n" ]; then
-  no "branch isn't named issue-<N>-..."
-else
+# change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
+change() {
+  local from
+  from="$(git merge-base "origin/$base" "$1")" || return 1
+  git diff --raw --no-renames --no-abbrev -z "$from" "$1"
+}
+
+# same_change <commit> <commit>: the two commits make the same change, and it isn't empty.
+same_change() {
+  local a b r=1
+  a="$(mktemp)"; b="$(mktemp)"
+  if change "$1" > "$a" && change "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
+  rm -f "$a" "$b"; return "$r"
+}
+
+# patch <commit>: print the id of the commit's patch against the base, with each changed file whole and white
+# space kept. Prints nothing and returns 2 if this git's patch-id refuses --verbatim, which
+# needs git 2.39 or later, and returns 1 for a patch with no id, such as an empty one.
+patch() {
+  local from b id ids="" whole=999999999
+  from="$(git merge-base "origin/$base" "$1")" || return 1
+  for b in '\001' '\002'; do
+    id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 2
+    [ -n "$id" ] || return 1
+    ids="$ids ${id%% *}"
+  done
+  printf '%s\n' "$ids"
+}
+
+# judge_shape: refuse unless the PR's body closes issue $n and its base is the branch that the issue belongs on. Sets
+# labels, the issue's labels.
+judge_shape() {
+  local m want
   q '.body // ""' | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
   labels="$(list "$R/issues/$n/labels" '.[].name')"
   m="$(gh api "$R/issues/$n" --jq '.milestone.number // empty')"
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
   [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
+}
 
+# read_locks: read origin's lock tags of issue $n. Sets locks, the prefix of the gate's refs for them, which the exit
+# of the script deletes; tag, the first lock's name; base_lock, its ref, or nothing; amends, the amendments' names,
+# oldest first; newest, the name of the newest lock, or "none"; and known, each name that a verdict can give, or
+# nothing for an issue with no lock. For an issue with no lock tag, it sets nolock or refactor, as without_lock does.
+read_locks() {
+  local run
   run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
   [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
   locks="refs/factory/locks/$run"
   trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
   git fetch -q --no-tags --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
     || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
-  # lockref <name>: origin's lock tag of that name, by the full name of the gate's ref for it, or nothing.
-  lockref() {
-    if git rev-parse -q --verify "$locks/$1^{commit}" >/dev/null 2>&1; then echo "$locks/$1"; fi
-  }
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
   amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
     | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
@@ -334,6 +354,11 @@ else
     without_lock
     [ -z "$nolock$refactor" ] || { newest=none; known=""; }
   fi
+}
+
+# judge_lock: judge the PR against the lock of issue $n, as read_locks sets it, or against the rules of an issue with
+# no lock. Sets held, the files of locked tests that the check must pass.
+judge_lock() {
   notcommit=""
   for t in $tag $amends; do
     if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
@@ -344,11 +369,9 @@ else
   elif [ -n "$nolock" ]; then
     accept=""; other=""
     while IFS= read -r -d '' f; do
-      case "$f" in
-        "${ACCEPTANCE_DIR%/}"/*) accept="$accept$f " ;;
-        *.md | "${EVALS_DIR%/}"/*) ;;
-        *) other="$other$f " ;;
-      esac
+      if in_acceptance "$f"; then accept="$accept$f "
+      else case "$f" in *.md | "${EVALS_DIR%/}"/*) ;; *) other="$other$f " ;; esac
+      fi
     done < <(git diff --no-renames --name-only -z "origin/$base...$head")
     [ -z "$accept" ] \
       || no "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
@@ -363,21 +386,6 @@ else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
     [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
-    # on_base: the first lock's parent is a commit of the base.
-    on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
-    # change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
-    change() {
-      local from
-      from="$(git merge-base "origin/$base" "$1")" || return 1
-      git diff --raw --no-renames --no-abbrev -z "$from" "$1"
-    }
-    # same_change <commit> <commit>: the two commits make the same change, and it isn't empty.
-    same_change() {
-      local a b r=1
-      a="$(mktemp)"; b="$(mktemp)"
-      if change "$1" > "$a" && change "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
-      rm -f "$a" "$b"; return "$r"
-    }
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
       no "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
@@ -400,20 +408,11 @@ else
       [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
+}
 
-  # patch <commit>: print the id of the commit's patch against the base, with each changed file whole and white
-  # space kept. Prints nothing and returns 2 if this git's patch-id refuses --verbatim, which
-  # needs git 2.39 or later, and returns 1 for a patch with no id, such as an empty one.
-  patch() {
-    local from b id ids="" whole=999999999
-    from="$(git merge-base "origin/$base" "$1")" || return 1
-    for b in '\001' '\002'; do
-      id="$(git diff -U"$whole" "$from" "$1" | LC_ALL=C tr '\000' "$b" | git patch-id --verbatim 2>/dev/null)" || return 2
-      [ -n "$id" ] || return 1
-      ids="$ids ${id%% *}"
-    done
-    printf '%s\n' "$ids"
-  }
+# judge_verdict: judge the verdict on the PR's head, against the locks that read_locks found.
+judge_verdict() {
+  local verdicts verdict judged now got v sha lock
   verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' \
     | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
@@ -443,6 +442,36 @@ else
   else
     no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
   fi
+}
+
+if [ "$(q .merged)" = true ]; then
+  if [ -n "$n" ]; then
+    labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
+    if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
+      tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
+        || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
+      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || without_lock
+    fi
+    owner_rules
+    milestone_flags
+    [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
+    if [ "$DRY" != --dry-run ]; then finish || exit 1; fi
+  fi
+  echo "GATE: ALREADY MERGED"; exit 0
+fi
+
+[ "$(q .state)" = open ] || no "PR isn't open"
+[ "$(q .draft)" = false ] || no "PR is a draft"
+[ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
+git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
+
+if [ -z "$n" ]; then
+  no "branch isn't named issue-<N>-..."
+else
+  judge_shape
+  read_locks
+  judge_lock
+  judge_verdict
 fi
 
 if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \

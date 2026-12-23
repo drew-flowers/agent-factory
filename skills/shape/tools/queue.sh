@@ -56,8 +56,8 @@ case "$cmd" in
     args+=("$@")
     [ "${#args[@]}" = 1 ] || usage
     case "$src" in run | probe | reading | owner) ;; *) refuse "--source must be run, probe, reading or owner" ;; esac
-    title "${args[0]}"
-    stdin_body
+    check_title "${args[0]}"
+    read_body
     if [ -s "$TMP/body" ] && [ "$(tail -c 1 "$TMP/body" | od -An -tx1 | tr -d ' ')" != 0a ]; then echo >> "$TMP/body"; fi
     echo "factory-source: $src" >> "$TMP/body"
     ensure_label "$LABEL"
@@ -74,9 +74,9 @@ case "$cmd" in
     ;;
   update | close)
     [ $# = 1 ] || usage
-    whole "$1" || refuse "the issue number must be a whole number above 0"
+    check_number "$1" "the issue number"
     n="$1"
-    if [ "$cmd" = update ]; then stdin_body; fi
+    if [ "$cmd" = update ]; then read_body; fi
     require_queue "$n"
     if [ "$cmd" = update ]; then
       call PATCH "$R/issues/$n" -F body=@- --silent < "$TMP/body" || exit 2
