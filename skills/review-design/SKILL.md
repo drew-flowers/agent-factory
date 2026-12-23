@@ -51,6 +51,8 @@ A finding holds these parts:
 
 A remark with no standard to quote isn't a finding: leave it out of the report.
 
+The section `## Domain model` of a spec gives each rule of the domain and its keeper, the one thing that makes sure the rule holds. Code that changes a state without the keeper of its rule breaks the line of the spec that names the keeper.
+
 A class that was divided too far breaks `solid-design`, so it is a finding. An interface with no second user and no stand-in is an example.
 
 One finding names one fix. When one fix settles several places, they are one finding, which gives each file and line.
