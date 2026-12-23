@@ -50,11 +50,16 @@ A model check is one type of experiment, with an experiment card. The model stay
 - A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. A line in the spec's `## Behaviour` names the model.
 - Each path is one named action of the model, and sets the variable `path` to its own name. TLC reports a state once, so without `path` it can hide a second path to the same state.
 - A model keeps one fixed form, so that the runner knows each path and can tell which paths ran:
-  - A path writes `path' = "<its own name>"` in its own definition, with the name as one word.
-  - Nothing else in the model gives `path` a next value. So a helper can't write the name for a path.
+  - Each path is a definition in the model's own file, outside any `LET`. No other module holds the word `path`.
+  - The word `path` stands only in these places. A comment or a string that holds it doesn't count.
+    - The list of variables.
+    - The write `path' = "<its own name>"`, in the definition of the path. The name is one word. The only operators that can follow it are `/\`, `\/` and `=>`, and `\land` and `\lor`, which mean the same as the first two. So a helper can't write the name for a path.
+    - Directly before `=`, `#`, `/=`, `\in` or `\notin`, without the mark `'`. Examples are the first state `path = "Init"` and a promise such as `path # "Idle"`.
+    - A definition that is only a tuple of variables, such as `vars == <<x, path>>`. The name `vars` then stands only as a subscript, such as in `[][Next]_vars`.
+    - A subscript, such as `_path` or `_<<x, path>>`.
   - The mark `'` comes only right after the name of a variable.
-  - An `INSTANCE ... WITH` doesn't rename `path`.
   - A first state gives `path` a value that isn't the name of a path, such as `"Init"`.
+- Each other place of `path` breaks the form, also one that only reads it, such as `log' = Append(log, path)`. The words around `path` can't show whether the model reads or writes it.
 
 See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md) and [ADR 0084](../adrs/0084-a-model-writes-each-path-in-one-form.md).
 
@@ -66,9 +71,10 @@ See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md) and [ADR 0084](../
   - TLC can't parse the model.
   - TLC doesn't finish a search in 60 seconds. `FACTORY_MODEL_SECONDS` in the environment sets another limit.
   - The model has no state.
-  - The model doesn't keep the fixed form. The error names each operator that breaks the form.
+  - The model doesn't keep the fixed form. The error names each definition or statement that breaks the form.
   - A path of the model never runs.
   - TLC stops with an error of its own, or the machine has no Java or no TLC.
+- These errors cover each model that an agent writes in good faith from the guide, with its mistakes. The runner makes no promise for a model that someone writes to hide a path.
 - The project's check and CI never run TLC. The tests of the runner use a fake `java`.
 
 See [ADR 0080](../adrs/0080-the-runner-judges-tlcs-output.md).
