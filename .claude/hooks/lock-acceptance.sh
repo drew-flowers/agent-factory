@@ -156,7 +156,7 @@ case "$file" in
     file="${file#"$top/"}"
     echo "Blocked: $file is a locked test. Tests in $ACCEPTANCE_DIR are locked for this issue ($tag), because its criteria can't change once work starts." >&2
     echo "If you were asked for different behaviour, that's a new issue: finish this one as specified and file the request as a factory:needs-refinement issue, as work-issue says." >&2
-    echo "If a test itself is wrong (it doesn't build, leaks, or misreads its criterion), unlock it with lock-tests.sh --amend \"<reason>\". If the criteria are wrong, escalate as work-issue step 7 says." >&2
+    echo "If a test itself is wrong (it doesn't build, leaks, or misreads its criterion), unlock it with lock-tests.sh --amend \"<reason>\". If a criterion is wrong, go to step 7 of work-issue, which says when to escalate." >&2
     exit 2 ;;
 esac
 exit 0
