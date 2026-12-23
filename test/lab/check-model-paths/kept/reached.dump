@@ -1,0 +1,75 @@
+State 1:
+/\ seen = <<>>
+/\ path = "Init"
+/\ x = 0
+
+State 2:
+/\ seen = <<>>
+/\ path = "Step"
+/\ x = 1
+
+State 3:
+/\ seen = <<>>
+/\ path = "Step"
+/\ x = 2
+
+State 4:
+/\ seen = <<>>
+/\ path = "Move"
+/\ x = 3
+
+State 5:
+/\ seen = <<>>
+/\ path = "Back"
+/\ x = 0
+
+State 6:
+/\ seen = <<>>
+/\ path = "Step"
+/\ x = 3
+
+State 7:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Turn"
+/\ x = 4
+
+State 8:
+/\ seen = <<>>
+/\ path = "Move"
+/\ x = 1
+
+State 9:
+/\ seen = <<>>
+/\ path = "Wait"
+/\ x = 2
+
+State 10:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Fall"
+/\ x = 2
+
+State 11:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Step"
+/\ x = 3
+
+State 12:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Move"
+/\ x = 1
+
+State 13:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Wait"
+/\ x = 2
+
+State 14:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Step"
+/\ x = 2
+
+State 15:
+/\ seen = <<"Next", "path' = \"Idle\"">>
+/\ path = "Move"
+/\ x = 3
+

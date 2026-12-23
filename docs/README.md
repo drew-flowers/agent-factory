@@ -42,7 +42,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0022. Take the owner's decision from a `factory-decision:` comment](adrs/0022-owner-decides-with-a-comment.md).
 - [0023. Make a rule an executable that the check runs](adrs/0023-rules-are-executables.md).
 - [0024. Take only the settings that change how the factory runs from the environment](adrs/0024-run-settings-from-the-environment.md).
-- [0025. Keep only interface comments and ADR pointers in the factory's scripts](adrs/0025-three-kinds-of-comment.md).
+- 0025. Keep only interface comments and ADR pointers in the factory's scripts. Linked in [Code standards](#code-standards).
 - [0026. Count the causes of failed verdicts, in place of a retrospective](adrs/0026-causes-and-counts.md).
 - [0027. Let tests that pin a skill's wording expire](adrs/0027-wording-pins-expire.md).
 - [0028. Start every design from its purpose](adrs/0028-designs-start-from-purpose.md).
@@ -51,7 +51,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0031. Measure a rule before removing it, and rank evidence from real runs first](adrs/0031-measure-a-rule-before-removing-it.md). Superseded.
 - [0032. Judge a change to prose by what it makes an agent do](adrs/0032-judge-prose-by-what-it-makes-an-agent-do.md). Superseded.
 - [0033. Name the principles that settle decisions](adrs/0033-name-the-principles-that-settle-decisions.md). Superseded.
-- [0034. Shipped files name nothing outside the plugin](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
+- 0034. Shipped files name nothing outside the plugin. Linked in [Code standards](#code-standards).
 - [0035. Make each principle a skill](adrs/0035-principles-are-skills.md).
 - [0036. Prove a skill change by a lazy reading, not by evals](adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 - [0037. Mark each promise with its upkeep and its evidence](adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
@@ -98,9 +98,9 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0078. Check a design with TLA+ inside `/shape`, and leave out Lean](adrs/0078-check-a-design-with-tla-inside-shape.md).
 - [0079. Keep a model beside its spec](adrs/0079-a-model-lives-beside-its-spec.md).
 - [0080. Let the runner judge TLC's output, and keep TLC out of the check](adrs/0080-the-runner-judges-tlcs-output.md).
-- [0081. The layout of the source](adrs/0081-the-layout-of-the-source.md).
-- [0082. What is data](adrs/0082-what-is-data.md).
-- [0083. No limit on the size of a file](adrs/0083-no-limit-on-the-size-of-a-file.md).
+- 0081. The layout of the source. Linked in [Code standards](#code-standards).
+- 0082. What is data. Linked in [Code standards](#code-standards).
+- 0083. No limit on the size of a file. Linked in [Code standards](#code-standards).
 - [0084. Write each path of a model in one form](adrs/0084-a-model-writes-each-path-in-one-form.md).
 
 ## Code standards

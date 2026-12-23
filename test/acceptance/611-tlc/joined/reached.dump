@@ -1,0 +1,20 @@
+State 1:
+/\ path = "Init"
+/\ status = "Idle"
+/\ x = 0
+
+State 2:
+/\ path = "LoadUser"
+/\ status = "Load"
+/\ x = 1
+
+State 3:
+/\ path = "LoadUser"
+/\ status = "Load"
+/\ x = 2
+
+State 4:
+/\ path = "LoadUser"
+/\ status = "Load"
+/\ x = 3
+
