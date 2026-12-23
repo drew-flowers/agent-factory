@@ -40,6 +40,10 @@ SUPPRESSIONS='shellcheck disable|noqa|eslint-disable|@ts-ignore|@ts-expect-error
 # COMMENT_LINE='^[[:space:]]*#'
 # MAX_FILE_LINES=
 
+# Files that setup.sh doesn't add, list as out of date or replace, such as a file of the factory that this project
+# changed on purpose: paths from the checkout's root, with white space between them. Only this file sets it.
+# KEEP_FILES='.factory/rules/comments.sh'
+
 # How many issues run-milestone builds at once, each in its own worktree. Above 1, /shape gives each
 # issue a "## Touches" section, and only issues whose Touches don't overlap are built together.
 PARALLEL=1
