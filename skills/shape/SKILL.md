@@ -183,10 +183,12 @@ A diagram of structure shows how the code is organised:
 
 - Group the main classes by folder. Each box holds a name and its one job. An arrow says which class uses which.
 - Put the data files in the diagram, with the class that reads each one.
-- Each keeper of a rule of the domain model that the design adds or changes is a main class. The diagram gives its job in plain words, and no name of a pattern.
+- Each keeper of a rule of the domain model that the design adds or changes is a main class. The diagram gives its job in plain words.
 - For a change to an existing structure, draw one diagram before and one after.
 - A diagram has at most 12 boxes. A larger design gets an overview, and one diagram for each part.
-- The names and the jobs follow the principle skills `solid-design` and `names-say-the-job`, and the project's code standards: each ADR that `## Code standards` of the docs index links, or the draft of step 4.
+- The structure follows the principle skills `solid-design` and `domain-patterns`. The names and the jobs follow the principle skills `solid-design` and `names-say-the-job`. The structure, the names and the jobs also follow the project's code standards: each ADR that `## Code standards` of the docs index links, or the draft of step 4.
+
+A diagram that the owner sees names no pattern.
 
 Sketch in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the queue issue and the specs. Mark gaps and inventions with `?`. A transition with no event or a state with no way out is a question for the owner. When the session has a tool that publishes a private page that the owner can comment on, offer the owner such a page for the design. The queue issue holds the design too, so the work goes on when the owner declines the page.
 
@@ -221,7 +223,7 @@ Only when a locked test expects a behaviour that this issue changes: each test's
 Only for a `risk:high` issue: the lines that [Risk labels](#risk-labels) asks for.
 ```
 
-**Structure** is the section of an issue that adds or changes a main class. It holds the issue's part of the structure that the owner agreed at gate 1: each main class that the issue adds or changes, its folder, its job and the data that it reads.
+**Structure** is the section of an issue that adds or changes a main class. It holds the issue's part of the structure that the owner agreed at gate 1: each main class that the issue adds or changes, its folder, its job and the data that it reads. It names the pattern of each class that has one, as the principle skill `domain-patterns` names it.
 
 **Touches** names each path or glob that the design changes for the issue, and each shared file that every change of this kind edits, such as a project file, a route table or a registry. Where the issue's `## Structure` puts a new file, **Touches** names its folder. `run-milestone` reads it to choose which issues it builds together. A wrong guess costs a rebuild, not a bad merge.
 
