@@ -45,7 +45,7 @@ The form refuses some usual TLA+. Write it this way instead:
 
 | refused | write |
 |---|---|
-| `UNCHANGED vars`, where `vars` holds `path`, such as in a step for "done" | `UNCHANGED <<x, y>>`, with each other variable that stays. A step that only says "done" needs no place in the model: the runner accepts a state in which no path can run. |
+| `UNCHANGED vars`, where `vars` holds `path`, such as in a step for "done" | `UNCHANGED <<x, y>>`, with each other variable that stays. A "done" step that stays in the model also writes `path'` with its own name, such as `path' = "Done"`. A step that only says "done" needs no place in the model: the runner accepts a state in which no path can run. |
 | A history such as `log' = Append(log, path)` | A history of the path's own name: `log' = Append(log, "Edit")` |
 | `path` on the right side of a comparison, as in `"Edit" = path` | `path = "Edit"` |
 | A tuple inside a tuple: `vars == <<in, path>>` with `in == <<x>>` | One flat tuple of variables: `vars == <<in, path>>` |
