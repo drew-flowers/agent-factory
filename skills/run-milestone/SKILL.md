@@ -191,7 +191,7 @@ Then, when no issue of the milestone is open, go on to [Finish the milestone](#f
 ## Finish the milestone
 
 1. Merge the trunk into the branch so the PR is current: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then push. If it conflicts, abort the merge, notify the owner and end the loop.
-2. Run the trunk's `.factory/check.sh` on the branch (`git show origin/<trunk>:.factory/check.sh > /tmp/check.sh && bash /tmp/check.sh .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
+2. Run the trunk's `.factory/check.sh` on the branch (`check="$(mktemp -d)/check.sh" && git show origin/<trunk>:.factory/check.sh > "$check" && bash "$check" .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
 3. Open the PR, or update its body if one is already open. Find an open one with `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=<trunk>&state=open" --jq '.[].number'`. Open it with `gh api "repos/{owner}/{repo}/pulls" -f base=<trunk> -f head=milestone-<M> -f title="Milestone: <title>" -F body=@<file>`, or update its body with `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -F body=@<file>`. The body:
 
    ```markdown
