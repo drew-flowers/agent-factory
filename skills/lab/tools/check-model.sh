@@ -224,6 +224,8 @@ model_form() {
   awk '
     function word(t) { return t ~ /^[A-Za-z0-9_]+$/ }
     function add(t) { token[++count] = t }
+    # symbol_of <t>: the symbol for "and" or "or" that is the same operator as the word t, or t itself.
+    function symbol_of(t) { return t == "\\land" ? "/\\" : t == "\\lor" ? "\\/" : t }
     function read_line(rest,   at) {
       if (ended) return
       if (!modules) {
@@ -246,7 +248,7 @@ model_form() {
         else if (match(rest, /^----+/)) add("----")
         else {
           if (!match(rest, /^("([^"\\]|\\.)*"|[A-Za-z0-9_]+|\\[A-Za-z]+)/) && !match(rest, symbols)) RLENGTH = 1
-          add(substr(rest, 1, RLENGTH))
+          add(symbol_of(substr(rest, 1, RLENGTH)))
         }
         rest = substr(rest, RLENGTH + 1)
       }
@@ -328,6 +330,7 @@ model_form() {
         if (token[j] ~ /^([])}]|>>)$/) nested++
         else if (token[j] ~ /^([[({]|<<)$/ && !nested--) break
       }
+      if (token[j] == "<<" && token[call_end(i + 1)] == ">>" && token[call_end(i + 1) + 1] == "=") return 0
       if (token[j] != "(") return j > d
       return word(token[j - 1]) && token[j - 1] !~ /^(IF|THEN|ELSE|CASE|IN|UNCHANGED|ENABLED)$/ \
         && !(token[j - 1] in defined) && !is_param(d, token[j - 1])

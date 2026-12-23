@@ -40,110 +40,170 @@ State 8:
 
 State 9:
 /\ seen = <<>>
+/\ path = "Wait"
+/\ x = 2
+
+State 10:
+/\ seen = <<>>
 /\ path = "Leap"
 /\ x = 4
 
-State 10:
+State 11:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
 /\ path = "Turn"
 /\ x = 4
 
-State 11:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
-/\ path = "Fall"
-/\ x = 2
-
 State 12:
-/\ seen = <<>>
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
 /\ path = "Fall"
 /\ x = 2
 
 State 13:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Turn"
+/\ x = 4
+
+State 14:
+/\ seen = <<>>
+/\ path = "Fall"
+/\ x = 2
+
+State 15:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
 /\ path = "Fall"
 /\ x = 2
 
-State 14:
+State 16:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
 /\ path = "Step"
 /\ x = 3
 
-State 15:
+State 17:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Turn"
 /\ x = 4
 
-State 16:
+State 18:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
 /\ path = "Move"
 /\ x = 1
-
-State 17:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
-/\ path = "Leap"
-/\ x = 4
-
-State 18:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
-/\ path = "Step"
-/\ x = 3
 
 State 19:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
-/\ path = "Move"
-/\ x = 1
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
+/\ path = "Wait"
+/\ x = 2
 
 State 20:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
 /\ path = "Leap"
 /\ x = 4
 
 State 21:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
 /\ path = "Fall"
 /\ x = 2
 
 State 22:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
 /\ path = "Step"
-/\ x = 2
+/\ x = 3
 
 State 23:
-/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
 /\ path = "Move"
-/\ x = 3
+/\ x = 1
 
 State 24:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
-/\ path = "Step"
+/\ path = "Wait"
 /\ x = 2
 
 State 25:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
+/\ path = "Leap"
+/\ x = 4
+
+State 26:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
+/\ path = "Fall"
+/\ x = 2
+
+State 27:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
+/\ path = "Step"
+/\ x = 2
+
+State 28:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Step">>
 /\ path = "Move"
 /\ x = 3
 
-State 26:
+State 29:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Step"
+/\ x = 3
+
+State 30:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Move"
+/\ x = 1
+
+State 31:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Wait"
+/\ x = 2
+
+State 32:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Leap"
+/\ x = 4
+
+State 33:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
+/\ path = "Step"
+/\ x = 2
+
+State 34:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Move">>
+/\ path = "Move"
+/\ x = 3
+
+State 35:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Step"
 /\ x = 3
 
-State 27:
+State 36:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Move"
 /\ x = 1
 
-State 28:
+State 37:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
+/\ path = "Wait"
+/\ x = 2
+
+State 38:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Leap"
 /\ x = 4
 
-State 29:
+State 39:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Step"
+/\ x = 2
+
+State 40:
+/\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Wait">>
+/\ path = "Move"
+/\ x = 3
+
+State 41:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Step"
 /\ x = 2
 
-State 30:
+State 42:
 /\ seen = <<"Next", "Turn", "path' = \"Idle\"", "Fall">>
 /\ path = "Move"
 /\ x = 3

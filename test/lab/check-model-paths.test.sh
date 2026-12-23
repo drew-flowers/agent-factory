@@ -18,7 +18,7 @@ names empty 'never run' StepN
 
 # Each way to break the form, and each operator that uses one. Ran breaks it too, but a state has its name.
 names broken 'break the form' "Alone, Below, Boxed, Constant, Ended, Foreign, Give, Given, Go, Helped, Infix, \
-Joined, Kept, Listed, Local, Mark, Marked, Member, Named, Next, One, Other, Parens, Return, Tight, Tuple, Twin, Two, go"
+Joined, Kept, Listed, Local, Mark, Marked, Member, Named, Next, One, Other, Paired, Parens, Return, Tight, Tuple, Twin, Two, go"
 
 # Each operator that breaks the form has a state with its name, so they are named all the same.
 names ran 'break the form' 'LoadUser, Next'

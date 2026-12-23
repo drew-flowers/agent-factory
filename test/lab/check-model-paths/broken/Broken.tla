@@ -27,6 +27,7 @@ Infix == x > 50 /\ x' = 9 /\ path' ++ "Infix"
 Constant == x > 50 /\ x' = 9 /\ Op(path', "Constant")
 Parens == x > 50 /\ x' = 9 /\ (path)' = "Parens"
 Tuple == x > 50 /\ both' = <<9, "Tuple">>
+Paired == x > 50 /\ <<x', path'>> = <<9, "Paired">>
 Alone == x > 50 /\ x' = 9 /\ UNCHANGED path
 Listed == x > 50 /\ UNCHANGED <<x, path>>
 Named == x > 50 /\ UNCHANGED again
@@ -39,7 +40,7 @@ Two == LET Twin == x > 60 /\ x' = 9 /\ path' = "Twin" IN Twin
 Tight==x>50/\x'=9/\path'="Ti"\o"ght"
 Clean == x < 3 /\ Step
 Below == Clean \/ Ran \/ Helped \/ Joined \/ Ended \/ Member \/ Foreign \/ Marked \/ Given \/ Infix \/ Constant
-  \/ Parens \/ Tuple \/ Alone \/ Listed \/ Named \/ Kept \/ Boxed \/ Local \/ One \/ Two \/ Return \/ Tight
+  \/ Parens \/ Tuple \/ Paired \/ Alone \/ Listed \/ Named \/ Kept \/ Boxed \/ Local \/ One \/ Two \/ Return \/ Tight
   \/ Other!Renamed \/ Of(path)!Renamed
 Next == x < 100 /\ Below
 Small == x < 5
