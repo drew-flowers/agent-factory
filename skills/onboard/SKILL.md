@@ -41,7 +41,7 @@ Each run does parts 1 and 2. How the run started decides which of parts 3 to 5 i
    2. An open PR whose branch starts with `onboard-`: `gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" --jq '.[] | select(.head.ref | startswith("onboard-")) | .head.ref'`.
 
    With neither, the branch is new: `onboard-<the output of date -u +%Y%m%d%H%M%S>`.
-4. Work on that branch in a folder outside the clone, `<repo>` below. When `git worktree list` shows the branch, `<repo>` is its folder. Otherwise run `git worktree add --no-track -B <branch> "$(mktemp -d)/onboard" <start>`, where `<start>` is `origin/<branch>` when origin has the branch, and `origin/<trunk>` when it doesn't. To push the branch, run `git -C <repo> push origin <branch>`. Each file of the project that this skill names, such as `.factory/config` and the docs, is the one in `<repo>`.
+4. Work on that branch in a folder outside the clone, `<repo>` below. Run `git worktree prune`, which forgets each worktree whose folder is gone. When `git worktree list` then shows the branch, `<repo>` is its folder. Otherwise run `git worktree add --no-track -B <branch> "$(mktemp -d)/onboard" <start>`, where `<start>` is `origin/<branch>` when origin has the branch, and `origin/<trunk>` when it doesn't. To push the branch, run `git -C <repo> push origin <branch>`. Each file of the project that this skill names, such as `.factory/config` and the docs, is the one in `<repo>`.
 
 When the PR of the branch is already merged, commit nothing more: get the choice for each break that has none, then do items 4 and 5 of [The PR](#the-pr).
 
@@ -124,6 +124,6 @@ The verifier reads the docs too, so a doc of this PR can change what judges an i
 
    The body says what each part added, and lists each break that the owner gave to `/bug`.
 4. Close the queue issue, when the PR is open and each break has a choice: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh close <N>`.
-5. Give the owner the PR, and ask them to merge it. The owner merges it, and you don't. Wait until they say that they did, and check it: `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .merged` prints `true`. Then invoke the `bug` skill for each break that the owner gave to `/bug`, with the file, the line and the rule.
+5. Give the owner the PR, and ask them to merge it. The owner merges it, and you don't. Wait until they say that they did, and check it: `gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .merged` prints `true`. Then run `git switch <trunk> && git pull` in the clone, so that its files are those of the merged PR. Then invoke the `bug` skill for each break that the owner gave to `/bug`, with the file, the line and the rule.
 
 A skill that invoked you goes on after this merge.

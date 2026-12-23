@@ -16,7 +16,7 @@ Request: $ARGUMENTS
 
 `/shape` does the work of one design. The work that is about the whole project is the `onboard` skill's: the factory's files, the check and the first code standards, terms and domain model.
 
-- **The repo has no `.factory/config`:** it has no factory. Ask the owner whether to run `/onboard`, and wait for their answer. On a yes, invoke the `onboard` skill, and do nothing else until the owner merges its PR. Then run `git fetch origin`, and start the workflow from the trunk. On a no, end here.
+- **The repo has no `.factory/config`:** it has no factory. Ask the owner whether to run `/onboard`, and wait for their answer. On a yes, invoke the `onboard` skill, and do nothing else until the owner merges its PR. Then start the workflow from the trunk. On a no, end here.
 - **The repo has a `.factory/config`:** run `bash ${CLAUDE_SKILL_DIR}/tools/setup.sh --check <repo>`, which changes nothing. When it prints a line, say in one line that `/onboard` can refresh the factory's files, ask nothing about it, and go on. When it exits 2, give the owner the reason that it printed in one line, and go on.
 
 The trunk is the branch the factory merges work into. `bash ${CLAUDE_SKILL_DIR}/../work-issue/tools/trunk.sh` prints its name, `<trunk>` below.
@@ -93,7 +93,7 @@ The request can be anything from one small change to a whole project or a brain 
      - **The terms and the domain model:** the project has code, and `## Domain model` of the index is missing, empty or the template's text.
 
      Make one offer, which lists each part that the project lacks, and wait for the answer. The owner accepts or declines each part. Record the answer in the queue issue's body, and offer a part once.
-     - **The owner accepts a part:** invoke the `onboard` skill with `accepted: <parts>; declined: <parts>`, where a part is `code standards` or `domain model`. The design goes on after the owner merges the PR of `/onboard`. Then run `git fetch origin`. When a milestone branch is open, merge the trunk into it, as step 8 says, so that the design reads the docs that `/onboard` wrote.
+     - **The owner accepts a part:** invoke the `onboard` skill with `accepted: <parts>; declined: <parts>`, where a part is `code standards` or `domain model`. The design goes on after the owner merges the PR of `/onboard`. When a milestone branch is open, merge the trunk into it, as step 8 says, so that the design reads the docs that `/onboard` wrote.
      - **The owner declines every part:** the design goes on at once, and step 6 records each declined part.
    - **Propose the terms** with the design. A term is a word of the product and its meaning. Draft a line for each new or changed term, in the form that `## Terms` of `${CLAUDE_SKILL_DIR}/templates/docs-README.md` gives, and mark each guess `(agent)`. Keep the lines in the queue issue's body, with the working design. The owner approves them with the design, at gate 1. In a small change, draft the lines at step 7, list them with the assumptions, and the owner approves them at gate 2.
    - **Draft the domain model** of what the design changes, before the structure, when the design adds or changes a thing with states, or a rule that covers several things. Each other design gets no model. The model says what is true of the product, not how the code does it. For each main thing, it gives the states, what changes them and what the thing refuses. For each rule, it gives the keeper: the one thing that makes sure the rule holds. For example, a loan is open or closed, a return closes it, and it refuses a second return. The rule "A copy has one open loan at most" has the copy as its keeper. Show the owner each line of the model that the design adds or changes, in plain words, with each guess marked `(agent)`, and name no pattern. Wait for the owner's corrections before you show a structure. Keep the model in the queue issue's body, with the working design. The owner approves it with the design, at gate 1.
@@ -198,7 +198,7 @@ A diagram of structure shows how the code is organised:
 - Each keeper of a rule of the domain model that the design adds or changes is a main class. The diagram gives its job in plain words.
 - For a change to an existing structure, draw one diagram before and one after.
 - A diagram has at most 12 boxes. A larger design gets an overview, and one diagram for each part.
-- The structure follows the principle skills `solid-design` and `domain-patterns`. The names and the jobs follow the principle skills `solid-design` and `names-say-the-job`. The structure, the names and the jobs also follow the project's code standards: each ADR that `## Code standards` of the docs index links, or the draft of step 4.
+- The structure follows the principle skills `solid-design` and `domain-patterns`. The names and the jobs follow the principle skills `solid-design` and `names-say-the-job`. The structure, the names and the jobs also follow the project's code standards: each ADR that `## Code standards` of the docs index links.
 
 A diagram that the owner sees names no pattern.
 
