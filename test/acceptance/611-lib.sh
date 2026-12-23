@@ -5,7 +5,8 @@
 # CONSTRAINT <promise>, and <promise>.all.out the same search that doesn't stop there. <name>.rc holds TLC's exit
 # code when it isn't 0. Like TLC, the fake answers from the config it gets: it reports only the first INVARIANT, it
 # stops at a break only under CONSTRAINT, and it reports a deadlock unless -deadlock or CHECK_DEADLOCK FALSE turns
-# that off. It writes TLC's metadata folder, where a real run writes it.
+# that off. It writes TLC's metadata folder, where a real run writes it, and for -dump the states in reached.dump,
+# when the scenario has that recording.
 # The cache's jar is the text GOOD-JAR, and fake sha256sum and shasum give it the checksum of TLC 1.7.4.
 # run_timed stands in for the time: no test waits for the runner's limit.
 # shellcheck shell=bash
@@ -40,11 +41,12 @@ fail() {
 cat > "$BIN/java" <<'FAKE'
 #!/usr/bin/env bash
 echo "java $*" >> "$FAKE_LOG"
-cfg=""; meta=""; mod=""; deadlock=check
+cfg=""; meta=""; mod=""; dump=""; deadlock=check
 while [ $# -gt 0 ]; do
   case "$1" in
     -config) cfg="$2"; shift ;;
     -metadir) meta="$2"; shift ;;
+    -dump) dump="$2"; shift ;;
     -deadlock) deadlock=off ;;
     -cp | -jar | -coverage | -workers) shift ;;
     -*) ;;
@@ -75,6 +77,7 @@ esac
 if [ -n "$promise" ] && ! grep -qx "con $promise" <<<"$words"; then name="$promise.all"; fi
 if [ "$deadlock" = check ] && [ -f "$FAKE_TLC/deadlock.out" ]; then name=deadlock; fi
 if [ "$name" = whole ] && [ -n "${FAKE_WHOLE:-}" ]; then name="$FAKE_WHOLE"; fi
+if [ -n "$dump" ] && [ -f "$FAKE_TLC/reached.dump" ]; then cp "$FAKE_TLC/reached.dump" "${dump%.dump}.dump"; fi
 cat "$FAKE_TLC/$name.out" || exit 1
 [ ! -f "$FAKE_TLC/$name.rc" ] || exit "$(cat "$FAKE_TLC/$name.rc")"
 FAKE
