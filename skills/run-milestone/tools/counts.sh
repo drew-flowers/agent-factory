@@ -10,11 +10,8 @@
 #   - one column for each cause: the "factory-cause:" lines in fail verdict comments. A cause that isn't criterion,
 #     test, check, code or tooling counts as other.
 # A line counts only from its first byte, and a CR at its end is dropped.
-# Below the table, a line for each cause other than code or other that two or more issues share. With --file, each
-# such cause gets a queue issue, labelled factory:needs-refinement, whose title names the cause and the milestone
-# and whose body links each fail verdict comment with that cause. The body's line "factory-source: run" gives the
-# issue's source, as queue.sh reads it. A cause that already has one, open or closed, from an earlier run, gets no
-# second: the body's last line, "factory-counts: <cause> milestone <M>", marks it.
+# Below the table, a line for each cause other than code or other that two or more issues share. With --file,
+# file-counts.sh, beside this script, files their queue issues, as its header says, and the line names its issue.
 # Then, for each cause other than code or other that a fail verdict names in two or more of the last 3 milestones, the
 # milestone and the 2 before it, those from milestone 1 on, a line "- <cause>: milestones <numbers>: <URLs>", with the
 # numbers of those milestones in order and a URL for each fail verdict comment with the cause in them. It files no
@@ -38,11 +35,8 @@
 #     "factory-decision:" and holds no principle's name, as the line above reads one. Below it, if N is above 0, a list
 #     item for each such decision: its issue, its quote, its comment's URL and the quote of the escalation that it
 #     answers, or "no escalation", in order of issue number, then in the order of the comments. The escalation that a
-#     decision answers is the newest escalation before it on its issue. With --file, the decisions get one queue issue,
-#     labelled factory:needs-refinement, whose title names the milestone and whose body quotes each decision with its
-#     URL and the quote of the escalation that it answers. It says that a principle or a rule needs two decisions of one
-#     kind, and a fix for tooling needs one. Its body has the line "factory-source: run". A milestone that already has
-#     one, open or closed, gets no second: the body's last line, "factory-counts: decisions milestone <M>", marks it.
+#     decision answers is the newest escalation before it on its issue. With --file, file-counts.sh files
+#     one queue issue for them, as its header says.
 # Then a line "Narrowed criteria: <N>": the "factory-criterion-narrowed:" lines in the bodies of the PRs, open or
 # closed, of the milestone's issues' branches. Below it, a list item for each, in order of issue number, then of PR
 # number, then of the lines in the body: its issue, the text after the mark, and its PR's URL. A line counts only from
@@ -192,9 +186,9 @@ issue_facts() {
 # quote>", with the last two empty when no decision answers it. A decision names a principle when a line of it, other
 # than a "factory-considered:" line, holds the name of a principle, one of $names, as a whole word: no letter, digit,
 # "_" or "-" joins it at either end. For each decision that names none, "Q <issue> <k> <comment's URL> <its quote>
-# <the quote of the escalation that it answers, or nothing>", then "L <issue> <k> <line>" for each of its lines,
-# where k counts the issue's decisions from 1. Then "S <issue> 1" if the issue has an escalation and a decision that
-# names a principle.
+# <what it answers>", which is "answers: " and the quote of the escalation that it answers, or "no escalation". Then
+# "L <issue> <k> <line>" for each of its lines, where k counts the issue's decisions from 1. Then "S <issue> 1" if the
+# issue has an escalation and a decision that names a principle.
 decided() {
   NAMES="$names" awk -F '\t' -v n="$1" '
     BEGIN { k = split(ENVIRON["NAMES"], w, "\n") }
@@ -213,7 +207,7 @@ decided() {
       if (!open) return
       open = 0
       if (named) { settled = 1; return }
-      printf "Q\t%s\t%d\t%s\t%s\t%s\n", n, q, url, quote, asked
+      printf "Q\t%s\t%d\t%s\t%s\t%s\n", n, q, url, quote, (asked == "" ? "no escalation" : "answers: " asked)
       for (i = 1; i <= nl; i++) printf "L\t%s\t%d\t%s\n", n, q, line[i]
     }
     $1 == "x" { flush(); e++; xurl[e] = $2; xq[e] = $3; asked = $3; next }
@@ -265,56 +259,13 @@ $out
 done <<<"$issues"
 repeated="$(shared_causes <<<"$facts")"
 history="$(history_facts)" || exit 2
-answers='function answers(q) { return q == "" ? "no escalation" : "answers: " q }'
-decisions="$(awk -F '\t' "$answers"' $1 == "Q" {print "- #" $2 ": " $5 " (" $4 "), " answers($6)}' <<<"$facts")"
+decisions="$(awk -F '\t' '$1 == "Q" {print "- #" $2 ": " $5 " (" $4 "), " $6}' <<<"$facts")"
 escalations="$(awk -F '\t' '$1 == "X" {
   print "- #" $2 ": " $4 " (" $3 "), " ($5 == "" ? "no decision" : "answered: " $6 " (" $5 ")") }' <<<"$facts")"
 
-# file_queue_issue <title> <body>: create a queue issue, and print its number. On a failed call, it names the call
-# and returns 2.
-file_queue_issue() {
-  local path="$R/issues"
-  gh api "$path" -f title="$1" -f body="$2" -f 'labels[]=factory:needs-refinement' --jq .number \
-    || { echo "counts.sh: GitHub call failed: POST $path" >&2; return 2; }
-}
-
-queue=""
-decisions_queue=""
-if [ -n "$file" ] && { [ -n "$repeated" ] || [ -n "$decisions" ]; }; then
-  known="$(get "$R/issues?state=all&per_page=100" '.[] | (.body // "") | split("\n")[] | sub("\r$"; "")
-    | select(startswith("factory-counts: "))')" || exit 2
-fi
-if [ -n "$file" ] && [ -n "$repeated" ]; then
-  while IFS="$(printf '\t')" read -r cause list; do
-    mark="factory-counts: $cause milestone $M"
-    if grep -qxF -- "$mark" <<<"$known"; then continue; fi
-    links="$(awk -F '\t' -v c="$cause" '$1 == "C" && $3 == c && !seen[$4]++ {print "- #" $2 ": " $4}' <<<"$facts")"
-    body="Fail verdicts in milestone $M named the cause \`$cause\` in $list. A cause that comes up again can become a rule.
-
-$links
-
-factory-source: run
-$mark"
-    num="$(file_queue_issue "The cause $cause came up in more than one issue of milestone $M" "$body")" || exit 2
-    queue="$queue$cause	#$num
-"
-  done <<<"$repeated"
-fi
-mark="factory-counts: decisions milestone $M"
-if [ -n "$file" ] && [ -n "$decisions" ] && ! grep -qxF -- "$mark" <<<"$known"; then
-  quotes="$(awk -F '\t' "$answers"' $1 == "Q" { if (q++) print ""; print "- #" $2 ": " $4 ", " answers($6); print "" }
-    $1 == "L" { l = substr($0, length($1 FS $2 FS $3 FS) + 1); print (l == "" ? "  >" : "  > " l) }' <<<"$facts")"
-  body="These decisions of the owner in milestone $M name no principle. Each quote gives the first line of the \
-escalation that its decision answers. Decisions of one kind can become a principle, a rule or a fix for tooling. A \
-principle or a rule needs two decisions of one kind, and a fix for tooling needs one.
-
-$quotes
-
-factory-source: run
-$mark"
-  num="$(file_queue_issue "Decisions that no principle covers in milestone $M" "$body")" || exit 2
-  decisions_queue="#$num"
-fi
+filed=""
+if [ -n "$file" ]; then filed="$(bash "$here/file-counts.sh" "$M" "$repeated" <<<"$facts")" || exit 2; fi
+decisions_queue="$(awk -F '\t' '$1 == "decisions" {print $2}' <<<"$filed")"
 
 echo "## Counts"
 echo
@@ -342,7 +293,7 @@ awk -F '\t' -v causes="$CAUSES" -v issues="$numbers" '
 if [ -n "$repeated" ]; then
   echo
   while IFS="$(printf '\t')" read -r cause list; do
-    num="$(awk -F '\t' -v c="$cause" '$1 == c {print $2}' <<<"$queue")"
+    num="$(awk -F '\t' -v c="$cause" '$1 == c {print $2}' <<<"$filed")"
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi

@@ -150,7 +150,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The fake `gh` keeps carriage returns. (#437)
     - A first lock changes no file that is already in `ACCEPTANCE_DIR`. (#334)
     - The gate fetches a PR whose pull ref GitHub didn't create. (#268)
-    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of milestone 20.
+    Not: a rule for when `/shape` takes old findings (ADR 0053). A scheduled sweep, which is the Hygiene job of "Runs on a schedule".
 15. **Less of the owner's plan**: done when a milestone run uses less of the owner's Claude plan for each merged issue, with no more escalations for each issue than in milestones 12 to 14. The milestone PR shows the usage of each issue in tokens and in dollars at list prices. To try it, run the next milestone. Then compare its usage lines with milestones 12 to 14. Those used about $10 to $15 for each issue, and up to $24 for one turn of the coordinating session.
     Scope:
     - The coordinating session stays small. A builder builds each issue, a batch of one included. A fresh lander takes each PR through CI, the verifier and the gate, and reports one line. `/shape` tells the owner to start `/loop /run-milestone` in a new session. See [ADR 0054](adrs/0054-a-lander-takes-each-pr-to-the-gate.md).
@@ -185,7 +185,14 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The runner. See ADRs [0080](adrs/0080-the-runner-judges-tlcs-output.md) and [0084](adrs/0084-a-model-writes-each-path-in-one-form.md).
     - This repo's code standards. See ADRs [0081](adrs/0081-the-layout-of-the-source.md), [0082](adrs/0082-what-is-data.md) and [0083](adrs/0083-no-limit-on-the-size-of-a-file.md).
     Not: Lean. A comparison of a model with the code on every check. A model of this repo's own specs.
-19. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory context that its code standards don't hold. A project can find out that its installed factory files are out of date.
+19. **The factory does what its docs promise**: done when tests can't lock before the check judges them, a PR can't change the docs that judge it, and the milestone PR shows what the run cost in dollars. To try it, read the usage lines of this milestone's PR.
+    Scope:
+    - The check before each request for a lock. See [ADR 0085](adrs/0085-check-the-tests-before-each-request-for-a-lock.md). (#535)
+    - The probes of the verifier read the specs and the ADRs from the PR's base. (#527)
+    - The list prices of the models that the factory uses now. (#608, #623)
+    - Five places where a skill, a script or a spec is wrong. (#492, #496, #497, #524, #624)
+    Not: a check in the gate that a first lock only adds tests ([ADR 0086](adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md)). A guard for a faulty new test or a real sleep ([ADR 0087](adrs/0087-no-guard-for-a-faulty-new-test-or-a-real-sleep.md)). A count of verifier escapes. (#520)
+20. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory context that its code standards don't hold. A project can find out that its installed factory files are out of date.
     Scope: repo onboarding, `check.sh` recipes for common stacks, an example project, a CHANGELOG, and `setup.sh --check`.
     Also in scope:
     - A setup script for a Claude Code cloud environment that installs what the check needs.
@@ -193,7 +200,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `trunk.sh` says why when it can't run the default branch's `.factory/config`. Before this fix, it uses the default branch and gives no reason.
     - Test helpers that several issues share, in a project's locked test folder. (#100)
     - `/shape` writes a project's hostile inputs into its `REVIEW.md`. (#272)
-20. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+21. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

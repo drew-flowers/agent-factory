@@ -102,6 +102,9 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - 0082. What is data. Linked in [Code standards](#code-standards).
 - 0083. No limit on the size of a file. Linked in [Code standards](#code-standards).
 - [0084. Write each path of a model in one form](adrs/0084-a-model-writes-each-path-in-one-form.md).
+- [0085. Check the tests before each request for a lock](adrs/0085-check-the-tests-before-each-request-for-a-lock.md).
+- [0086. The gate doesn't check that a first lock only adds tests](adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md).
+- [0087. Add no guard for a faulty new test or a real sleep](adrs/0087-no-guard-for-a-faulty-new-test-or-a-real-sleep.md).
 
 ## Code standards
 

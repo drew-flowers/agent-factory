@@ -22,13 +22,13 @@ cmd="$1"; shift
 case "$cmd" in
   new)
     [ $# = 2 ] || usage
-    title "$1"
+    check_title "$1"
     valid_text "$2" || refuse "the description isn't valid UTF-8"
     call POST "$R/milestones" -f title="$1" -f description="$2" --jq .number || exit 2
     ;;
   close)
     [ $# = 1 ] || usage
-    whole "$1" || refuse "the milestone number must be a whole number above 0"
+    check_number "$1" "the milestone number"
     call PATCH "$R/milestones/$1" -f state=closed --silent || exit 2
     ;;
   *) usage ;;

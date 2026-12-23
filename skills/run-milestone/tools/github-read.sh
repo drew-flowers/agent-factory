@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# How a script reads from GitHub. counts.sh, pick-batch.sh, builder-model.sh and ../../shape/tools/gh-lib.sh source
-# this file. It sets SELF, the name of the script that sources it, for that script's messages. Runs on macOS's bash
-# 3.2.
+# How a script reads from GitHub. counts.sh, file-counts.sh, pick-batch.sh, builder-model.sh and
+# ../../shape/tools/gh-lib.sh source this file. It sets SELF, the name of the script that sources it, for that script's
+# messages. Runs on macOS's bash 3.2.
 SELF="$(basename "$0")"
 
 # get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.

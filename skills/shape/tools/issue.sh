@@ -34,9 +34,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
 # check_risk <risk>: refuse unless it is low or high.
 check_risk() { case "$1" in low | high) ;; *) refuse "--risk must be low or high" ;; esac; }
 
-# check_number <text> <what>: refuse unless <text> is a whole number above 0.
-check_number() { whole "$1" || refuse "$2 must be a whole number above 0"; }
-
 # label_names <N>: print the labels of issue N, one a line.
 label_names() { get "$R/issues/$1/labels?per_page=100" '.[].name'; }
 
@@ -65,8 +62,8 @@ case "$cmd" in
     if [ -n "$refactor" ] && [ -n "$no_lock$has_type" ]; then
       refuse "--refactor can't go with --no-lock, --light or --type bug"
     fi
-    title "${args[0]}"
-    stdin_body
+    check_title "${args[0]}"
+    read_body
     fields=(-f "labels[]=factory:ready" -f "labels[]=risk:$risk")
     if [ -n "$has_milestone" ]; then fields+=(-F "milestone=$milestone"); fi
     if [ -n "$no_lock" ]; then fields+=(-f "labels[]=factory:no-lock"); fi
@@ -89,7 +86,7 @@ case "$cmd" in
     check_number "$1" "the issue number"
     check_risk "$3"
     n="$1"; risk="$3"
-    stdin_body
+    read_body
     fields=(-f "labels[]=factory:ready" -f "labels[]=risk:$risk")
     names="$(label_names "$n")" || exit 2
     while IFS= read -r name; do
