@@ -1,10 +1,8 @@
-Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=33761 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
-Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 @!@!@STARTMSG 2262:0 @!@!@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
 @!@!@ENDMSG 2262 @!@!@
 @!@!@STARTMSG 2187:0 @!@!@
-Running breadth-first search Model-Checking with fp 62 and seed -8804109217352951134 with 1 worker on 4 cores with 3040MB heap and 64MB offheap memory [pid: 15985] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Running breadth-first search Model-Checking with fp 118 and seed 3286452726992658323 with 1 worker on 4 cores with 3040MB heap and 64MB offheap memory [pid: 32635] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
 @!@!@ENDMSG 2187 @!@!@
 @!@!@STARTMSG 2220:0 @!@!@
 Starting SANY...
@@ -21,31 +19,22 @@ Semantic processing of module Kept
 SANY finished.
 @!@!@ENDMSG 2219 @!@!@
 @!@!@STARTMSG 2185:0 @!@!@
-Starting... (2026-12-23 03:14:07)
+Starting... (2026-12-23 04:09:50)
 @!@!@ENDMSG 2185 @!@!@
 @!@!@STARTMSG 2189:0 @!@!@
 Computing initial states...
 @!@!@ENDMSG 2189 @!@!@
 @!@!@STARTMSG 2190:0 @!@!@
-Finished computing initial states: 1 distinct state generated at 2026-12-23 03:14:07.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 04:09:50.
 @!@!@ENDMSG 2190 @!@!@
-@!@!@STARTMSG 2776:0 @!@!@
-CostModel lookup failed for expression <line 30, col 92 to line 30, col 95 of module Kept>. Reporting costs into <line 10, col 22 to line 10, col 22 of module Kept> instead (Safety and Liveness checking is unaffected. Please report a bug.)
-@!@!@ENDMSG 2776 @!@!@
-@!@!@STARTMSG 2776:0 @!@!@
-CostModel lookup failed for expression <line 6, col 9 to line 6, col 16 of module Kept>. Reporting costs into <line 10, col 22 to line 10, col 22 of module Kept> instead (Safety and Liveness checking is unaffected. Please report a bug.)
-@!@!@ENDMSG 2776 @!@!@
-@!@!@STARTMSG 2776:0 @!@!@
-CostModel lookup failed for expression <line 6, col 11 to line 6, col 14 of module Kept>. Reporting costs into <line 10, col 22 to line 10, col 22 of module Kept> instead (Safety and Liveness checking is unaffected. Please report a bug.)
-@!@!@ENDMSG 2776 @!@!@
 @!@!@STARTMSG 2193:0 @!@!@
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
-  calculated (optimistic):  val = 1.7E-16
+  calculated (optimistic):  val = 1.8E-17
 @!@!@ENDMSG 2193 @!@!@
 @!@!@STARTMSG 2201:0 @!@!@
-The coverage statistics at 2026-12-23 03:14:07
+The coverage statistics at 2026-12-23 04:09:50
 @!@!@ENDMSG 2201 @!@!@
 @!@!@STARTMSG 2773:0 @!@!@
 <Init line 9, col 1 to line 9, col 4 of module Kept>: 1:1
@@ -54,158 +43,140 @@ The coverage statistics at 2026-12-23 03:14:07
   line 9, col 9 to line 9, col 45 of module Kept: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2772:0 @!@!@
-<Next line 32, col 1 to line 32, col 4 of module Kept>: 41:114
+<Next line 29, col 1 to line 29, col 4 of module Kept>: 14:36
 @!@!@ENDMSG 2772 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 32, col 9 to line 32, col 15 of module Kept: 42
+  line 29, col 9 to line 29, col 15 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 11, col 9 to line 11, col 13 of module Kept: 23
+  line 10, col 9 to line 10, col 13 of module Kept: 10
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 11, col 9 to line 11, col 9 of module Kept: 42
+  |line 10, col 9 to line 10, col 9 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 11, col 18 to line 11, col 27 of module Kept: 23
+  line 10, col 18 to line 10, col 27 of module Kept: 10
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 11, col 32 to line 11, col 45 of module Kept: 23
+  line 10, col 32 to line 10, col 45 of module Kept: 10
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 11, col 50 to line 11, col 63 of module Kept: 23
+  line 10, col 50 to line 10, col 63 of module Kept: 10
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 14, col 6 to line 14, col 10 of module Kept: 109
+  line 13, col 6 to line 13, col 10 of module Kept: 39
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 14, col 6 to line 14, col 6 of module Kept: 84
+  |line 13, col 6 to line 13, col 6 of module Kept: 30
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 14, col 10 to line 14, col 10 of module Kept: 84
+  |line 13, col 10 to line 13, col 10 of module Kept: 30
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 15, col 6 to line 16, col 13 of module Kept: 25
+  line 14, col 6 to line 15, col 13 of module Kept: 9
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 17, col 6 to line 17, col 57 of module Kept: 25
+  line 16, col 6 to line 16, col 43 of module Kept: 9
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 30, col 40 to line 30, col 40 of module Kept: 84
+  line 29, col 51 to line 29, col 51 of module Kept: 30
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 30, col 28 to line 30, col 31 of module Kept: 42
+  line 29, col 39 to line 29, col 42 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 18, col 14 to line 18, col 18 of module Kept: 42
+  line 17, col 14 to line 17, col 18 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 18, col 23 to line 18, col 64 of module Kept: 6
+  line 17, col 23 to line 17, col 64 of module Kept: 3
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 19, col 14 to line 19, col 18 of module Kept: 36
+  line 18, col 14 to line 18, col 18 of module Kept: 12
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 19, col 23 to line 19, col 46 of module Kept: 15
+  line 18, col 23 to line 18, col 62 of module Kept: 5
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 10, col 12 to line 10, col 22 of module Kept: 15
+  line 21, col 9 to line 21, col 13 of module Kept: 18
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 22, col 9 to line 22, col 13 of module Kept: 48
+  |line 21, col 9 to line 21, col 9 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 22, col 9 to line 22, col 9 of module Kept: 42
+  line 21, col 18 to line 21, col 23 of module Kept: 3
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 22, col 18 to line 22, col 23 of module Kept: 6
+  line 21, col 28 to line 21, col 39 of module Kept: 3
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 22, col 28 to line 22, col 39 of module Kept: 6
+  line 21, col 42 to line 21, col 53 of module Kept: 3
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 22, col 42 to line 22, col 53 of module Kept: 6
+  line 21, col 58 to line 21, col 68 of module Kept: 3
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 23, col 9 to line 23, col 13 of module Kept: 57
+  line 22, col 9 to line 22, col 13 of module Kept: 20
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 23, col 9 to line 23, col 9 of module Kept: 42
+  |line 22, col 9 to line 22, col 9 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 23, col 21 to line 23, col 31 of module Kept: 15
+  line 22, col 21 to line 22, col 41 of module Kept: 5
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 23, col 39 to line 23, col 52 of module Kept: 15
+  line 22, col 49 to line 22, col 62 of module Kept: 5
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 23, col 60 to line 23, col 71 of module Kept: 15
+  line 22, col 70 to line 22, col 73 of module Kept: 5
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 8, col 33 to line 8, col 33 of module Kept: 51
+  line 4, col 13 to line 4, col 20 of module Base: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 6, col 9 to line 6, col 13 of module Base: 51
+  |line 4, col 13 to line 4, col 13 of module Base: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  |line 6, col 9 to line 6, col 9 of module Base: 42
+  |line 4, col 17 to line 4, col 20 of module Base: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 6, col 18 to line 6, col 25 of module Base: 9
+  line 25, col 21 to line 25, col 21 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 6, col 30 to line 6, col 35 of module Base: 9
+  line 25, col 27 to line 25, col 31 of module Kept: 16
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 6, col 40 to line 6, col 53 of module Base: 9
+  |line 25, col 27 to line 25, col 27 of module Kept: 15
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 10, col 12 to line 10, col 22 of module Kept: 9
+  line 26, col 13 to line 26, col 23 of module Kept: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 6, col 11 to line 6, col 14 of module Kept: 0
+  line 26, col 30 to line 26, col 43 of module Kept: 0
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 27 to line 31, col 32 of module Kept: 0
+  line 26, col 50 to line 26, col 63 of module Kept: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 37 to line 31, col 50 of module Kept: 0
+  line 27, col 10 to line 27, col 17 of module Kept: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 55 to line 31, col 68 of module Kept: 0
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 18 to line 31, col 22 of module Kept: 57
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  |line 31, col 18 to line 31, col 18 of module Kept: 42
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 27 to line 31, col 32 of module Kept: 15
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 37 to line 31, col 50 of module Kept: 15
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  line 31, col 55 to line 31, col 68 of module Kept: 15
-@!@!@ENDMSG 2221 @!@!@
-@!@!@STARTMSG 2221:0 @!@!@
-  line 32, col 29 to line 32, col 33 of module Kept: 114
+  line 28, col 10 to line 28, col 23 of module Kept: 1
 @!@!@ENDMSG 2221 @!@!@
 @!@!@STARTMSG 2202:0 @!@!@
 End of statistics.
 @!@!@ENDMSG 2202 @!@!@
 @!@!@STARTMSG 2200:0 @!@!@
-Progress(9) at 2026-12-23 03:14:07: 115 states generated (20,234 s/min), 42 distinct states found (7,390 ds/min), 0 states left on queue.
+Progress(7) at 2026-12-23 04:09:50: 37 states generated (5,162 s/min), 15 distinct states found (2,093 ds/min), 0 states left on queue.
 @!@!@ENDMSG 2200 @!@!@
 @!@!@STARTMSG 2199:0 @!@!@
-115 states generated, 42 distinct states found, 0 states left on queue.
+37 states generated, 15 distinct states found, 0 states left on queue.
 @!@!@ENDMSG 2199 @!@!@
 @!@!@STARTMSG 2194:0 @!@!@
-The depth of the complete state graph search is 9.
+The depth of the complete state graph search is 7.
 @!@!@ENDMSG 2194 @!@!@
 @!@!@STARTMSG 2268:0 @!@!@
-The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 5 and the 95th percentile is 4).
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 4).
 @!@!@ENDMSG 2268 @!@!@
 @!@!@STARTMSG 2186:0 @!@!@
-Finished in 345ms at (2026-12-23 03:14:07)
+Finished in 437ms at (2026-12-23 04:09:50)
 @!@!@ENDMSG 2186 @!@!@

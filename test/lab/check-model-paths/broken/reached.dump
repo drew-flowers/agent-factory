@@ -1,20 +1,25 @@
 State 1:
-/\ x = 0
+/\ seen = <<>>
 /\ path = "Init"
+/\ x = 0
 
 State 2:
-/\ x = 1
+/\ seen = <<>>
 /\ path = "Step"
+/\ x = 1
 
 State 3:
-/\ x = 1
+/\ seen = <<>>
 /\ path = "Ran"
+/\ x = 1
 
 State 4:
-/\ x = 2
+/\ seen = <<>>
 /\ path = "Step"
+/\ x = 2
 
 State 5:
-/\ x = 3
+/\ seen = <<>>
 /\ path = "Step"
+/\ x = 3
 

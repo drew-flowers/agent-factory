@@ -5,9 +5,13 @@
 # NEXT, SPECIFICATION, INVARIANT, INVARIANTS, CONSTANT and CONSTANTS, because each other statement of TLC can cut
 # the search short. A path is a named action of the model that sets the variable path to its own name. The runner
 # takes only a model that keeps one form, so that a path ran exactly when a state has its name in path:
-#   - A path writes path' = "<its own name>" in its own definition, and no two paths have one name.
-#   - Nothing else gives path a next value. The mark ' comes only right after the name of a variable.
-#   - No INSTANCE renames path. A first state gives path a value that isn't the name of a path.
+#   - A path is a definition in the model's own file, outside any LET. No other module holds the word path.
+#   - The word path stands only in the list of variables, in the write path' = "<its own name>", which no operator but
+#     /\, \/ and => can follow, directly before = # /= \in or \notin, in a definition that is only a tuple of
+#     variables, and in a subscript.
+#   - The name of such a tuple stands only as a subscript, as in [][Next]_vars.
+#   - The mark ' comes only right after the name of a variable.
+#   - A first state gives path a value that isn't the name of a path.
 # Stdout has a line for each promise, or for each path that breaks it, with the shortest steps to the break:
 #   <promise>: holds
 #   <promise>: broken by the first state
@@ -19,7 +23,8 @@
 # FACTORY_MODEL_SECONDS, a whole number above 0, is the time limit of each search. Unset or empty, it's 60.
 # It searches the whole model once, for its first state and the paths that run, then once for each promise, under
 # a CONSTRAINT of that promise, so that TLC checks a state that breaks it and goes no further from that state.
-# It runs TLC on a copy of the model, so the model's folder doesn't change.
+# It runs TLC on a copy of the model, so the model's folder doesn't change. TLC gets a temporary folder of its own,
+# because two runs of TLC at once in one folder break each other's modules.
 # Needs java, curl for the download, and sha256sum or shasum. Runs on macOS's bash 3.2.
 set -u
 export LC_ALL=C
@@ -162,7 +167,7 @@ else
   download=""
 fi
 
-work="$(mktemp -d)" || die "can't make a temporary folder"
+work="$(mktemp -d)" && mkdir "$work/tmp" || die "can't make a temporary folder"
 dir="$(dirname -- "$model")"
 for f in "$dir"/*.tla; do
   [ ! -f "$f" ] || cp "$f" "$work/" || die "can't copy $f"
@@ -174,8 +179,8 @@ module="$(basename -- "$model" .tla)"
 search() {
   rm -rf "$work/meta" "$work/late"
   set -m
-  (cd "$work" && exec java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -tool -workers 1 -deadlock "$@" \
-    -config run.cfg -metadir meta "$module") > "$work/out" 2>&1 < /dev/null &
+  (cd "$work" && exec java -XX:+UseParallelGC -Djava.io.tmpdir="$work/tmp" -cp "$jar" tlc2.TLC -tool \
+    -workers 1 -deadlock "$@" -config run.cfg -metadir meta "$module") > "$work/out" 2>&1 < /dev/null &
   java_pid=$!
   (sleep "$limit" && : > "$work/late" && kill -9 -- "-$java_pid") > /dev/null 2>&1 &
   timer_pid=$!
@@ -212,21 +217,18 @@ judge() {
   fi
 }
 
-# model_form <file.tla>... <file.cfg>: how the operators of the modules keep the form of a path, in tab-separated lines.
-# Exit 1 if a .tla file has no module.
-#   path <name>         the operator writes path' = "<name>" in its own definition
-#   broken <name>       the definition breaks the form: it gives path a next value in another way, it has a prime that
-#                       isn't right after a variable, it renames path, or it's one of two paths of that name.
-#                       An INSTANCE outside a definition has the name INSTANCE <module>.
-#   uses <name> <name>  the definition of an operator has the name of another one
-# A path' that only reads the value, such as one after = or in a call of a standard operator, breaks nothing.
+# model_form <file.tla>...: how the modules keep the form of a path, in tab-separated lines. The first one is the
+# model. Exit 1 if a file has no module.
+#   path <name>         the definition writes path' = "<name>"
+#   broken <name>       the definition or the statement, such as VARIABLES of <module>, breaks the form
+#   uses <name> <name>  the definition has the name of another one in it
+# A place in a LET belongs to the definition around it. The word path breaks the form in each place that
+# read_places doesn't list.
 model_form() {
   awk '
     function word(t) { return t ~ /^[A-Za-z0-9_]+$/ }
-    function add(t) { token[++count] = t }
-    # symbol_of <t>: the symbol for "and" or "or" that is the same operator as the word t, or t itself.
-    function symbol_of(t) { return t == "\\land" ? "/\\" : t == "\\lor" ? "\\/" : t }
-    function read_line(rest,   at) {
+    function add(t) { token[++count] = t; file_of[count] = files }
+    function read_line(rest,   at, t) {
       if (ended) return
       if (!modules) {
         if (!match(rest, /----+[ \t]*MODULE/)) return
@@ -243,235 +245,107 @@ model_form() {
         if (match(rest, /^[ \t\f\v]+/)) { rest = substr(rest, RLENGTH + 1); continue }
         if (rest ~ /^\(\*/) { depth = 1; rest = substr(rest, 3); continue }
         if (rest ~ /^\\\*/) return
-        if (match(rest, /^====+/)) { add("===="); if (--modules <= 0) { ended = 1; return } }
-        else if (match(rest, /^----+[ \t]*MODULE/)) { add("----"); add("MODULE"); modules++ }
-        else if (match(rest, /^----+/)) add("----")
-        else {
-          if (!match(rest, /^("([^"\\]|\\.)*"|[A-Za-z0-9_]+|\\[A-Za-z]+)/) && !match(rest, symbols)) RLENGTH = 1
-          add(symbol_of(substr(rest, 1, RLENGTH)))
-        }
+        if (rest ~ /^----+[ \t]*MODULE/) modules++
+        if (!match(rest, /^(----+|====+|"([^"\\]|\\.)*"|[A-Za-z0-9_]+|\\[A-Za-z]+)/) && !match(rest, symbols))
+          RLENGTH = 1
+        t = substr(rest, 1, RLENGTH)
         rest = substr(rest, RLENGTH + 1)
+        sub(/^----+$/, "----", t); sub(/^====+$/, "====", t)
+        add(t == "\\land" ? "/\\" : t == "\\lor" ? "\\/" : t)
+        if (t == "====" && --modules <= 0) { ended = 1; return }
       }
     }
-    # find_heads: head[i] is the place of the == of a definition whose name or left operand side starts at i, and
-    # symbol[i] is its name when that is a symbol.
-    function find_heads(   i, j, nested, before) {
+    # name_before <i>: the place of the name of the definition that has its == at i, or of its last operand.
+    function name_before(i,   nested) {
+      if (token[--i] !~ /^[])]$/) return i
+      for (; i > 1; i--) {
+        if (token[i] ~ /^[])]$/) nested++
+        if (token[i] ~ /^[[(]$/ && --nested == 0) break
+      }
+      return i - 1
+    }
+    # find_owners: owner[i] is the definition or the statement that the token at i is in.
+    function find_owners(   i, lets, module, nested, name, head) {
       for (i = 1; i <= count; i++) {
-        if (token[i] != "==") continue
-        j = i - 1
-        if (token[j] ~ /^[])]$/) {
-          for (nested = 0; j > 0; j--) {
-            if (token[j] ~ /^[])]$/) nested++
-            if (token[j] ~ /^[[(]$/ && --nested == 0) break
-          }
-          j--
+        if (token[i] == "LET") lets++
+        else if (token[i] == "IN") lets--
+        else if (token[i] == "==" && !lets) head[name_before(i)] = 1
+      }
+      for (i = 1; i <= count; i++) {
+        if (token[i] ~ /^(----|====)$/) name = ""
+        if (token[i] == "MODULE") module[++nested] = token[i + 1]
+        if (i in head) {
+          name = (token[i - 1] ~ infix) ? token[i - 1] : token[i]
+          defined[name] = 1
         }
-        head[j] = i
-        before = token[j - 1]
-        if (before == ")" && !word(token[j - 2]) && token[j - 3] == "(") before = token[j - 2]
-        if (!word(before) && before !~ /^(["}\047]|----|====|[])]|>>|\^[+*#])/) symbol[j] = before
-        defined[(j in symbol) ? symbol[j] : token[j]] = 1
+        else if (token[i] ~ statement || token[i] == "INSTANCE" && token[i - 1] != "==")
+          name = token[i] " of " module[nested]
+        owner[i] = name
+        foreign[i] = (nested != 1 || file_of[i] != 1)
+        if (token[i] == "====") nested--
       }
     }
-    # next_name <i>: the place of the next name in the list of names that has one at i, or 0.
-    function next_name(i) { return token[i + 1] == "," ? i + 2 : 0 }
-    function read_modules(   i, j, module, outer, nested) {
-      for (i = 1; i <= count; i++) {
-        if (token[i] == "MODULE" && token[i - 1] == "----") { outer[++nested] = module; module = token[i + 1] }
-        else if (token[i] == "====" && nested) module = outer[nested--]
-        else if (token[i] == "EXTENDS") 
-          for (j = i + 1; j; j = next_name(j)) extended[module, ++extends[module]] = token[j]
-        else if (token[i] ~ /^VARIABLES?$/)
-          for (j = i + 1; j; j = next_name(j)) variable[module, token[j]] = declared[token[j]] = 1
-        else if (token[i] ~ /^CONSTANTS?$/)
-          for (j = i + 1; j; j = (token[j] == ",") ? j + 1 : 0) for (; j < span_end(j); j++) defined[token[j]] = 1
-      }
+    # in_tuple <i>: the token at i is in a tuple of variables that is a subscript or a whole definition.
+    function in_tuple(i,   from, to) {
+      for (from = i; (token[from] in variable) || token[from] == ","; from--);
+      for (to = i; (token[to] in variable) || token[to] == ","; to++);
+      if (token[from] != "<<" || token[to] != ">>") return 0
+      if (token[from - 1] ~ /^([WS]F)?_$/) return 1
+      if (token[from - 1] != "==" || !(word(token[to + 1]) || token[to + 1] ~ /^(----|====)$/)) return 0
+      return tuple[token[from - 2]] = 1
     }
-    # inherits <module> <name>: the module has the variable from a module that it extends.
-    function inherits(module, name,   i) {
-      for (i = 1; i <= extends[module]; i++)
-        if (((extended[module, i], name) in variable) || inherits(extended[module, i], name)) return 1
-      return 0
+    function writes_name(i) {
+      return token[i + 1] == "\047" && token[i + 2] == "=" && token[i + 3] == "\"" owner[i] "\"" \
+        && (word(token[i + 4]) || token[i + 4] ~ /^(\/\\|\\\/|=>|[]),}]|>>|----|====)$/ \
+          || token[i + 4] == "[" && token[i + 5] == "]")
     }
-    function is_variable(name,   i) {
-      for (i = inside; i; i--) if (((i, name) in seen) || inherits(module_at[i], name)) return 1
-      return 0
-    }
-    # span_end <i>: the place after the expression that starts at i, as far as one with no infix operator goes.
-    function span_end(i,   j, nested) {
-      for (j = i; j <= count; j++) {
-        if (token[j] ~ /^([[({]|<<)$/) nested++
-        else if (token[j] ~ /^([])}]|>>)$/) { if (!nested--) return j }
-        else if (token[j] ~ /^(----|====|==)$/) return j
-        else if (!nested && (token[j] ~ /^(,|\/\\|\\\/|=>)$/ || (j in head) || (j - 1 in head))) return j
-        if (!nested && j > i && token[j] ~ /^[A-Za-z0-9_"]/ && token[j - 1] ~ /^([A-Za-z0-9_"].*|[])}]|>>)$/) return j
-      }
-      return j
-    }
-    function open_definition(i, name,   j) {
-      open[++opened] = i; level[opened] = lets; name_of[i] = name; outer_of[i] = (opened > 1) ? open[opened - 1] : 0
-      plain[name] = 1
-      if (!(i in head)) return
-      for (j = i; j < head[i]; j++) if (j > i || (i in symbol)) param[i, token[j]] = 1
-      if (i in symbol) param[i, token[i - 2]] = 1
-    }
-    function is_param(d, t) { for (; d; d = outer_of[d]) if ((d, t) in param) return 1; return 0 }
-    # standard <t>: an operator symbol of TLA+ or of its standard modules, which takes a value and assigns nothing.
-    function standard(t) {
-      return t ~ /^(\\[A-Za-z]+|[-+*#=<>|&@%^$?:.\/]+)$/ && t !~ /^(==|=>|<<|>>|:|\.|----+|====+)$/ && !(t in defined)
-    }
-    # reads <i>: the prime at i, after path, only reads the next value of path.
-    function reads(i, d,   j, nested) {
-      if (token[i - 2] == "IF") return 1
-      if (token[i + 1] ~ /^(=|\\in)$/) return 0
-      if (standard(token[i + 1]) || standard(token[i - 2]) || token[i - 2] ~ /^(THEN|ELSE)$/) return 1
-      if (token[i + 1] !~ /^([]),}]|>>)$/) return 0
-      for (j = i - 2; j > d; j--) {
-        if (token[j] ~ /^([])}]|>>)$/) nested++
-        else if (token[j] ~ /^([[({]|<<)$/ && !nested--) break
-      }
-      if (token[j] == "<<" && token[call_end(i + 1)] == ">>" && token[call_end(i + 1) + 1] == "=") return 0
-      if (token[j] != "(") return j > d
-      return word(token[j - 1]) && token[j - 1] !~ /^(IF|THEN|ELSE|CASE|IN|UNCHANGED|ENABLED)$/ \
-        && !(token[j - 1] in defined) && !is_param(d, token[j - 1])
-    }
-    # ends_name <i>: the text at i starts no operator that would go on with the string before it.
-    function ends_name(i) {
-      return word(token[i]) || token[i] ~ /^(\/\\|\\\/|=>|[]),}]|>>|----|====)$/ || token[i] == "[" && token[i + 1] == "]"
-    }
-    function add_span(from, to, d, renames) {
-      span_from[++spans] = from; span_to[spans] = to; span_in[spans] = d; span_renames[spans] = renames
-    }
-    function in_box(i,   nested) {
-      for (; i > 0; i--) {
-        if (token[i] ~ /^([])}]|>>)$/) nested++
-        else if (token[i] ~ /^([[({]|<<)$/ && --nested == 0) return token[i - 1] == "]" && token[i - 2] == "["
-      }
-      return 0
-    }
-    function read_definitions(   i, d, t, name) {
+    function read_places(   i, j, t) {
+      for (i = 1; i <= count; i++) if (token[i] ~ /^VARIABLES?$/)
+        for (j = i + 1; j; j = (token[j + 1] == ",") ? j + 2 : 0) variable[token[j]] = listed[j] = 1
       for (i = 1; i <= count; i++) {
         t = token[i]
-        if (t == "MODULE" && token[i - 1] == "----") { module_at[++inside] = token[i + 1]; i++; continue }
-        if (i in head) {
-          while (opened && level[opened] >= lets) opened--
-          open_definition(i, (i in symbol) ? symbol[i] : t)
-          i = head[i]
-          continue
-        }
-        if (t == "LET") { if (opened) plain[name_of[open[opened]]] = 0; lets++; continue }
-        if (t == "IN") { while (opened && level[opened] >= lets) opened--; lets--; continue }
-        if (t == "====" && inside) {
-          for (name in seen) { split(name, part, SUBSEP); if (part[1] == inside) delete seen[name] }
-          inside--
-        }
-        if (t ~ /^(----|====)$/ || !lets && t ~ statement) {
-          opened = lets = 0
-          if (t ~ /^VARIABLES?$/) for (d = i + 1; d; d = next_name(d)) seen[inside, token[d]] = 1
-          continue
-        }
-        if (t == "INSTANCE" && token[i - 1] != "==") { opened = 0; open_definition(i, "INSTANCE " token[i + 1]) }
-        if (t == "<-" && !inside) {
-          name = token[i - 1]; d = i + 1
-          if (token[d] == "[") d += 3
-          defined[name] = replaced[name, token[d]] = uses[name, token[d]] = 1
-          continue
-        }
-        if (!opened) continue
-        d = open[opened]; name = name_of[d]
-        if (word(t) && t !~ /^(UNCHANGED|IF|CASE|CHOOSE|LAMBDA|ENABLED)$/) {
-          if (token[i - 1] == "." || token[i - 1] ~ /^[[,]$/ && token[i + 1] ~ /^(:|\|->)$/) continue
-          uses[name, t] = 1
-          if (token[i + 1] == "(" && !is_param(d, t)) { call[t, ++calls[t]] = i + 2; call_in[t, calls[t]] = d }
-        }
-        else if (t !~ /^([][(){},!]|<<|>>)$/) plain[name] = 0
-        if (t == "UNCHANGED") add_span(i + 1, span_end(i + 1), d, 0)
-        if (t ~ /^_/ && token[i - 1] == "]" && !in_box(i - 1)) {
-          token[i] = substr(t, 2); add_span(i, (token[i] == "") ? span_end(i + 1) : i + 1, d, 0)
-        }
-        if (t == "<-") {
-          if (token[i + 1] != "path" || span_end(i + 1) != i + 2) {
-            if (token[i - 1] == "path") broken[name] = 1; else add_span(i + 1, span_end(i + 1), d, 1)
-          }
-          else if (token[i - 1] != "path") broken[name] = 1
-        }
-        if (t != "\047") continue
-        if (!word(token[i - 1]) || token[i - 2] ~ /^[!.]$/ || !is_variable(token[i - 1])) broken[name] = 1
-        else if (token[i - 1] == "path") {
-          if (token[i + 1] == "=" && token[i + 2] == "\"" name "\"" && ends_name(i + 3)) {
-            if (path[name] && path[name] != d) broken[name] = 1
-            path[name] = d
-          }
-          else if (!reads(i, d)) broken[name] = 1
+        if (t == "\047" && (!(token[i - 1] in variable) || token[i - 2] ~ /^[!.]$/)) broken[owner[i]] = 1
+        if (t != "path") continue
+        if (foreign[i]) broken[owner[i]] = 1
+        else if (listed[i] || token[i + 1] ~ /^(=|#|\/=|\\in|\\notin)$/) continue
+        else if (writes_name(i)) path[owner[i]] = 1
+        else if (!in_tuple(i)) broken[owner[i]] = 1
+      }
+      for (i = 1; i <= count; i++) {
+        t = token[i]
+        if ((t in tuple) && token[i + 1] != "==") broken[owner[i]] = 1
+        sub(/^([WS]F)?_/, "", t)
+        if ((t in defined) && owner[i] != "" && t != owner[i] && !((owner[i], t) in uses)) {
+          uses[owner[i], t] = 1
+          print "uses\t" owner[i] "\t" t
         }
       }
     }
-    # find_names: names_path holds path, and each operator that is only another name of it or a tuple that has it.
-    function find_names(   more, u, pair) {
-      names_path["path"] = more = 1
-      while (more) {
-        more = 0
-        for (u in uses) {
-          split(u, pair, SUBSEP)
-          if (!(pair[2] in names_path) || (pair[1] in names_path)) continue
-          if (plain[pair[1]] || (u in replaced)) names_path[pair[1]] = more = 1
-        }
-      }
-      for (u in names_path) if (u != "path" && (u in declared)) broken[u] = 1
-    }
-    # judge_spans: a definition breaks the form when it holds path unchanged or renames it, also through an operator
-    # that does so with an operand.
-    function judge_spans(   s, i, d, keeps, hit, computes, called) {
-      for (s = 1; s <= spans; s++) {
-        d = span_in[s]; keeps = hit = computes = 0
-        for (i = span_from[s]; i < span_to[s]; i++) {
-          if (word(token[i]) || token[i] ~ /^_/) {
-            if (token[i - 1] == ".") continue
-            if (token[i] in names_path) hit = 1
-            if (is_param(d, token[i])) keeps = 1
-          }
-          else if (token[i] !~ /^([][(){},!]|<<|>>)$/) computes = 1
-        }
-        if (span_renames[s] && computes) continue
-        if (hit) broken[name_of[d]] = 1
-        for (; keeps && d; d = outer_of[d]) {
-          if (d in keeper) continue
-          keeper[d] = 1
-          called = name_of[d]
-          for (i = 1; i <= calls[called]; i++)
-            add_span(call[called, i], call_end(call[called, i]), call_in[called, i], 0)
-        }
-      }
-    }
-    function call_end(i) { while (token[i = span_end(i)] == ",") i++; return i }
     BEGIN {
       statement = "^(THEOREM|LEMMA|PROPOSITION|COROLLARY|ASSUME|ASSUMPTION|AXIOM|VARIABLES?|CONSTANTS?|RECURSIVE)$"
-      symbols = "^(/\\\\|\\\\/|\\\\\\\\|==|<-|\\|->|->|<<|>>|=>|<=>|<=|=<|>=|/=|\\.\\.\\.?|\\+\\+|--|\\*\\*|//|\\^[\\^+*#]" \
-        "|%%|##|\\$\\$|\\?\\?|!!|&&|\\|\\||@@|:>|<:|::?=|\\|-|-\\||\\|=|=\\|)"
+      doubled = "\\+\\+|--|\\*\\*|//|\\^\\^|%%|##|&&|\\|\\||[$][$]|[?][?]|!!|@@"
+      symbols = "^(/\\\\|\\\\/|==|=>|/=|<<|>>|[.][.]|" doubled ")"
+      infix = "^(\\\\[A-Za-z]+|" doubled ")$"
     }
     FNR == 1 {
       if (NR > 1 && !ended && !modules) failed = 1
-      add("----"); depth = ended = 0; modules = (FILENAME ~ /\.cfg$/)
+      add("----"); files++; depth = ended = modules = 0
     }
     { n = split($0, line, "\r"); for (i = 1; i <= n; i++) read_line(line[i]) }
     END {
       if (failed) exit 1
-      find_heads(); read_modules(); read_definitions(); find_names(); judge_spans()
-      for (name in path) if (path[name]) print "path\t" name
+      find_owners(); read_places()
+      for (name in path) print "path\t" name
       for (name in broken) print "broken\t" name
-      for (u in uses) {
-        split(u, pair, SUBSEP)
-        if (pair[1] != pair[2] && (pair[2] in defined)) print "uses\t" pair[1] "\t" pair[2]
-      }
     }' "$@"
 }
 
 # path_faults: the faults of the paths in the last search, in tab-separated lines. Exit 1 if the output has no
 # coverage or the modules can't be read.
-#   broken <name>  the operator breaks the form of a path, or uses one that does, directly or not. The operator that
-#                  gives the first states breaks it when one of them has the name of a path. An operator whose name
-#                  a state has isn't here, unless each operator that breaks the form has such a state.
-#   none           no operator of the model is a path
+#   broken <name>  the definition or statement breaks the form of a path, or uses one that does, directly or not. The
+#                  definition that gives the first states breaks it when one of them has the name of a path. A
+#                  definition whose name a state has isn't here, unless each one that breaks the form has such a state.
+#   none           no definition of the model is a path
 #   first <name>   a first state has the name of this path
 #   idle <name>    no state has the name of this path, so it never ran. Without TLC's dump of the states, the paths
 #                  that ran are those that TLC's coverage counts.
@@ -482,7 +356,7 @@ path_faults() {
     [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
   done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
   [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
-  model_form "${files[@]}" "$work/run.cfg" > "$work/form" || return 1
+  model_form "${files[@]}" > "$work/form" || return 1
   awk -F'\t' '
     FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
       split($0, m, /[ :]/); action = m[2]; if (action == 2202) covered = 1; next
@@ -558,15 +432,17 @@ faults="$(path_faults)" || die "can't read which paths $model has, or which of t
 # named <fault>: the names that $faults has for this fault, with a comma between two names.
 named() { sed -n "s/^$1	//p" <<< "$faults" | awk '{ printf "%s%s", sep, $0; sep = ", " }'; }
 if [ -n "$(named broken)" ]; then
-  printf 'check-model: these operators of %s break the form of a path, or use one that does: %s\n' \
+  printf 'check-model: these parts of %s break the form of a path, or use one that does: %s\n' \
     "$model" "$(named broken)" >&2
-  printf '%s\n' "Each path writes path' = \"<its own name>\" in its own definition, and no two paths have one name." \
-    "Nothing else gives path a next value. The mark ' comes only right after the name of a variable." \
-    "No INSTANCE renames path. A first state gives path a value that isn't the name of a path." >&2
+  printf '%s\n' "Write each path as a definition in $model, outside any LET, that writes path' = \"<its own name>\"" \
+    "itself, and joins it to the rest with /\\, \\/ or =>. The word path can also stand in the list of variables," \
+    "before = # /= \\in or \\notin, in a definition such as vars == <<x, path>>, and in a subscript. Use vars only" \
+    "as a subscript, as in [][Next]_vars. No other module can hold the word path. The mark ' comes only right after" \
+    "the name of a variable. A first state gives path a value that isn't the name of a path." >&2
   [ -z "$(named first)" ] || printf 'A first state has the name of these paths: %s\n' "$(named first)" >&2
   exit 2
 fi
-! grep -qx none <<< "$faults" || die "$model has no path: no operator writes path' = \"<its own name>\""
+! grep -qx none <<< "$faults" || die "$model has no path: no definition writes path' = \"<its own name>\""
 [ -z "$(named idle)" ] || die "these paths of $model never run: $(named idle)"
 
 report="" status=0
