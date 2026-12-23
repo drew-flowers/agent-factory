@@ -101,6 +101,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0081. The layout of the source](adrs/0081-the-layout-of-the-source.md).
 - [0082. What is data](adrs/0082-what-is-data.md).
 - [0083. No limit on the size of a file](adrs/0083-no-limit-on-the-size-of-a-file.md).
+- [0084. Write each path of a model in one form](adrs/0084-a-model-writes-each-path-in-one-form.md).
 
 ## Code standards
 

@@ -49,8 +49,14 @@ A model check is one type of experiment, with an experiment card. The model stay
 - The `.cfg` file gives only the first state, the next states, the promises and the constants. The runner refuses any other statement, because some of them cut the search short.
 - A model is two files beside its spec: `<area>.tla`, and `<area>.cfg`, which names the promises. A line in the spec's `## Behaviour` names the model.
 - Each path is one named action of the model, and sets the variable `path` to its own name. TLC reports a state once, so without `path` it can hide a second path to the same state.
+- A model keeps one fixed form, so that the runner knows each path and can tell which paths ran:
+  - A path writes `path' = "<its own name>"` in its own definition, with the name as one word.
+  - Nothing else in the model gives `path` a next value. So a helper can't write the name for a path.
+  - The mark `'` comes only right after the name of a variable.
+  - An `INSTANCE ... WITH` doesn't rename `path`.
+  - A first state gives `path` a value that isn't the name of a path, such as `"Init"`.
 
-See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md).
+See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md) and [ADR 0084](../adrs/0084-a-model-writes-each-path-in-one-form.md).
 
 ### The runner
 
@@ -60,6 +66,7 @@ See [ADR 0079](../adrs/0079-a-model-lives-beside-its-spec.md).
   - TLC can't parse the model.
   - TLC doesn't finish a search in 60 seconds. `FACTORY_MODEL_SECONDS` in the environment sets another limit.
   - The model has no state.
+  - The model doesn't keep the fixed form. The error names each operator that breaks the form.
   - A path of the model never runs.
   - TLC stops with an error of its own, or the machine has no Java or no TLC.
 - The project's check and CI never run TLC. The tests of the runner use a fake `java`.

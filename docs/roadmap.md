@@ -182,7 +182,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     Scope: [Model checks](specs/model-checks.md).
     - A model check inside `/shape`, and as an experiment in `/lab`. See [ADR 0078](adrs/0078-check-a-design-with-tla-inside-shape.md).
     - A model beside its spec, which runs again when the spec gains a path. See [ADR 0079](adrs/0079-a-model-lives-beside-its-spec.md).
-    - The runner. See [ADR 0080](adrs/0080-the-runner-judges-tlcs-output.md).
+    - The runner. See ADRs [0080](adrs/0080-the-runner-judges-tlcs-output.md) and [0084](adrs/0084-a-model-writes-each-path-in-one-form.md).
     - This repo's code standards. See ADRs [0081](adrs/0081-the-layout-of-the-source.md), [0082](adrs/0082-what-is-data.md) and [0083](adrs/0083-no-limit-on-the-size-of-a-file.md).
     Not: Lean. A comparison of a model with the code on every check. A model of this repo's own specs.
 19. **Easy to adopt**: done when a new user can see a worked example. A repo can tell the factory context that its code standards don't hold. A project can find out that its installed factory files are out of date.
