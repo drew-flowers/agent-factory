@@ -265,11 +265,13 @@ model_form() {
       return i - 1
     }
     # find_owners: owner[i] is the definition or the statement that the token at i is in.
-    function find_owners(   i, lets, module, nested, name, head) {
+    function find_owners(   i, lets, module, nested, name, head, starts) {
       for (i = 1; i <= count; i++) {
         if (token[i] == "LET") lets++
         else if (token[i] == "IN") lets--
-        else if (token[i] == "==" && !lets) head[name_before(i)] = 1
+        else if (lets) continue
+        else if (token[i] == "==") head[name_before(i)] = 1
+        else if (token[i] ~ statement || token[i] == "INSTANCE" && token[i - 1] != "==") starts[i] = 1
       }
       for (i = 1; i <= count; i++) {
         if (token[i] ~ /^(----|====)$/) name = ""
@@ -278,25 +280,31 @@ model_form() {
           name = (token[i - 1] ~ infix) ? token[i - 1] : token[i]
           defined[name] = 1
         }
-        else if (token[i] ~ statement || token[i] == "INSTANCE" && token[i - 1] != "==")
-          name = token[i] " of " module[nested]
+        else if (i in starts) name = token[i] " of " module[nested]
         owner[i] = name
         foreign[i] = (nested != 1 || file_of[i] != 1)
         if (token[i] == "====") nested--
       }
+    }
+    # ends_part <t>: a definition, or an operand that is a string, can end before the token t.
+    function ends_part(t) { return word(t) || t ~ /^(-[.]|----|====)$/ }
+    # is_subscript <i>: the part that starts at the token at i is a subscript, also in brackets, as in _(vars).
+    function is_subscript(i) {
+      if (token[i - 1] == "(") i--
+      return token[i - 1] ~ /^([WS]F)?_$/
     }
     # in_tuple <i>: the token at i is in a tuple of variables that is a subscript or a whole definition.
     function in_tuple(i,   from, to) {
       for (from = i; (token[from] in variable) || token[from] == ","; from--);
       for (to = i; (token[to] in variable) || token[to] == ","; to++);
       if (token[from] != "<<" || token[to] != ">>") return 0
-      if (token[from - 1] ~ /^([WS]F)?_$/) return 1
-      if (token[from - 1] != "==" || !(word(token[to + 1]) || token[to + 1] ~ /^(----|====)$/)) return 0
+      if (is_subscript(from)) return 1
+      if (token[from - 1] != "==" || !ends_part(token[to + 1])) return 0
       return tuple[token[from - 2]] = 1
     }
     function writes_name(i) {
       return token[i + 1] == "\047" && token[i + 2] == "=" && token[i + 3] == "\"" owner[i] "\"" \
-        && (word(token[i + 4]) || token[i + 4] ~ /^(\/\\|\\\/|=>|[]),}]|>>|----|====)$/ \
+        && (ends_part(token[i + 4]) || token[i + 4] ~ /^(\/\\|\\\/|=>|[]),}]|>>)$/ \
           || token[i + 4] == "[" && token[i + 5] == "]")
     }
     function read_places(   i, j, t) {
@@ -309,11 +317,11 @@ model_form() {
         if (foreign[i]) broken[owner[i]] = 1
         else if (listed[i] || token[i + 1] ~ /^(=|#|\/=|\\in|\\notin)$/) continue
         else if (writes_name(i)) path[owner[i]] = 1
-        else if (!in_tuple(i)) broken[owner[i]] = 1
+        else if (!is_subscript(i) && !in_tuple(i)) broken[owner[i]] = 1
       }
       for (i = 1; i <= count; i++) {
         t = token[i]
-        if ((t in tuple) && token[i + 1] != "==") broken[owner[i]] = 1
+        if ((t in tuple) && token[i + 1] != "==" && !is_subscript(i)) broken[owner[i]] = 1
         sub(/^([WS]F)?_/, "", t)
         if ((t in defined) && owner[i] != "" && t != owner[i] && !((owner[i], t) in uses)) {
           uses[owner[i], t] = 1
@@ -324,7 +332,7 @@ model_form() {
     BEGIN {
       statement = "^(THEOREM|LEMMA|PROPOSITION|COROLLARY|ASSUME|ASSUMPTION|AXIOM|VARIABLES?|CONSTANTS?|RECURSIVE)$"
       doubled = "\\+\\+|--|\\*\\*|//|\\^\\^|%%|##|&&|\\|\\||[$][$]|[?][?]|!!|@@"
-      symbols = "^(/\\\\|\\\\/|==|=>|/=|<<|>>|[.][.]|" doubled ")"
+      symbols = "^(/\\\\|\\\\/|==|=>|/=|<<|>>|[.][.]|-[.]|" doubled ")"
       infix = "^(\\\\[A-Za-z]+|" doubled ")$"
     }
     FNR == 1 {
