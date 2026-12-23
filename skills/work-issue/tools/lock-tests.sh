@@ -4,7 +4,8 @@
 # locks the tests for the rest of the issue. A comment, not a tag push, because cloud sessions can't push tags.
 # Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the workflow
 # stops with exit 1, and no answer only warns.
-# Before it commits, it runs the check and refuses while anything fails but the new tests.
+# Before it commits, it runs the check and refuses while anything fails but the new tests. Tests that are already in
+# a commit get the same check before the first request for that commit's lock, and the refusal says how to undo it.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # A first lock only adds tests: it refuses one that changes a file already in ACCEPTANCE_DIR at the base.
 # On a rerun, it pushes a lock commit already on the branch only if that commit only adds tests.
@@ -49,9 +50,7 @@ push_lock() {
 ask_lock() {
   local sha="$1" again="$2" tag="$3" id="" reply
   shift 2
-  [ -n "$again" ] || id="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
-    --jq ".[] | select(.body | split(\"\\n\")[0] | rtrimstr(\"\\r\") == \"factory-lock: $sha\") | .id" | head -n 1)" \
-    || { echo "couldn't read issue #$n's comments to lock $sha: run lock-tests.sh again" >&2; exit 1; }
+  if [ -z "$again" ]; then find_request "$sha"; id="$request"; fi
   if [ -n "$id" ]; then
     echo "already asked for the lock of $sha on issue #$n: waiting for $tag"
   else
@@ -79,6 +78,16 @@ $2}" | gh api "repos/{owner}/{repo}/issues/$n/comments" -F body=@- --jq .id)" \
   exit 0
 }
 
+# find_request <commit>: set request to the id of the issue's first "factory-lock: <commit>" comment, or to nothing.
+# Exit 1 if the issue's comments can't be read.
+find_request() {
+  local ids
+  ids="$(gh api --paginate "repos/{owner}/{repo}/issues/$n/comments?per_page=100" \
+    --jq ".[] | select(.body | split(\"\\n\")[0] | rtrimstr(\"\\r\") == \"factory-lock: $1\") | .id")" \
+    || { echo "couldn't read issue #$n's comments to lock $1: run lock-tests.sh again" >&2; exit 1; }
+  request="${ids%%$'\n'*}"
+}
+
 # clean_reason: print stdin without any Co-Authored-By: line. Fail if nothing but white space is left. A line that
 # isn't valid UTF-8 is still text.
 clean_reason() {
@@ -96,19 +105,23 @@ is_new() {
   return 1
 }
 
-# check_first: run the checkout's .factory/check.sh with FACTORY_RESULTS before the tests are committed. Refuse,
-# with nothing committed, posted or pushed, if it reports no results, or a fail line for anything but the new tests
-# staged in ACCEPTANCE_DIR: another test, or a step such as shellcheck. New tests may fail. The check runs without
-# FACTORY_CHECK_TESTS, which a quick local run of a check may use to skip the tests, so it runs every test.
-check_first() {
-  local new=() f rdir results line bad=""
-  while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --cached --name-only -z -- "$ACCEPTANCE_DIR")
+# check_tests <undo> <git diff arguments>...: run the checkout's .factory/check.sh with FACTORY_RESULTS before a
+# request for a lock. The new tests are the files in ACCEPTANCE_DIR that the diff names. Refuse, with nothing
+# committed, posted or pushed, if the check reports no results, or a fail line for anything but the new tests:
+# another test, or a step such as shellcheck. New tests may fail. A refusal ends with what <undo> prints. The check
+# runs without FACTORY_CHECK_TESTS, which a quick local run of a check may use to skip the tests, so it runs every
+# test.
+check_tests() {
+  local undo="$1" new=() f rdir results line bad=""
+  shift
+  while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --name-only -z "$@" -- "$ACCEPTANCE_DIR")
   rdir="$(mktemp -d)"; results="$rdir/results"
   echo "running the check before locking: .factory/check.sh"
   (unset FACTORY_CHECK_TESTS; FACTORY_RESULTS="$results" bash .factory/check.sh .) > "$rdir/output" 2>&1 || true
   if [ ! -f "$results" ] || ! LC_ALL=C grep -aq '[^[:space:]]' "$results"; then
     git reset -q -- "$ACCEPTANCE_DIR"
     echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2
+    "$undo"
     exit 1
   fi
   while IFS= read -r line || [ -n "$line" ]; do
@@ -119,8 +132,42 @@ check_first() {
     echo "the check fails on more than the new tests, so locking them now would lock a test that may be wrong." >&2
     printf '%s' "$bad" >&2
     echo "Fix these, then run lock-tests.sh again. The check's output: $rdir/output" >&2
+    "$undo"
     exit 1
   fi
+}
+
+# check_commit <commit> <undo>: check_tests for the tests that <commit> adds or changes, unless the issue already
+# has the request for the lock of <commit>.
+check_commit() {
+  find_request "$1"
+  [ -n "$request" ] || check_tests "$2" "$1^" "$1"
+}
+
+# origin_holds <commit>: origin's copy of the issue branch holds <commit>.
+origin_holds() {
+  git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null \
+    && git merge-base --is-ancestor "$1" "refs/remotes/origin/$branch"
+}
+
+# undo_nothing: print nothing, for tests that aren't in a commit yet.
+undo_nothing() { :; }
+
+# undo_head: print, to stderr, how to undo HEAD, a commit of tests.
+undo_head() {
+  echo "The tests are in a commit. Undo it, which keeps its changes:" >&2
+  echo "  git reset --soft HEAD^" >&2
+  if origin_holds HEAD; then
+    echo "Origin's branch holds that commit, so replace it there too:" >&2
+    echo "  git push --force-with-lease origin $branch" >&2
+  fi
+}
+
+# undo_branch: print, to stderr, how to undo a first lock's commit that has code after it.
+undo_branch() {
+  echo "The tests are in a commit with code after it. Start the branch again from $base: keep the tests, lock" \
+    "them, and only then commit code." >&2
+  restart_push
 }
 
 # fetch_base: set base to the branch that the issue's PR targets, milestone-<M> or the trunk, and fetch it.
@@ -202,10 +249,8 @@ relock_after_code() {
   first="$(git rev-list --reverse HEAD --not "refs/remotes/origin/$base" | head -n 1)"
   [ -n "$first" ] && [ "$(git log -1 --format=%s "$first")" = "Add acceptance tests for #$n" ] || return 0
   only_tests "$first"
-  if ! git fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null \
-     || ! git merge-base --is-ancestor "$first" "refs/remotes/origin/$branch"; then
-    git push -q origin "$branch"
-  fi
+  check_commit "$first" undo_branch
+  origin_holds "$first" || git push -q origin "$branch"
   echo "no tag $lock on origin, and $branch has commits after its lock commit: asking again for the lock of $first"
   ask_lock "$first" again "$lock"
 }
@@ -214,7 +259,7 @@ if [ "${1:-}" = --amend ]; then
   reason="${2:?usage: lock-tests.sh --amend \"<reason the tests are wrong>\"}"
   [ -n "$locked" ] || { echo "not locked yet: just fix the tests" >&2; exit 1; }
   [ ! -e "$marker" ] || { echo "already unlocked: fix the tests, then run lock-tests.sh" >&2; exit 1; }
-  [ "$amends" -lt "$MAX_AMENDMENTS" ] || { echo "already amended $amends times: escalate instead (work-issue step 7)" >&2; exit 1; }
+  [ "$amends" -lt "$MAX_AMENDMENTS" ] || { echo "already amended $amends times: go to step 7 of work-issue, which says when to escalate" >&2; exit 1; }
   reason="$(printf '%s\n' "$reason" | clean_reason)" || exit 1
   printf '%s\n' "$reason" > "$marker"
   echo "unlocked $ACCEPTANCE_DIR: fix the tests, then run lock-tests.sh to relock"
@@ -229,10 +274,12 @@ if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
   awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | sed -E 's#^refs/tags/##; s#\^\{\}$##' \
     | grep -qE "^acceptance/$n(\.[0-9]+)?$" && head_tagged=1
   if [ -z "$head_tagged" ] && [ "$subject" = "Amend acceptance tests for #$n" ] && [ -n "$locked" ]; then
+    check_commit "$(git rev-parse HEAD)" undo_head
     push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
   elif [ -z "$head_tagged" ] && [ "$subject" = "Add acceptance tests for #$n" ] && [ -z "$locked" ]; then
     first_on_base HEAD^
     only_tests HEAD
+    check_commit "$(git rev-parse HEAD)" undo_head
     push_lock "$lock"
   fi
   [ -n "$locked" ] || relock_after_code
@@ -243,7 +290,7 @@ fi
 
 if [ -e "$marker" ]; then
   reason="$(clean_reason < "$marker")" || exit 1
-  check_first
+  check_tests undo_nothing --cached
   git commit -q -m "Amend acceptance tests for #$n" -m "$reason" -- "$ACCEPTANCE_DIR"
   push_lock "$lock.$((amends + 1))" "$reason"
 fi
@@ -258,6 +305,6 @@ if [ -n "$kept" ]; then
   echo "Keep each of them as it is at $base: a first lock only adds tests. Then run lock-tests.sh again." >&2
   exit 1
 fi
-check_first
+check_tests undo_nothing --cached
 git commit -q -m "Add acceptance tests for #$n" -- "$ACCEPTANCE_DIR"
 push_lock "$lock"
