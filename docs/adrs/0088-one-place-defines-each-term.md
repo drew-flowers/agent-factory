@@ -9,7 +9,7 @@ The template of the docs index has a section `## Terms`, but no skill reads it o
 - `## Terms` of the docs index is the one place that defines a term of the product. A line gives the term and its meaning. When a reader could take the term for a neighbour, the line also names that neighbour after `Not:`.
 - `/shape` proposes each new or changed term with the design. The owner approves it at gate 1.
 - `/bug`, `check-criteria`, the builder, the verifier and the design review read the section.
-- `check-criteria` has a kind of probe for terms. It reports a word of a criterion that no term defines, only when two readings of the word give different results for that criterion. It also reports two words that the draft uses for one thing.
+- `check-criteria` has a kind of probe for terms. It reports a word of a criterion that neither a term nor a spec of the issue defines, only when two readings of the word give different results for that criterion. It also reports two words that the draft uses for one thing.
 - A wrong word in a PR is a note for the owner, not a fail (ADR 0065).
 
 The owner chose a shared language that the skills use. The agent designed the rest.

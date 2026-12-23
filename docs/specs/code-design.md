@@ -11,7 +11,7 @@ A milestone delivers code that a later session can change from readable code, th
 ### Derived from the core
 
 - A design fault is code that breaks a written standard. A standard is a principle skill, a line of a spec or an ADR. So a finding about design quotes the standard that the code breaks. See [ADR 0072](../adrs/0072-a-design-fault-breaks-a-written-standard.md).
-- A review can find only what a standard covers. So a project with code writes its code standards, or declines them, before its next build.
+- A review can find only what a standard covers. So a project with code writes its code standards, or declines them, before its next design that isn't a small change.
 - The owner corrects a structure most cheaply before any code exists, and understands it best from a diagram.
 - No PR causes a design that grows worse by small steps. So one review reads the whole source.
 - A judgement about design fails no PR and blocks no milestone (ADR 0065).

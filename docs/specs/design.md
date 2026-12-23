@@ -60,16 +60,16 @@ A link that adds nothing to a design is left out. A small change's playback is o
 - `/shape` drafts a model when a design adds or changes a thing with states, or a rule that covers several things. Each other design has none.
 - The owner sees each line that the design adds or changes, in plain words, with each guess marked `(agent)`. The owner corrects them before `/shape` draws the structure, and gate 1 approves both. A small change shows a line only when it changes that line.
 - The model is the section `## Domain model` of the area's spec. A thing has its model in one spec, and another spec links it. The section `## Domain model` of the docs index links each spec that has one.
-- Each line that the design adds or changes has a criterion or an out-of-scope line. `check-criteria` reports each line that has neither. In `verify-pr`, that finding is a note.
+- Each line that the design adds or changes has a criterion or an out-of-scope line. `/shape` lists these lines in the changeset that it gives `check-criteria`, which reports each line that has neither.
 - The rules of the domain model give a model check its promises, and the changes give it its paths.
 - When the build shows that a line of the model is wrong, the builder escalates, because the line is part of a spec. When the build shows a thing that the model lacks, and no line is wrong, the builder writes a `factory-note:` line.
 
 ### Terms
 
 - `## Terms` of the docs index is the one place that defines a term of the product. A line gives the term and its meaning, and names after `Not:` each neighbour that a reader could take it for. See [ADR 0088](../adrs/0088-one-place-defines-each-term.md).
-- `/shape` proposes each new or changed term with the design, and the owner approves it at gate 1. The criteria, the specs and the code then use that word.
+- `/shape` proposes each new or changed term with the design, and the owner approves it at gate 1. In a small change, the owner approves it at gate 2. The criteria, the specs and the code then use that word.
 - `/bug`, `check-criteria`, the builder, the verifier and the design review read the section. The verifier reads it from the PR's base.
-- `check-criteria` reports a word of a criterion that no term defines, when two readings of the word give different results for that criterion. It also reports two words for one thing.
+- `check-criteria` reports a word of a criterion that neither a term nor a spec of the issue defines, when two readings of the word give different results for that criterion. It also reports two words for one thing.
 - For the verifier, a wrong word in a PR is a note for the owner, not a fail. The design review can fix it, as it fixes its other findings.
 
 ### The more ambitious version
@@ -112,7 +112,7 @@ When a design adds a path, an actor or a promise to an area where several of the
 
 ### Structure and code standards
 
-For a request that changes code, `/shape` shows the structure as diagrams at gate 1. See [code design](code-design.md). When the project lacks code standards or a domain model, `/shape` offers [`/onboard`](onboarding.md#the-offer) before the design starts.
+For a request that changes code, `/shape` shows the structure as diagrams at gate 1. See [code design](code-design.md). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
 
 ### Issues
 
