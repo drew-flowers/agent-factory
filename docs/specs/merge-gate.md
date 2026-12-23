@@ -45,6 +45,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 - The gate refuses a PR when a lock tag of its issue on origin doesn't lead to a commit. An annotated tag that points to a commit counts as a commit.
 - The gate refuses a PR with no lock, except as [An issue with no lock](#an-issue-with-no-lock) and [A refactor](#a-refactor) say. It refuses a PR with a first lock that adds no tests, or with a third amendment. It refuses a PR with a locked test that differs from the newest lock. It refuses a PR that changes a test in `ACCEPTANCE_DIR` that its issue's locks don't hold, except as [A refactor](#a-refactor) says.
 - The gate refuses a PR unless its first lock came before the code. The first lock's commit must be one commit on top of the base branch, and it must change only files in `ACCEPTANCE_DIR`. The first commit of the PR's branch must be that commit, or a commit with the same patch, compared as for a verdict below. See [ADR 0021](../adrs/0021-first-lock-is-the-first-commit.md).
+- The gate doesn't check that a first lock only adds tests. `lock-tests.sh` and the lock workflow refuse a first lock that changes an earlier test. See [ADR 0086](../adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md).
 
 ### An issue with no lock
 
