@@ -20,9 +20,9 @@ The lab is the directory holding `LAB.md`: this repo's root, or the path in the 
 <lab>/
   LAB.md                intent, system catalog, interaction matrix, feedback loops, topics
   topics/<slug>.md      one journal per topic
-  topics/<slug>/        the evidence its decisions rest on
+  topics/<slug>/        the evidence its decisions rest on, and the topic's model, its .cfg file and the runner's output
   sandbox/              shared model code that grows as systems are adopted
-  experiments/<slug>/   one small runner per experiment, using the sandbox
+  experiments/<slug>/   one small runner per experiment, using the sandbox (a model check has none of its own here)
   out/                  generated evidence: regenerable, not committed
 ```
 
@@ -30,7 +30,7 @@ If there's no lab, ask the owner where it goes: a directory in the product repo,
 
 ### The firewall
 
-Lab code is evidence, not product code. It never reaches the product except as decisions, invariants and reference material carried by `/shape`. Make sure the product can't pick it up by accident:
+Lab code is evidence, not product code. It never reaches the product except as decisions, invariants, reference material and the model of a topic, all carried by `/shape`. Make sure the product can't pick it up by accident:
 
 - The product build must not compile it. For example, .NET projects compile every `.cs` file below them, so exclude the lab (`<Compile Remove="lab/**" />`) or keep it outside the project folder. Tools that scan the whole tree, such as bundlers, test runners and linters, need the lab excluded too.
 - If the product has `.factory/config`, add the lab path to `PROTECTED`, so factory PRs that touch it wait for the owner.
@@ -51,8 +51,8 @@ Keep the topic's journal current after every step, so a session can stop anywher
    - **Simulated:** quantities and thresholds. "Retries back off with jitter, and the rate limiter sheds load above its threshold."
 
    Record each in the matrix. Offer the shallowest fidelity first. For each rule-based or simulated interaction, ask the owner whether they know its outcome. Each one whose outcome the owner doesn't know needs an experiment.
-6. **Agree an experiment card** (see [Experiment cards](#experiment-cards)) before building anything. If the owner's topic has no number in digits, first ask the owner which number in the specs the experiment tests, and wait for the answer, also when the owner has told you to build. When the question names two or more options, the card has a variant for each option. Words of the owner that tell you to build or run the experiment, such as "let's try it", are the agreement: write the card with your choices marked `(agent)`, tell the owner what you chose, and build. The owner can still change them at review.
-7. **Build and run it.** Build the smallest model that answers the card, putting reusable model code in `sandbox/` and the runner in `experiments/<slug>/`. Keep it seeded and deterministic, run the card's sanity checks and controls before trusting anything, and produce the evidence the card names. See `${CLAUDE_SKILL_DIR}/references/evidence.md` and, for simulations, `${CLAUDE_SKILL_DIR}/references/systems.md`. Stay within the card: its Model line says what the model is. Change the code only to make it do what the words of the Model line say. A value of a parameter inside a range that the card's Model or Variants line gives is within the card. Record each change to the code and each such value on the card under Deviations, and why. For each other change, such as a new mechanism or a system that the Model line doesn't name, stop: report what you have, and agree a new card. If the card turns out to be wrong, stop and agree a new one.
+6. **Agree an experiment card** (see [Experiment cards](#experiment-cards)) before building anything. The next sentence is for each experiment that isn't a model check. If the owner's topic has no number in digits, first ask the owner which number in the specs the experiment tests, and wait for the answer, also when the owner has told you to build. When the question names two or more options, the card has a variant for each option. Words of the owner that tell you to build or run the experiment, such as "let's try it", are the agreement: write the card with your choices marked `(agent)`, tell the owner what you chose, and build. The owner can still change them at review.
+7. **Build and run it.** Build the smallest model that answers the card. For a model check, follow `${CLAUDE_SKILL_DIR}/references/model-checks.md`: it puts no runner in `experiments/<slug>/`. For each other experiment, put reusable model code in `sandbox/` and the runner in `experiments/<slug>/`, and keep it seeded and deterministic. Run the card's sanity checks and controls before trusting anything, and produce the evidence the card names. See `${CLAUDE_SKILL_DIR}/references/evidence.md` and, for simulations, `${CLAUDE_SKILL_DIR}/references/systems.md`. Stay within the card: its Model line, or the Promises and Paths lines of a model check, say what the model is. Change the code only to make it do what the words of those lines say. A value of a parameter inside a range that the card's Model or Variants line gives is within the card. Record each change to the code and each such value on the card under Deviations, and why. For each other change, such as a new mechanism or a system that those lines don't name, stop: report what you have, and agree a new card. If the card turns out to be wrong, stop and agree a new one.
 8. **Review together.** Show the evidence (Read images yourself, and point the owner to files they can open), then say what you saw against the hypothesis. Lead with surprises. With each result, offer a scripted or rule-based way to get the outcome alongside any deeper fix, so the owner can choose less depth as easily as more. The owner decides: answered, revise and rerun, a new card, simplify, park, or drop it. Record the result and decision on the card, copy the evidence the decision rests on into `topics/<slug>/`, and update the catalog, matrix and loops.
 
    **Watch for depth.** Step 4 catches new systems; this catches a topic going deeper on the same one. Before proposing a new mechanism to fix the last result, or once one system has had three cards, stop and ask the owner whether the topic still serves the intent, and whether the interaction could be scripted or rule-based instead. The owner may go on, simplify, or **park** it: a parked topic or system keeps a **Resume** note in its journal (where it stopped, what was tried, what to try next) and its status in `LAB.md` becomes `parked`.
@@ -75,6 +75,7 @@ Write the handoff in the journal, and invoke the `ste` skill on it, because `/sh
 - **Invariants:** testable properties with bounds and how to measure them. "Across 500 seeds, queue depth never exceeds 10,000 jobs after a 60-second outage."
 - **Parameters:** the ranges that worked, and what broke outside them.
 - **Judged by feel:** what tests can't prove.
+- **Model:** the topic's model, if it has one: the lab paths of its `.tla` file, its `.cfg` file and the runner's output, with the commit.
 - **Reference:** for each result that the owner asks to keep as reference, the algorithm as pseudocode or a short spec, with the lab path and commit. It informs the issues and never replaces their criteria.
 - **Open:** anything left, each cheap to change.
 
@@ -96,6 +97,13 @@ Write the handoff in the journal, and invoke the `ste` skill on it, because `/sh
 - **Result:** after the run, what we saw, linking the evidence.
 - **Decision:** the owner's call.
 ```
+
+A **model check** is a type of experiment. It tries every order of a design's paths, and shows each path that breaks a promise. `${CLAUDE_SKILL_DIR}/references/model-checks.md` says when it fits and how to run it. Read it before you agree the card. The card has these lines in place of the Model and Variants lines:
+
+- **Promises:** each rule that holds after every path, in the owner's words.
+- **Paths:** each way in which the state changes.
+
+The rules about a number don't apply to a model check: ask for no number, and give the card no Derivation line. The topic's model, its `.cfg` file and the runner's output are in `topics/<slug>/`. The shared `${CLAUDE_SKILL_DIR}/tools/check-model.sh` takes the place of a runner in `experiments/<slug>/`.
 
 ## LAB.md
 
