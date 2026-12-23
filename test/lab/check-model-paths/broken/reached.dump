@@ -1,0 +1,20 @@
+State 1:
+/\ x = 0
+/\ path = "Init"
+
+State 2:
+/\ x = 1
+/\ path = "Step"
+
+State 3:
+/\ x = 1
+/\ path = "Ran"
+
+State 4:
+/\ x = 2
+/\ path = "Step"
+
+State 5:
+/\ x = 3
+/\ path = "Step"
+

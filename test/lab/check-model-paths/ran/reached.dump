@@ -15,6 +15,6 @@ State 4:
 /\ x = 3
 
 State 5:
-/\ path = "Reset"
+/\ path = "LoadUser"
 /\ x = 0
 

@@ -1,45 +1,39 @@
 #!/usr/bin/env bash
-# The paths that TLC's coverage doesn't list, below a guard or a \E over an empty set, in the module that the runner
-# gets and in one that it extends, and by each form in which a path gives its name to path. The recordings are of the
-# real TLC 1.7.4.
+# Which operators the runner names, for a path that TLC's coverage doesn't list and for a model that breaks the form
+# of docs/specs/model-checks.md. The recordings are of the real TLC 1.7.4.
 . "$(dirname "$0")/../acceptance/611-lib.sh"
 export REC="$ROOT/test/lab/check-model-paths"
 
-# never <scenario> <module> <paths>: the runner names these paths, and no other, as paths that never run.
-never() {
+# names <scenario> <cause> <operators>: the runner refuses the model, and names these operators and no other.
+names() {
   model "$1"
-  MODEL="$MODEL_DIR/$2.tla"
   run
-  refused 'never run'
-  grep -qx "check-model: these paths of $MODEL never run: $3" "$FX/err" || fail "expected only the paths $3"
+  refused "$2"
+  [ "$(sed -n '1s/^check-model:.*: //p' "$FX/err")" = "$3" ] || fail "expected only the operators $3"
 }
-never guard Guard Jump
-never empty Empty StepN
-never helper Helper Jump
-# Joined is the one name that isn't in the text. TLC's coverage lists it.
-never forms Forms "Braces FromConfig FromList Infix Joined Local Member Nested Parameter Primed Record Renamed \
-Renaming Return Space Sum"
 
-# A name that the text doesn't hold: joined, cut out of a string, the name of a field, or given to a helper that
-# has the guard. Step and Go are in paths that ran.
-model computed
+# A path that never runs, below a guard in a module that the model extends, and below a \E over an empty set.
+names guard 'never run' Jump
+names empty 'never run' StepN
+
+# Each way to break the form, and each operator that uses one. Ran breaks it too, but a state has its name.
+names broken 'break the form' "Alone, Below, Boxed, Constant, Ended, Foreign, Give, Given, Go, Helped, Infix, \
+Joined, Kept, Listed, Local, Mark, Marked, Member, Named, Next, One, Other, Parens, Return, Tight, Tuple, Twin, Two, go"
+
+# Each operator that breaks the form has a state with its name, so they are named all the same.
+names ran 'break the form' 'LoadUser, Next'
+
+# A first state has the name of a path.
+names first 'break the form' 'Spec, Start'
+grep -qx 'A first state has the name of these paths: Reset' "$FX/err" || fail "the path Reset isn't named"
+
+# No operator is a path.
+model none
 run
-refused 'can be paths that never run: Check Choose Cut Joined LoadUser'
-! grep -qE 'Step|Go' "$FX/err" || fail "a path that ran, or a part of one, is named"
+refused 'has no path'
 
-# A joined name again: Tight has no space around /\, and Tuple ends in >>, right before the next definition.
-model symbols
-run
-refused 'can be paths that never run: Tight Tuple'
-
-# An operator that isn't a path, but has its own name as a string, is no path that never runs.
-model ran
-run
-status 0
-lines 'Small: holds'
-
-# Each path runs: one whose name is joined, one in two parts, and each with a helper that only reads path.
-model live
+# A model that keeps the form, with path, its prime and the names of paths in places that only look like a break.
+model kept
 run
 status 0
 lines 'Small: holds'
