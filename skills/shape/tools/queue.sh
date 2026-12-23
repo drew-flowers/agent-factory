@@ -60,7 +60,7 @@ case "$cmd" in
     stdin_body
     if [ -s "$TMP/body" ] && [ "$(tail -c 1 "$TMP/body" | od -An -tx1 | tr -d ' ')" != 0a ]; then echo >> "$TMP/body"; fi
     echo "factory-source: $src" >> "$TMP/body"
-    ensure_label "$LABEL" 5319E7 "Waiting for /shape: not for builders"
+    ensure_label "$LABEL"
     call POST "$R/issues" -f title="${args[0]}" -F body=@- -f "labels[]=$LABEL" --jq .number < "$TMP/body" || exit 2
     ;;
   list)

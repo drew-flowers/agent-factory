@@ -14,7 +14,7 @@ Change nothing: edit no file of the clone, commit nothing, push nothing, and wri
 
 ## Source
 
-The source is each file of code in the repo, such as a program or a script in any language, that isn't a test. A test is a file in `ACCEPTANCE_DIR` (see `.factory/config`), a file that the project's check runs as a test, or a file that only tests read. A document, such as a Markdown file, a data file, a settings file, a generated file and a copy of another project's code are not source.
+The source is each file of code in the repo, such as a program or a script in any language, that isn't a test. A test is a file in `ACCEPTANCE_DIR` (see `.factory/config`), a file that the project's check runs as a test, or a file that only tests read. A document, such as a Markdown file, a data file, a settings file, a generated file, a model in `SPECS_DIR` (its `.tla` and `.cfg` files) and a copy of another project's code are not source.
 
 ## Workflow
 
@@ -31,7 +31,7 @@ The source is each file of code in the repo, such as a program or a script in an
 2. **Read the standards:**
    - The code standards: each ADR that the section `## Code standards` of the docs index, `README.md` in `DOCS_DIR`, links.
    - The principle skills: `${CLAUDE_SKILL_DIR}/../solid-design/SKILL.md`, `${CLAUDE_SKILL_DIR}/../names-say-the-job/SKILL.md` and `${CLAUDE_SKILL_DIR}/../model-the-domain/SKILL.md`.
-   - The specs: each file in `SPECS_DIR`.
+   - The specs: each `.md` file in `SPECS_DIR`.
 
    `DOCS_DIR` and `SPECS_DIR` are settings in `.factory/config`, `docs` and `docs/specs` by default.
 3. **Read all the source**, each file whole: the files that the milestone changed and each other file.

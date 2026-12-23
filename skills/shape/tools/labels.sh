@@ -1,0 +1,22 @@
+# shellcheck shell=bash
+# The factory's labels on GitHub. setup.sh and gh-lib.sh source this file. Runs on macOS's bash 3.2.
+
+# label_style <name>: print the colour of the label, a space, then its description. Returns 1 when the factory has no
+# such label.
+label_style() {
+  case "$1" in
+    factory:ready) echo "0E8A16 Shaped and ready to build" ;;
+    factory:in-progress) echo "FBCA04 An agent is building this" ;;
+    factory:review) echo "1D76DB PR open, awaiting verification or the gate" ;;
+    factory:needs-human) echo "D93F0B Stopped: the owner needs to decide" ;;
+    factory:flagged) echo "C5DEF5 Merged into a milestone; check it at the milestone review" ;;
+    factory:needs-refinement) echo "5319E7 Waiting for /shape: not for builders" ;;
+    factory:no-lock) echo "BFD4F2 Changes only prose: no locked tests, so the gate shows it to the owner" ;;
+    factory:refactor) echo "D4C5F9 Changes structure and no behaviour: no lock of its own" ;;
+    factory:light) echo "C5DEF5 Changes only the words of a skill, not what a reader does" ;;
+    type:bug) echo "D73A4A Breaks behaviour the owner approved" ;;
+    risk:low) echo "C2E0C6 Tests can prove it and mistakes are cheap" ;;
+    risk:high) echo "B60205 Always needs the owner" ;;
+    *) return 1 ;;
+  esac
+}

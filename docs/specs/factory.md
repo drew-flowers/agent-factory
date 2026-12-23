@@ -42,7 +42,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 
 ### The docs
 
-- `docs/specs` holds one spec for each area of the product, as it will be once the open milestone merges. A change edits the spec in place.
+- `docs/specs` holds one spec for each area of the product, as it will be once the open milestone merges. A change edits the spec in place. A spec can have a model beside it, in a `.tla` and a `.cfg` file. See [model checks](model-checks.md).
 - `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
 - `docs/README.md` indexes the specs and ADRs and defines the terms. Readers read the index, then only the files the work needs.
 - `docs/roadmap.md` holds the milestones already placed, in order.
@@ -128,7 +128,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### Settings
 
 - The settings are in `.factory/config` on the trunk.
-- A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`, and `FACTORY_BUILDER_MODEL`, which has no setting in `.factory/config`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
+- A setting that only changes how the factory runs may come from an environment variable, which overrides `.factory/config`. Today that is `PARALLEL`, as `FACTORY_PARALLEL`, and `FACTORY_BUILDER_MODEL` and `FACTORY_MODEL_SECONDS`, which have no setting in `.factory/config`. A setting that the gate reads never comes from the environment. See [ADR 0024](../adrs/0024-run-settings-from-the-environment.md).
 
 - `FACTORY_BUILDER_MODEL` names the model of each builder of an issue: `sonnet` when it is unset or empty. A builder of an issue whose PRs hold two fail verdicts or more uses the session's model. See [ADR 0067](../adrs/0067-every-builder-uses-the-cheaper-model.md).
 

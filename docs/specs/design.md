@@ -87,6 +87,10 @@ A criterion still names the inputs that it covers. A generator over a named clas
 
 An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
 
+### Model checks
+
+When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. Each confirmed bad path becomes a criterion, or an out-of-scope line when the owner accepts it. See [model checks](model-checks.md).
+
 ### Structure and code standards
 
 For a request that changes code, `/shape` drafts the project's code standards when it has none, and shows the structure as diagrams at gate 1. See [code design](code-design.md).

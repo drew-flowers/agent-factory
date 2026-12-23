@@ -10,16 +10,11 @@
 #   exit 2  a call to GitHub failed; it names the call, and prints no line
 # Run it in the repo's clone. Runs on macOS's bash 3.2.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/github-read.sh"
 N="${1:-}"
 [ $# = 1 ] && [[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "usage: builder-model.sh <issue number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 
-# get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.
-get() {
-  gh api --paginate "$1" --jq "$2" || { echo "builder-model.sh: GitHub call failed: GET $1" >&2; return 2; }
-}
-
-# The fail verdicts of each PR of the issue add up across its PRs, open or closed.
 prs="$(get "$R/pulls?state=all&per_page=100" ".[] | select(.head.ref | startswith(\"issue-$N-\")) | .number")" || exit 2
 fails=0
 for pr in $prs; do

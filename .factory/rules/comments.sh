@@ -21,12 +21,21 @@ files=(
   .github/workflows/factory-cleanup.yml
   .github/workflows/factory-lock.yml
   skills/audit/tools/audit.sh
+  skills/check-criteria/tools/build-branch.sh
   skills/lab/templates/gitignore
+  skills/lab/tools/check-model.sh
+  skills/lab/tools/fetch-tlc.sh
+  skills/lab/tools/model-form.awk
   skills/lab/tools/setup.sh
+  skills/run-milestone/tools/builder-model.sh
   skills/run-milestone/tools/counts.sh
+  skills/run-milestone/tools/github-read.sh
+  skills/run-milestone/tools/pick-batch.sh
+  skills/run-milestone/tools/usage-part.sh
   skills/run-milestone/tools/usage.sh
   skills/shape/tools/gh-lib.sh
   skills/shape/tools/issue.sh
+  skills/shape/tools/labels.sh
   skills/shape/tools/milestone.sh
   skills/shape/tools/queue.sh
   skills/shape/templates/bans
@@ -38,11 +47,13 @@ files=(
   skills/shape/templates/rules/bans.sh
   skills/shape/templates/rules/comments.sh
   skills/shape/templates/rules/file-size.sh
+  skills/shape/templates/source-files.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/review.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
+  skills/work-issue/tools/land.sh
   skills/work-issue/tools/lock-tests.sh
   skills/work-issue/tools/merge-gate.sh
   skills/work-issue/tools/trunk.sh
