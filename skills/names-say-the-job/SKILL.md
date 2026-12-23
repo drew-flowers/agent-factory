@@ -14,7 +14,7 @@ description: "Principle: a name tells the reader the job of the thing, and tells
 A name tells the reader the job of the thing, and tells it apart from each neighbour.
 
 - Compare the names of a folder with each other. A reader who sees only those names picks the right one for a job.
-- Use the terms of the specs. A concept that the specs name keeps that name in the code.
+- Use the terms of the specs and of `## Terms` of the docs index. A concept that they name keeps that name in the code.
 
 ## Why
 

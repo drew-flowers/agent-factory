@@ -16,4 +16,4 @@ A link to each ADR of the project about its code: the layout of the source, what
 
 ## Terms
 
-Words with a meaning in this repo that a newcomer could get wrong.
+One line for each term of the product: the term and its meaning. After `Not:`, the line names each neighbour that a reader could take the term for.

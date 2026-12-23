@@ -32,6 +32,7 @@ The source is each file of code in the repo, such as a program or a script in an
    - The code standards: each ADR that the section `## Code standards` of the docs index, `README.md` in `DOCS_DIR`, links.
    - The principle skills: `${CLAUDE_SKILL_DIR}/../solid-design/SKILL.md`, `${CLAUDE_SKILL_DIR}/../names-say-the-job/SKILL.md` and `${CLAUDE_SKILL_DIR}/../model-the-domain/SKILL.md`.
    - The specs: each `.md` file in `SPECS_DIR`.
+   - The terms: each line of the section `## Terms` of the docs index, when the index has that section.
 
    `DOCS_DIR` and `SPECS_DIR` are settings in `.factory/config`, `docs` and `docs/specs` by default.
 3. **Read all the source**, each file whole: the files that the milestone changed and each other file.
