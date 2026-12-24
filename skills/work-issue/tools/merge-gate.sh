@@ -33,11 +33,11 @@ if [ "$trunk" != "$default" ]; then
     || notrunk "BASE_BRANCH on $default names $trunk, but origin has no branch $trunk"
 fi
 R="repos/{owner}/{repo}"
-q() { gh api "$R/pulls/$PR" --jq "$1"; }
+pr_field() { gh api "$R/pulls/$PR" --jq "$1"; }
 # list <path> <jq filter>: the filter's output for every page of the list at <path>, 100 a page.
 list() { gh api --paginate "$1?per_page=100" --jq "$2"; }
-base="$(q .base.ref)"
-branch="$(q .head.ref)"
+base="$(pr_field .base.ref)"
+branch="$(pr_field .head.ref)"
 cantfetch() { echo "can't fetch PR $PR" >&2; exit 1; }
 git fetch -q --no-tags origin "$trunk" "$base" || cantfetch
 # head_src: what to fetch from origin for the PR's head: GitHub's pull ref, or, when GitHub didn't create it,
@@ -47,13 +47,13 @@ git fetch -q --no-tags origin "$trunk" "$base" || cantfetch
 head_src() {
   if git ls-remote --exit-code origin "refs/pull/$PR/head" >/dev/null 2>&1; then
     echo "refs/pull/$PR/head"
-  elif [ "$(q '(.head.repo.full_name // "") == .base.repo.full_name')" = true ] \
+  elif [ "$(pr_field '(.head.repo.full_name // "") == .base.repo.full_name')" = true ] \
     && git ls-remote --heads origin "refs/heads/$branch" | awk -v r="refs/heads/$branch" '$2 == r { f = 1 } END { exit !f }'
   then
     echo "refs/heads/$branch"
-  elif [ "$(q .merged)" = true ]; then
+  elif [ "$(pr_field .merged)" = true ]; then
     local sha
-    sha="$(q .head.sha)" && [ -n "$sha" ] && echo "$sha"
+    sha="$(pr_field .head.sha)" && [ -n "$sha" ] && echo "$sha"
   else
     return 1
   fi
@@ -90,13 +90,13 @@ eval "$config"
 EVALS_DIR="${EVALS_DIR:-evals}"
 
 for _ in 1 2 3 4 5; do
-  head="$(q .head.sha)"
+  head="$(pr_field .head.sha)"
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
   sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; fetch_head
 done
 fail=(); human=(); nolock=""; refactor=""; owner_only=""
-no() { fail+=("$1"); }
-ask() { human+=("$1"); }
+add_refusal() { fail+=("$1"); }
+add_owner_reason() { human+=("$1"); }
 n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
 
 # suppressions <file>: each line that the PR adds to <file> and that matches SUPPRESSIONS, as
@@ -164,14 +164,15 @@ refactor_tests() {
       hit=""
       for p in ${named[@]+"${named[@]}"}; do [ "$p" != "$path" ] || hit=1; done
       if [ -z "$hit" ]; then
-        no "issue #$n is a refactor, and its ## Locked tests doesn't name a file that its PR changes in ACCEPTANCE_DIR or moves there: $path"
+        add_refusal "issue #$n is a refactor, and its ## Locked tests doesn't name a file that its PR changes in ACCEPTANCE_DIR or moves there: $path"
       elif [[ " $changed" != *" $path "* ]]; then
         changed="$changed$path "
       fi
       [ "$from" != "$to" ] || break
     done
   done < <(git diff -M --name-status -z "origin/$base...$head")
-  [ -z "$changed" ] || { ask "issue #$n is a refactor that changes a locked test: ${changed% }"; owner_only=1; }
+  [ -z "$changed" ] \
+    || { add_owner_reason "issue #$n is a refactor that changes a locked test: ${changed% }"; owner_only=1; }
 }
 
 # without_lock: for an issue with no lock tag on origin, set nolock or refactor, as its labels say. Reads $labels.
@@ -197,22 +198,22 @@ owner_rules() {
   for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}"; do
     [ -n "${s#*=}" ] || continue
     rc=0; grep -qE -- "${s#*=}" < /dev/null 2> /dev/null || rc=$?
-    [ "$rc" != 2 ] || ask "${s%%=*} in .factory/config isn't a regex that grep -E can read: ${s#*=}"
+    [ "$rc" != 2 ] || add_owner_reason "${s%%=*} in .factory/config isn't a regex that grep -E can read: ${s#*=}"
   done
   if [ -n "$n" ]; then
-    [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || ask "AUTO_MERGE is off"
+    [ "$base" != "$trunk" ] || [ "$AUTO_MERGE" = on ] || add_owner_reason "AUTO_MERGE is off"
     if grep -qx 'risk:high' <<<"$labels"; then
       body="$(issue_body)" || exit 1
       reasons=0
       while IFS= read -r line; do
-        ask "issue #$n is risk:high: $line"; reasons=1
+        add_owner_reason "issue #$n is risk:high: $line"; reasons=1
       done < <(risk_lines <<<"$body")
-      [ "$reasons" = 1 ] || ask "issue #$n is risk:high and names no reason"
+      [ "$reasons" = 1 ] || add_owner_reason "issue #$n is risk:high and names no reason"
     else
-      grep -qx 'risk:low' <<<"$labels" || ask "issue #$n isn't risk:low"
+      grep -qx 'risk:low' <<<"$labels" || add_owner_reason "issue #$n isn't risk:low"
     fi
-    [ -z "$nolock" ] || ask "issue #$n has no locked tests"
-    [ -z "$refactor" ] || ask "issue #$n is a refactor with no lock of its own"
+    [ -z "$nolock" ] || add_owner_reason "issue #$n has no locked tests"
+    [ -z "$refactor" ] || add_owner_reason "issue #$n is a refactor with no lock of its own"
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   while IFS= read -r -d '' f; do
@@ -222,9 +223,9 @@ owner_rules() {
     esac
     [ -z "${SUPPRESSIONS:-}" ] || sups="$sups$(suppressions "$f")"
   done < <(git diff --no-renames --name-only -z "origin/$base...$head")
-  [ -z "$hit" ] || ask "touches protected paths: $hit"
-  [ -z "$docs" ] || ask "touches the docs: $docs"
-  [ -z "$sups" ] || ask "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
+  [ -z "$hit" ] || add_owner_reason "touches protected paths: $hit"
+  [ -z "$docs" ] || add_owner_reason "touches the docs: $docs"
+  [ -z "$sups" ] || add_owner_reason "adds suppressions, lines that match SUPPRESSIONS: ${sups%; }"
   while IFS= read -r -d '' f; do
     ! grep -qE -- "$PROTECTED" <<<"$f" || continue
     case "$f" in
@@ -232,7 +233,8 @@ owner_rules() {
       *.md) mds="$mds$f " ;;
     esac
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
-  [ -z "$mds" ] || ask "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
+  [ -z "$mds" ] \
+    || add_owner_reason "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
 }
 
 # milestone_flags: set flags to the flags for the milestone review, and empty $human. Into a milestone branch, they
@@ -247,7 +249,7 @@ milestone_flags() {
   [ "$base" != "$trunk" ] && [ -z "$owner_only" ] || return 0
   if [ ${#human[@]} -gt 0 ]; then flags=("${human[@]}"); fi
   human=()
-  body="$(q '.body // ""')" || { echo "can't read the body of PR $PR" >&2; exit 1; }
+  body="$(pr_field '.body // ""')" || { echo "can't read the body of PR $PR" >&2; exit 1; }
   while IFS= read -r line; do
     flags+=("$line")
   done < <(LC_ALL=C awk '{ sub(/\r$/, "") } /^factory-choice:/ { gsub(/;/, ","); print }' <<<"$body")
@@ -293,8 +295,8 @@ lockref() {
 # on_base: the first lock's parent is a commit of the base. Reads $base_lock.
 on_base() { git merge-base --is-ancestor "$base_lock^" "origin/$base"; }
 
-# change <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
-change() {
+# changed_blobs <commit>: the commit's change against the base: each changed file's mode and blob, before and after.
+changed_blobs() {
   local from
   from="$(git merge-base "origin/$base" "$1")" || return 1
   git diff --raw --no-renames --no-abbrev -z "$from" "$1"
@@ -304,14 +306,14 @@ change() {
 same_change() {
   local a b r=1
   a="$(mktemp)"; b="$(mktemp)"
-  if change "$1" > "$a" && change "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
+  if changed_blobs "$1" > "$a" && changed_blobs "$2" > "$b" && [ -s "$a" ] && cmp -s "$a" "$b"; then r=0; fi
   rm -f "$a" "$b"; return "$r"
 }
 
-# patch <commit>: print the id of the commit's patch against the base, with each changed file whole and white
+# patch_id <commit>: print the id of the commit's patch against the base, with each changed file whole and white
 # space kept. Prints nothing and returns 2 if this git's patch-id refuses --verbatim, which
 # needs git 2.39 or later, and returns 1 for a patch with no id, such as an empty one.
-patch() {
+patch_id() {
   local from b id ids="" whole=999999999
   from="$(git merge-base "origin/$base" "$1")" || return 1
   for b in '\001' '\002'; do
@@ -326,11 +328,11 @@ patch() {
 # labels, the issue's labels.
 judge_shape() {
   local m want
-  q '.body // ""' | grep -qiE "(closes|fixes|resolves) #$n\b" || no "PR body doesn't close #$n"
+  pr_field '.body // ""' | grep -qiE "(closes|fixes|resolves) #$n\b" || add_refusal "PR body doesn't close #$n"
   labels="$(list "$R/issues/$n/labels" '.[].name')"
   m="$(gh api "$R/issues/$n" --jq '.milestone.number // empty')"
   want="$trunk"; [ -n "$m" ] && want="milestone-$m"
-  [ "$base" = "$want" ] || no "PR targets $base, but issue #$n belongs on $want"
+  [ "$base" = "$want" ] || add_refusal "PR targets $base, but issue #$n belongs on $want"
 }
 
 # read_locks: read origin's lock tags of issue $n. Sets locks, the prefix of the gate's refs for them, which the exit
@@ -362,7 +364,7 @@ judge_lock() {
   notcommit=""
   for t in $tag $amends; do
     if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
-    then no "lock tag $t on origin isn't a commit"; notcommit=1
+    then add_refusal "lock tag $t on origin isn't a commit"; notcommit=1
     fi
   done
   if [ -n "$notcommit" ]; then :
@@ -374,38 +376,39 @@ judge_lock() {
       fi
     done < <(git diff --no-renames --name-only -z "origin/$base...$head")
     [ -z "$accept" ] \
-      || no "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
+      || add_refusal "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
     [ -z "$other" ] \
-      || no "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
+      || add_refusal "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
   elif [ -n "$refactor" ]; then
     refactor_tests
     held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | LC_ALL=C tr '\000' '\n')"
   elif [ -z "$base_lock" ]; then
-    no "no acceptance tests locked ($tag is missing)"
+    add_refusal "no acceptance tests locked ($tag is missing)"
   else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
     latest="${refs##* }"
-    [ "$(grep -c . <<<"$amends")" -le 2 ] || no "acceptance tests amended more than twice: escalate"
+    [ "$(grep -c . <<<"$amends")" -le 2 ] || add_refusal "acceptance tests amended more than twice: escalate"
     if [ -z "$(git -c core.quotePath=false diff --name-only "$base_lock^" "$base_lock" -- "$ACCEPTANCE_DIR")" ]; then
-      no "$tag adds no acceptance tests"
+      add_refusal "$tag adds no acceptance tests"
     elif ! { on_base || { [ "$(git rev-parse --is-shallow-repository)" = true ] \
                           && git fetch -q --no-tags --unshallow origin "$base" 2>/dev/null && on_base; }; } \
         || ! git diff --quiet "$base_lock^" "$base_lock" -- . ":(exclude,literal)$ACCEPTANCE_DIR"; then
-      no "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
+      add_refusal "the tests weren't locked before the code: $tag isn't one commit on top of $base that changes only files in $ACCEPTANCE_DIR"
     else
       first="$(git rev-list --first-parent "$head" "^origin/$base" | tail -n 1)"
       if [ -z "$first" ] || ! same_change "$first" "$base_lock^{commit}"; then
-        no "the first commit of the branch isn't the first lock: ${first:-the branch has none}, not $tag or a commit with its patch"
+        add_refusal "the first commit of the branch isn't the first lock: ${first:-the branch has none}, not $tag or a commit with its patch"
       fi
     fi
     locked="$(for t in $refs; do git -c core.quotePath=false diff --name-only "$t^" "$t" -- "$ACCEPTANCE_DIR"; done | sort -u)"
     held="$(while IFS= read -r f; do [ -n "$f" ] && git cat-file -e "$latest:$f" 2>/dev/null && printf '%s\n' "$f"; done <<<"$locked")"
     while IFS= read -r f; do
       [ -z "$f" ] && continue
-      [ "$(git rev-parse -q --verify "$latest:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] || no "locked test changed: $f"
+      [ "$(git rev-parse -q --verify "$latest:$f")" = "$(git rev-parse -q --verify "$head:$f")" ] \
+        || add_refusal "locked test changed: $f"
     done <<<"$locked"
     while IFS= read -r f; do
-      [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || no "changes an acceptance test it doesn't own: $f"
+      [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || add_refusal "changes an acceptance test it doesn't own: $f"
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
 }
@@ -417,34 +420,34 @@ judge_verdict() {
     | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
-    now="$(patch "$head")"; got=$?
+    now="$(patch_id "$head")"; got=$?
     if [ "$got" = 2 ]; then
       echo "can't compare the patch with earlier ones: a verdict carries over only with git 2.39 or later"
     elif [ -n "$now" ]; then
       while read -r _ v sha lock; do
         git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q --no-tags origin "$sha" 2>/dev/null || continue
-        [ "$(patch "$sha")" = "$now" ] || continue
+        [ "$(patch_id "$sha")" = "$now" ] || continue
         [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
         break
       done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts")
     fi
   fi
-  if [ -z "$verdict" ]; then no "no verdict for $head: run verify-pr"
-  elif [ -z "$judged" ]; then no "the verdict names no lock: run verify-pr"
+  if [ -z "$verdict" ]; then add_refusal "no verdict for $head: run verify-pr"
+  elif [ -z "$judged" ]; then add_refusal "the verdict names no lock: run verify-pr"
   elif [ "$judged" = "$newest" ]; then
     case "$verdict" in
       pass) ;;
-      human) ask "verifier says this needs a person" ;;
-      *) no "verifier said: $verdict" ;;
+      human) add_owner_reason "verifier says this needs a person" ;;
+      *) add_refusal "verifier said: $verdict" ;;
     esac
   elif grep -qxF -- "$judged" <<<"$known"; then
-    no "the verdict judged $judged, and $newest is newer: run verify-pr"
+    add_refusal "the verdict judged $judged, and $newest is newer: run verify-pr"
   else
-    no "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
+    add_refusal "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
   fi
 }
 
-if [ "$(q .merged)" = true ]; then
+if [ "$(pr_field .merged)" = true ]; then
   if [ -n "$n" ]; then
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
     if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
@@ -460,13 +463,13 @@ if [ "$(q .merged)" = true ]; then
   echo "GATE: ALREADY MERGED"; exit 0
 fi
 
-[ "$(q .state)" = open ] || no "PR isn't open"
-[ "$(q .draft)" = false ] || no "PR is a draft"
-[ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || no "fetched head doesn't match the PR"
-git merge-base --is-ancestor "origin/$base" "$head" || no "branch is behind $base: rebase it"
+[ "$(pr_field .state)" = open ] || add_refusal "PR isn't open"
+[ "$(pr_field .draft)" = false ] || add_refusal "PR is a draft"
+[ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] || add_refusal "fetched head doesn't match the PR"
+git merge-base --is-ancestor "origin/$base" "$head" || add_refusal "branch is behind $base: rebase it"
 
 if [ -z "$n" ]; then
-  no "branch isn't named issue-<N>-..."
+  add_refusal "branch isn't named issue-<N>-..."
 else
   judge_shape
   read_locks
@@ -479,20 +482,20 @@ if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
   if [ -z "$runs" ]; then
     if ! shas="$(gh api -X GET --paginate "$R/actions/runs" -f branch="$branch" -f per_page=100 \
          --jq '.workflow_runs[].head_sha')"; then
-      no "can't read the workflow runs of $branch"
+      add_refusal "can't read the workflow runs of $branch"
     elif earlier="$(grep -vxF -e "$head" -e "" <<<"$shas" | head -n 1)" && [ -n "$earlier" ]; then
-      no "no CI ran on the head $head, though the earlier head $earlier had CI: push again"
+      add_refusal "no CI ran on the head $head, though the earlier head $earlier had CI: push again"
     fi
   fi
   while IFS=$'\037' read -r st con name; do
     [ -n "$st" ] || continue
-    if [ "$st" != completed ]; then no "CI still running: $name"
+    if [ "$st" != completed ]; then add_refusal "CI still running: $name"
     else
-      case "$con" in success | neutral | skipped) ;; *) no "CI failed: $name ($con)" ;; esac
+      case "$con" in success | neutral | skipped) ;; *) add_refusal "CI failed: $name ($con)" ;; esac
     fi
   done <<<"$runs"
 else
-  no "can't read the CI runs of $head"
+  add_refusal "can't read the CI runs of $head"
 fi
 
 owner_rules
@@ -505,9 +508,9 @@ if [ ${#fail[@]} -eq 0 ]; then
   if (unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL FACTORY_CHECK_SHARD FACTORY_CHECK_TESTS; eval "$caller_msys"; FACTORY_RESULTS="$results" bash "$script" "$tmp") \
        > "$script.log" 2>&1; then
     echo "check: pass"; passed=1
-    [ -s "$results" ] || no "the check reported no test results: it must write them to FACTORY_RESULTS"
+    [ -s "$results" ] || add_refusal "the check reported no test results: it must write them to FACTORY_RESULTS"
   else
-    no "check failed on a clean checkout"; tail -12 "$script.log"; passed=""
+    add_refusal "check failed on a clean checkout"; tail -12 "$script.log"; passed=""
   fi
   if [ -n "$refactor" ] || { [ -n "$passed" ] && [ -s "$results" ]; }; then
     [ -e "$results" ] || : > "$results"
@@ -517,8 +520,8 @@ if [ ${#fail[@]} -eq 0 ]; then
       if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
         printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
       fi
-      if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then no "locked test didn't pass: $f"
-      elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then no "locked test didn't run: $f"
+      if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then add_refusal "locked test didn't pass: $f"
+      elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then add_refusal "locked test didn't run: $f"
       fi
     done <<<"${held:-}"
   fi

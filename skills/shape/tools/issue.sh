@@ -30,6 +30,7 @@ EOF
   exit 1
 }
 source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+start_checks
 
 # check_risk <risk>: refuse unless it is low or high.
 check_risk() { case "$1" in low | high) ;; *) refuse "--risk must be low or high" ;; esac; }

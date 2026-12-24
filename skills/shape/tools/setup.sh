@@ -35,24 +35,30 @@ factory-cleanup.yml .github/workflows/factory-cleanup.yml
 FILES
 }
 
-# The files that belong to the project once they're installed, one "<template> <path>" each. Needs DOCS_DIR.
+# The files that belong to the project once they're installed, one "<template> <path>" each, each ended by a NUL,
+# because a path can hold a newline, as DOCS_DIR can. Needs DOCS_DIR. A path can start with white space, as DOCS_DIR
+# can, which a split at the first space keeps and read's own split drops.
 project_files() {
-  cat <<FILES
-config .factory/config
-check.sh .factory/check.sh
-bans .factory/bans
-REVIEW.md REVIEW.md
-settings.json .claude/settings.json
-docs-README.md $DOCS_DIR/README.md
-roadmap.md $DOCS_DIR/roadmap.md
-FILES
+  printf '%s %s\0' \
+    config .factory/config \
+    check.sh .factory/check.sh \
+    bans .factory/bans \
+    REVIEW.md REVIEW.md \
+    settings.json .claude/settings.json \
+    docs-README.md "$DOCS_DIR/README.md" \
+    roadmap.md "$DOCS_DIR/roadmap.md"
+}
+
+# config_text: print .factory/config without the CR at the end of each line.
+config_text() {
+  sed $'s/\r$//' .factory/config
 }
 
 # load_config: set DOCS_DIR, SPECS_DIR, ADRS_DIR and KEEP_FILES from .factory/config or their defaults, and take none
 # of them from the environment, because a variable left in a shell mustn't change what setup.sh writes.
 load_config() {
   unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES
-  [ ! -e .factory/config ] || eval "$(sed $'s/\r$//' .factory/config)"
+  [ ! -e .factory/config ] || eval "$(config_text)"
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   KEEP_FILES="${KEEP_FILES:-}"
 }
@@ -81,8 +87,8 @@ differs() {
   [ "$rc" = 1 ]
 }
 
-# check: what --check does, in the repo. Exits.
-check() {
+# compare_with_templates: what --check does, in the repo. Exits.
+compare_with_templates() {
   local template path name config="" found=0
   while read -r template path; do
     if kept "$path"; then continue; fi
@@ -92,9 +98,9 @@ check() {
   done < <(factory_files)
   while read -r template path; do
     if ! kept "$path" && [ ! -e "$path" ]; then echo "missing $path"; found=1; fi
-  done < <(project_files)
+  done < <(project_files | tr '\000' '\n')
   if [ -e .factory/config ]; then
-    config="$(sed $'s/\r$//' .factory/config)"
+    config="$(config_text)"
     while IFS= read -r name; do
       LC_ALL=C grep -aqE "^[[:space:]]*#?[[:space:]]*$name=" <<<"$config" || { echo "setting $name"; found=1; }
     done < <(sed -nE 's/^[[:space:]]*#?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$T/config" | awk '!seen[$0]++')
@@ -130,7 +136,7 @@ open_project() {
   unset GIT_DIR GIT_WORK_TREE
   [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
   if [ -e .factory/config ]; then
-    config="$(sed $'s/\r$//' .factory/config)" || die "can't read .factory/config"
+    config="$(config_text)" || die "can't read .factory/config"
     (eval "$config") >/dev/null || die "a shell can't run .factory/config"
   fi
   set +e
@@ -142,7 +148,7 @@ case "${1-}" in
   --check)
     [ $# = 2 ] || die "usage: setup.sh --check <repo-dir>"
     open_project "$2"
-    check ;;
+    compare_with_templates ;;
   --replace)
     [ $# = 3 ] || die "usage: setup.sh --replace <repo-dir> <path>"
     open_project "$2"
@@ -167,12 +173,14 @@ put() {
 put config .factory/config
 load_config
 while read -r template path; do put "$template" "$path"; done < <(factory_files)
-put check.sh .factory/check.sh
-put bans .factory/bans
-put REVIEW.md REVIEW.md
 mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
-put docs-README.md "$DOCS_DIR/README.md"
-put roadmap.md "$DOCS_DIR/roadmap.md"
+while IFS= read -r -d '' line; do
+  path="${line#* }"
+  case "$path" in
+    .factory/config | .claude/settings.json) ;;
+    *) put "${line%% *}" "$path" ;;
+  esac
+done < <(project_files)
 [ -e "$SPECS_DIR/.gitkeep" ] && echo "kept $SPECS_DIR/.gitkeep" || { : > "$SPECS_DIR/.gitkeep"; echo "added $SPECS_DIR/.gitkeep"; }
 [ -e "$ADRS_DIR/.gitkeep" ] && echo "kept $ADRS_DIR/.gitkeep" || { : > "$ADRS_DIR/.gitkeep"; echo "added $ADRS_DIR/.gitkeep"; }
 if [ -e .claude/settings.json ]; then
@@ -197,8 +205,7 @@ label() {
   gh api "repos/{owner}/{repo}/labels" -f name="$1" -f color="$color" -f description="$description" >/dev/null 2>&1 \
     || gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$color" -f description="$description" >/dev/null
 }
-for name in factory:ready factory:in-progress factory:review factory:needs-human factory:flagged \
-  factory:needs-refinement factory:no-lock factory:refactor type:bug risk:low risk:high; do
+for name in $(setup_labels); do
   label "$name"
 done
 echo "labels ready. Next: edit .factory/check.sh, then commit .factory, .claude, .github, REVIEW.md, the docs and CLAUDE.md."
