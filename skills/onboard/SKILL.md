@@ -19,7 +19,7 @@ Look at each part in this order, and do each part that is missing:
 | Part | Missing when |
 |---|---|
 | 1. [The install](#1-the-install) | `setup.sh` adds a file or a label, or `setup.sh --check` prints a line. |
-| 2. [The check](#2-the-check) | `.factory/check.sh` runs no command of the project. |
+| 2. [The check](#2-the-check) | `.factory/check.sh` runs no command of the project, or `setup.sh --check` prints `check FACTORY_ONLY_TESTS`. |
 | 3. [The code standards](#3-the-code-standards) | `## Code standards` of the index is missing, empty or the template's text. |
 | 4. [The terms and the domain model](#4-the-terms-and-the-domain-model) | The project has code, and `## Domain model` of the index is missing, empty or the template's text. |
 | 5. [The breaks](#5-the-breaks) | You did part 4. |
@@ -54,6 +54,7 @@ When the PR of the branch is already merged, commit nothing more: get the choice
      - **On a no,** add the path to `KEEP_FILES` in `.factory/config`, a list with white space between the paths, such as `KEEP_FILES='.factory/rules/comments.sh'`. Keep each path that it already lists.
    - `setting <NAME>`: the project's config lacks a setting that the template `config` names. Copy the lines of the template about that setting, its comment lines included, into `.factory/config`, as they are.
    - `missing <path>`: an installed file is missing. Run the command of item 1 again.
+   - `check FACTORY_ONLY_TESTS`: `.factory/check.sh` doesn't name the setting `FACTORY_ONLY_TESTS`, which names the only tests that a run of the check runs. Do what [The check](#2-the-check) says at once, before you run the `--check` command again.
 
    Then run the `--check` command again. Do this until it exits 0.
 3. When item 1 added `.factory/config`, set each setting in it to fit the project, such as `ACCEPTANCE_DIR` and `PROTECTED`.
@@ -62,7 +63,15 @@ When the PR of the branch is already merged, commit nothing more: get the choice
 
 The check is the project's one verification command, and everything in the factory depends on it. When `.factory/check.sh` runs no command of the project, fill in the project's verification command: its build, its lint and its tests. Find them in the project's build files, its CI and its docs. When the project has no code, ask the owner which command will verify it, and wait for the answer.
 
-Keep the loop that runs the rules, and write the results lines as the comments of the file say. Then run `bash <repo>/.factory/check.sh <repo>`. When it fails, show the owner what it printed, and fix what the owner says.
+Keep the loop that runs the rules, and write the results lines as the comments of the file say.
+
+Make the check follow `FACTORY_ONLY_TESTS` when you fill in a new check, and when `setup.sh --check` prints `check FACTORY_ONLY_TESTS`. The comment about the setting in `check.sh` of the templates says what the check does with it.
+
+Then run `bash <repo>/.factory/check.sh <repo>`. When it fails, show the owner what it printed, and fix what the owner says.
+
+When the project's test tool can run single tests, also run the check with the setting set to one test, such as `test/a.test.sh`, by its path relative to `<repo>`: `results="$(mktemp)"; FACTORY_ONLY_TESTS=<test> FACTORY_RESULTS="$results" bash <repo>/.factory/check.sh <repo>; cat "$results"`. `cat` prints the results file: see that only that test has a line for a test.
+
+When the project's test tool can't run single tests, the check runs every test, and you don't run it with one test. Write a comment in the check that names `FACTORY_ONLY_TESTS` and says that the tool can't run single tests.
 
 Then commit each file that parts 1 and 2 added or changed, and push the branch.
 
