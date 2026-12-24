@@ -2,7 +2,7 @@
 
 ## Context
 
-`model-the-domain` says to give each concept one place in the code. It doesn't say which shape the concept takes. So a design finding can't say that a rule belongs to one class and not to each caller. On dungeon-game #3, four kinds of thing shared one tile, although a criterion refused it.
+`model-the-domain` says to give each concept one place in the code. It doesn't say which shape the concept takes. So a design finding can't say that a rule belongs to one class and not to each caller. In one project, several kinds of thing shared one place, although a criterion refused it.
 
 The agent first proposed to leave the pattern catalogue of domain-driven design out, because agents can apply a pattern where nothing needs it. The owner: "I'm wary of leaving out value by giving those warnings more weight than they actually warrant."
 

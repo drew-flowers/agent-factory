@@ -192,13 +192,14 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The list prices of the models that the factory uses now. (#608, #623)
     - Five places where a skill, a script or a spec is wrong. (#492, #496, #497, #524, #624)
     Not: a check in the gate that a first lock only adds tests ([ADR 0086](adrs/0086-the-gate-doesnt-check-that-a-first-lock-only-adds-tests.md)). A guard for a faulty new test or a real sleep ([ADR 0087](adrs/0087-no-guard-for-a-faulty-new-test-or-a-real-sleep.md)). A count of verifier escapes. (#520)
-20. **Code that follows the domain**: done when the owner corrects a product's terms and rules before the build, and can follow each rule that a design changes from the spec to its test and to the one place in the code that keeps it. A project that already has code gets there with one command. To try it, run `/onboard` on a project such as dungeon-game, then `/shape` a feature that changes one of its rules.
+20. **Code that follows the domain**: done when the owner corrects a product's terms and rules before the build, and can follow each rule that a design changes from the spec to its test and to the one place in the code that keeps it. Each test names the mistake that it would catch. A project that already has code gets there with one command. To try it, run `/onboard` on a project that has code, then `/shape` a feature that changes one of its rules.
     Scope: [Onboarding](specs/onboarding.md), and the domain model in [Design](specs/design.md#the-domain-model).
     - The terms of the product, which each agent reads. See [ADR 0088](adrs/0088-one-place-defines-each-term.md).
     - A domain model before the structure. See [ADR 0089](adrs/0089-a-domain-model-before-the-structure.md).
     - A principle skill, `domain-patterns`. See [ADR 0090](adrs/0090-each-pattern-has-a-trigger.md).
     - `/onboard`, which takes the project-wide work from `/shape`. See [ADR 0091](adrs/0091-onboard-does-the-project-wide-work.md).
     - `setup.sh --check`, and a refresh of the installed files. See [ADR 0092](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
+    - [Choosing tests](specs/choosing-tests.md): scenes that an agent picks for the mistake that each one shows. See [ADR 0094](adrs/0094-an-agent-draws-no-inputs-on-its-own.md).
     Not: marks for the core, supporting and generic areas of a product. A rule for where one area ends and the next begins. A move of `setup.sh` out of `skills/shape`. The other items of "Easy to adopt" ([ADR 0093](adrs/0093-retire-easy-to-adopt.md)).
 21. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:

@@ -13,6 +13,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [Rules](specs/rules.md): A rule is a check that fails and names the fix.
 - [Design](specs/design.md): How `/shape` draws out what the owner means, from the purpose down.
 - [Onboarding](specs/onboarding.md): How a project gets the factory, and keeps its files, terms and domain model up to date.
+- [Choosing tests](specs/choosing-tests.md): How an agent decides what to test, and when it has tested enough.
 - [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Model checks](specs/model-checks.md): How the factory finds the bad paths of a design before it builds the design.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
@@ -112,6 +113,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0091. A skill, `/onboard`, does the project-wide work](adrs/0091-onboard-does-the-project-wide-work.md).
 - [0092. Replace an installed file only when the owner agrees](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
 - [0093. Retire the milestone "Easy to adopt"](adrs/0093-retire-easy-to-adopt.md).
+- [0094. An agent draws no inputs on its own](adrs/0094-an-agent-draws-no-inputs-on-its-own.md).
 
 ## Code standards
 
@@ -141,8 +143,11 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Queue:** the open issues labelled `factory:needs-refinement`. Each one waits for `/shape`, or holds a draft of `/onboard`.
 - **Spec:** a file in `docs/specs` that says what one area of the product does.
 - **ADR:** a file in `docs/adrs` that records one decision.
-- **Domain model:** the section of a spec that gives each main thing of an area, its states, what changes them, what it refuses, and each rule with its keeper. Not: a TLA+ model.
+- **Domain model:** the section of a spec that gives each main thing of an area, its states, what changes them, what it refuses, and each rule with its keeper and its breaking scene. Not: a TLA+ model.
 - **Keeper:** the one thing of the domain model that makes sure a rule holds.
+- **Chosen scene:** a test or a run whose inputs an agent picked to show one mistake. Not: drawn inputs.
+- **Breaking scene:** the chosen scene that a domain model gives beside a rule. It would show the rule broken.
+- **Drawn inputs:** inputs that a generator picks, such as random values or random sessions of the product.
 - **Pattern:** one of the seven shapes for code in the principle skill `domain-patterns`, such as a value object.
 - **Changeset:** the draft issues and roadmap edits that `/shape` shows the owner at gate 2.
 - **Verdict:** the verifier's answer on a PR: `pass`, `fail` or `human`.
