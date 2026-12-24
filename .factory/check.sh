@@ -5,6 +5,10 @@
 # isn't a test writes "fail <step>" when it fails: syntax, syntax-bash3.2, shellcheck or ste-lint. lock-tests.sh
 # reads those.
 # Tests are files named *.test.sh anywhere under test/. Each runs from the checkout root and passes by exiting 0.
+# FACTORY_ONLY_TESTS names the only tests to run: paths relative to the checkout root, one a line, each as the
+# results file writes it. Every step that isn't a test still runs. Unset or empty means every test. An empty line
+# names nothing. Any other line that names no test fails the check, and writes "fail <line>". Such a run proves no
+# merge: the gate unsets the setting, and CI never sets it.
 # FACTORY_CHECK_JOBS is how many run at once: a whole number above 0. If it's unset or empty, the machine's CPUs.
 # FACTORY_CHECK_SHARD=<k>/<n>, whole numbers with k from 1 to n, runs share k of n: of the tests in sorted order, the
 # k-th, then every n-th after it. Only share 1 runs the steps that aren't tests. Unset or empty, it runs everything.
@@ -110,6 +114,22 @@ fi
 
 tests=()
 while IFS= read -r t; do tests+=("$t"); done < <(find test -type f -name '*.test.sh' 2>/dev/null | sort)
+only="${FACTORY_ONLY_TESTS:-}"
+if [ -n "$only" ]; then
+  named=()
+  while IFS= LC_ALL=C read -r line; do
+    [ -n "$line" ] || continue
+    found=""
+    for ((i = 0; i < ${#tests[@]}; i++)); do
+      if [ "${tests[$i]}" = "$line" ]; then named[i]="$line"; found=1; fi
+    done
+    [ -n "$found" ] && continue
+    bad="FACTORY_ONLY_TESTS names no test: $line"
+    printf '%s\n' "$bad"; failed+=("$bad"); step_failed "$line"
+  done <<< "$only"
+  tests=(${named[@]+"${named[@]}"})
+  echo "== only the tests that FACTORY_ONLY_TESTS names. CI and the gate run every test."
+fi
 if [ "${FACTORY_CHECK_TESTS-}" = off ]; then
   echo "== tests: skipped all ${#tests[@]}, because FACTORY_CHECK_TESTS=off. CI and the gate run every test."
   tests=()
@@ -142,7 +162,7 @@ n=${#tests[@]}; started=0; finished=0; shown=0; seen=()
 while [ "$shown" -lt "$n" ]; do
   while [ "$started" -lt "$n" ] && [ $((started - finished)) -lt "$njobs" ]; do
     o="$out/$started"
-    (unset FACTORY_RESULTS FACTORY_CHECK_SHARD FACTORY_CHECK_TESTS; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
+    (unset FACTORY_RESULTS FACTORY_CHECK_SHARD FACTORY_CHECK_TESTS FACTORY_ONLY_TESTS; bash "${tests[$started]}" < /dev/null > "$o.out" 2>&1; echo $? > "$o.tmp"; mv "$o.tmp" "$o.rc") &
     started=$((started + 1))
   done
   i=$shown
