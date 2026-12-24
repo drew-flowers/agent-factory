@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# milestone.sh <command>: the GitHub calls of /shape on milestones. Run it in the repo's clone.
+# milestone.sh <command>: the GitHub calls of /shape and /bug on milestones. Run it in the repo's clone.
 #   new "<title>" "<description>"   create an open milestone, and print its number. The description may be empty.
 #   close <M>                       close milestone M
 # A title and a description reach GitHub as they are. Bytes that aren't valid UTF-8 are refused.
