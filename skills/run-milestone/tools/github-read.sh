@@ -10,12 +10,13 @@ get() {
 
 # section_def: print the jq function section($name), for the front of a jq program. It reads an issue's body, or
 # null, and gives the lines of its "## <name>" sections, as an array. <name> is a regex, and its case doesn't count. A
-# section ends at the next heading of level 1 or 2. A fence opens a code block, which the same kind of fence closes,
-# and no line of a code block is in a section.
+# section ends at the next heading of level 1 or 2. A fence opens a code block, and no line of a code block is in a
+# section. A fence of the same character, at least as long, with only white space after it, closes the block.
 section_def() {
   printf '%s' 'def section($name): reduce ((. // "") | split("\n")[] | sub("\r$"; "")) as $l ({in: false, fence: null, out: []};
-    ([$l | capture("^ {0,3}(?<f>```|~~~)") | .f] | first) as $f
-    | if .fence != null then (if $f == .fence then .fence = null else . end)
+    ([$l | capture("^ {0,3}(?<f>`{3,}(?=[^`]*$)|~{3,})") | .f] | first) as $f
+    | if .fence != null then .fence as $open
+        | (if ($l | test("^ {0,3}" + $open + $open[0:1] + "*[ \t]*$")) then .fence = null else . end)
       elif $f != null then .fence = $f
       elif ($l | test("^ {0,3}#{1,2}([ \t]|$)")) then .in = ($l | test("^ {0,3}##[ \t]+" + $name + "[ \t#]*$"; "i"))
       elif .in then .out += [$l]

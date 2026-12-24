@@ -25,6 +25,7 @@ Report: $ARGUMENTS
      - **Its verdict is `pass`:** the PR merges without the fix, so file the bug now, as below. It depends on the PR's issue.
      - **Otherwise, or the issue has no PR:** the verifier judges the PR. Tell the owner, comment the reproduction on the PR's issue, the issue that the PR's body closes, and stop.
    - **An older acceptance test passes while the behaviour is wrong:** that test misreads its criterion. File the bug as below, and say so in the issue, because the fix may need the owner (`work-issue` can't change another issue's tests).
+   **Look for an escape** in each issue whose criterion the bug breaks, before you file the bug, and ask the owner nothing for it. `gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100" --jq '.[] | select(.head.ref | startswith("issue-<N>-")) | [.number, .state, .merged_at] | @tsv'` lists the PRs of the branches `issue-<N>-<slug>` of issue N. For a closed issue, read the first of them that merged, the one with the earliest merge time. For an issue with an open PR, read that PR. Take the PR's newest `factory-verdict:` line, with the command of the bullet on an open PR's work above. There is an escape when that verdict is `pass`, or when it is `human` and the PR is merged.
 4. **File it.** Write the issue body in [`/shape`'s Issue format](../shape/SKILL.md#issue-format), with its sections filled in for a bug as below, and a `## Reproduction` section. Step 5 files it:
 
    ```markdown
@@ -41,6 +42,9 @@ Report: $ARGUMENTS
    ## Reproduction
    The exact steps or command, and what it showed.
 
+   ## Escape
+   Only for a bug with an escape: its lines, as the paragraph on escapes below this block says.
+
    ## Depends on
    #<the PR's issue>, when step 3 took the branch "Its verdict is `pass`", or none otherwise
 
@@ -48,7 +52,9 @@ Report: $ARGUMENTS
    Only for a `risk:high` bug: its lines, as the paragraph below this block says.
    ```
 
-   Draft the criteria as the principle skill `criteria-fit-the-purpose` says, with the purpose that step 3 quoted as their purpose. The criteria of a bug also follow the principle skill `name-the-mistake`. They have no `Drawn:` line, because `/bug` has no gate at which the owner keeps or cuts it. Write them with the words of `## Terms` of the docs index that step 1 reads, from the branch that the bug's PR will target, as step 5 places the bug. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines, the copied `## Risk` lines and the owner's words as they are. Copy the broken issue's risk label. For a `risk:high` bug, also copy each line of the broken issue's `## Risk` section into the bug's `## Risk` section, as it is. When the broken line is in a spec or an ADR, or the broken issue has no risk label or no `## Risk` section, write what it doesn't give, the label or the `## Risk` lines, as [`/shape`'s Risk labels](../shape/SKILL.md#risk-labels) says.
+   The section `## Escape` holds one line for each escape that step 3 found, in this form: `factory-escape: #<PR> <commit of the verdict> verdict=<pass|human> noted=<yes|no> breaks=#<issue>`. Each line starts at the start of a line of the body, outside a code block, with nothing after `breaks=#<issue>`. `<commit of the verdict>` is the whole commit id of 40 characters in the PR's newest `factory-verdict:` line, and `<issue>` is the issue whose criterion the bug breaks. `noted=yes` means that the verdict comment, the comment that holds that line, names the fault: in a finding, a note or any other line. A bug with no escape has no section `## Escape`, such as a bug that breaks only a line of a spec or an ADR, or a bug whose PR has no verdict.
+
+   Draft the criteria as the principle skill `criteria-fit-the-purpose` says, with the purpose that step 3 quoted as their purpose. The criteria of a bug also follow the principle skill `name-the-mistake`. They have no `Drawn:` line, because `/bug` has no gate at which the owner keeps or cuts it. Write them with the words of `## Terms` of the docs index that step 1 reads, from the branch that the bug's PR will target, as step 5 places the bug. Criteria follow [`/shape`'s Acceptance criteria](../shape/SKILL.md#acceptance-criteria). Invoke the `ste` skill on the body before filing, and leave the quoted lines, the copied `## Risk` lines, the `factory-escape:` lines and the owner's words as they are. Copy the broken issue's risk label. For a `risk:high` bug, also copy each line of the broken issue's `## Risk` section into the bug's `## Risk` section, as it is. When the broken line is in a spec or an ADR, or the broken issue has no risk label or no `## Risk` section, write what it doesn't give, the label or the `## Risk` lines, as [`/shape`'s Risk labels](../shape/SKILL.md#risk-labels) says.
 5. **Place it.** File it where its fault is. Take the first of these whose condition holds:
    1. The bug's `## Depends on` section names an open PR's issue: file it in the milestone of that issue, or with no milestone when that issue has none.
    2. The broken issue's milestone is still open (being built or in review): file it in that milestone.
