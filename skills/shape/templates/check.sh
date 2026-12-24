@@ -12,6 +12,12 @@
 # locks new acceptance tests, lock-tests.sh refuses while the results hold a fail line for anything else.
 # The gate ignores these lines.
 #
+# FACTORY_ONLY_TESTS names the only tests to run: paths relative to the checkout root, one a line, each as <path>
+# above. Run those tests and no other. Still run every step that isn't a test. Unset or empty means every test.
+# For a line that isn't empty and names no test, write "fail <line>" and exit 1. Such a run proves no merge: the
+# gate unsets the setting before its own run. If the project's test tool can't run single tests, run every test,
+# and write a comment here that names FACTORY_ONLY_TESTS and says so.
+#
 # The rules in .factory/rules/ run first. Each is an executable that the check calls as <rule> <checkout>. It
 # prints one line for each finding and exits 1 if it found anything. The check puts the rule's name before each
 # line, and writes "fail rule:<name>" for a rule that doesn't exit 0.
