@@ -367,7 +367,12 @@ def _404(what):
 
 # run_jq: jq's output, as the real gh api --jq gives it. The bytes are decoded with no newline translation, so a CR
 # in a string, such as at the end of each line of a body that GitHub's web page wrote, reaches the caller.
+# The real gh compiles a regex with Go's regexp, which has no lookahead or lookbehind, and jq has both, so a program
+# that holds one is refused here.
 def run_jq(expr, doc):
+    around = re.search(r"\(\?<?[=!]", expr)
+    if around:
+        die(f"jq: invalid or unsupported Perl syntax: `{around.group()}`")
     r = subprocess.run(["jq", "-r", expr], input=json.dumps(doc).encode(), capture_output=True)
     if r.returncode:
         die(f"jq: {r.stderr.decode(errors='replace').strip()}")

@@ -41,6 +41,12 @@
 # closed, of the milestone's issues' branches. Below it, a list item for each, in order of issue number, then of PR
 # number, then of the lines in the body: its issue, the text after the mark, and its PR's URL. A line counts only from
 # its first byte, and a CR at its end is dropped.
+# Then a line "Verifier escapes: <N> (pass: <a>, <b> not noted. human: <c>, <d> not noted)": the escape lines of each
+# issue of the repo with the label type:bug, in any state, in a milestone or in none. An escape line is a line
+# "factory-escape: #<PR> <commit> verdict=<pass|human> noted=<yes|no> breaks=#<issue>", with a commit id of 40
+# characters and only white space after it, in the issue's "## Escape" section, outside a code block. Below it, a list
+# item for each, in order of issue number, then of the lines in the body: the bug, the PR, the verdict, whether it was
+# noted, the broken issue and the bug's URL.
 # Last, as usage-part.sh prints it, when a comment on an issue of the milestone starts with "factory-usage:", a part "### Usage": a list item for
 # each issue, lowest number first, then "coordination" and "total". Each holds, for each model, the input, cache write,
 # cache read and output tokens, which are the sums of the matching lines of the comments, as usage.sh prints them, and
@@ -99,6 +105,17 @@ narrowed_lines() {
     | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n
 }
 
+# escape_lines: print "<bug>\t<line number>\t<PR>\t<verdict>\t<noted>\t<broken issue>\t<URL>" for each escape line of
+# the type:bug issues, as the section reads them, in the order that it lists them. On a failed call, it returns 2.
+escape_lines() {
+  local lines
+  lines="$(get "$R/issues?labels=type:bug&state=all&per_page=100" "$(section_def)"'.[] | select(.pull_request | not)
+    | .number as $n | (.html_url // "#\($n)") as $u | .body | section("escape") | to_entries[] | .key as $k | .value
+    | capture("^factory-escape: #(?<pr>[0-9]+) [0-9a-f]{40} verdict=(?<v>pass|human) noted=(?<noted>yes|no) breaks=#(?<b>[0-9]+)\\s*$")
+    | "\($n)\t\($k)\t\(.pr)\t\(.v)\t\(.noted)\t\(.b)\t\($u)"')" || return 2
+  awk 'NF' <<<"$lines" | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n
+}
+
 # milestone_issues: print each issue of the milestone with its criteria, "<issue> <criteria>", tab-separated. The
 # criteria are the checklist lines in the issue's "## Acceptance criteria" sections. On a failed call, it returns 2.
 milestone_issues() {
@@ -126,6 +143,7 @@ pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"'
 cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
+escapes="$(escape_lines)" || exit 2
 
 # pr_comment_facts <issue>: print the facts that the comments of the PRs of the issue's branch give: "F", "C" and "P"
 # lines, as issue_facts lists them. On a failed call, it returns 2.
@@ -333,6 +351,16 @@ echo "Narrowed criteria: $(grep -c . <<<"$narrowed")"
 if [ -n "$narrowed" ]; then
   echo
   awk -F '\t' '{ print "- #" $1 ": " $4 " (" $5 ")" }' <<<"$narrowed"
+fi
+
+echo
+awk -F '\t' 'NF { n[$4]++; if ($5 == "no") missed[$4]++ }
+  END { printf "Verifier escapes: %d (pass: %d, %d not noted. human: %d, %d not noted)\n",
+    n["pass"] + n["human"], n["pass"], missed["pass"], n["human"], missed["human"] }' <<<"$escapes"
+if [ -n "$escapes" ]; then
+  echo
+  awk -F '\t' '{ print "- #" $1 ": PR #" $3 ", verdict " $4 ", " ($5 == "no" ? "not noted" : "noted") ", breaks #" $6 " (" $7 ")" }' \
+    <<<"$escapes"
 fi
 
 bash "$here/usage-part.sh" "$numbers" <<<"$facts"
