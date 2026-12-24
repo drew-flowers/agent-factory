@@ -276,6 +276,10 @@ def handle(s, method, path, fields, page_no):
             for k in ("state", "state_reason", "title", "body"):
                 if k in fields:
                     issue[k] = fields[k]
+            if "milestone" in fields:
+                if not isinstance(fields["milestone"], int):
+                    die("gh: Validation Failed: milestone must be a number (HTTP 422)")
+                issue["milestone"] = {"number": fields["milestone"]}
             if "labels" in fields:
                 set_labels(issue, fields["labels"])
             return issue, False

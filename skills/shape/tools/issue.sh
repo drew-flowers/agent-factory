@@ -12,6 +12,7 @@
 #   edit <N> --risk <low|high>
 #                         replace the body of issue N with standard input, as it is, and give the issue the label
 #                         factory:ready and the risk label, and no other risk: label. Its other labels stay.
+#   move <N> <M>          put issue N in milestone M. Its title, body, labels and state stay.
 #   unready <N>           take the label factory:ready off issue N, so no builder takes it
 #   replace <N> <M>       comment "Replaced by #M" on issue N, then close it
 # A title and a body reach GitHub as they are. Bytes that aren't valid UTF-8, and a NUL byte, are refused.
@@ -24,6 +25,7 @@ usage() {
   cat >&2 <<'EOF'
 usage: issue.sh new [--milestone <number>] --risk <low|high> [--type bug] [--no-lock] [--light] [--refactor] [--] <title>   (the body on standard input)
        issue.sh edit <issue number> --risk <low|high>   (the body on standard input)
+       issue.sh move <issue number> <milestone number>
        issue.sh unready <issue number>
        issue.sh replace <issue number> <new issue number>
 EOF
@@ -94,6 +96,12 @@ case "$cmd" in
       case "$name" in "" | factory:ready | risk:*) ;; *) fields+=(-f "labels[]=$name") ;; esac
     done <<< "$names"
     call PATCH "$R/issues/$n" -F body=@- "${fields[@]}" --silent < "$TMP/body" || exit 2
+    ;;
+  move)
+    [ $# = 2 ] || usage
+    check_number "$1" "the issue number"
+    check_number "$2" "the milestone number"
+    call PATCH "$R/issues/$1" -F milestone="$2" --silent || exit 2
     ;;
   unready)
     [ $# = 1 ] || usage

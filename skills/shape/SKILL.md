@@ -160,7 +160,7 @@ The request can be anything from one small change to a whole project or a brain 
 
 ## Roadmap
 
-`docs/roadmap.md` holds the milestones already placed, as an ordered list. Milestones are built one at a time, in this order. It changes only on a milestone branch, through the milestone PR. Ideas not yet placed wait in the queue, as `factory:needs-refinement` issues, until the owner sets goals.
+`docs/roadmap.md` holds the milestones already placed, as an ordered list. Milestones are built one at a time, and those of the list in its order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge. The roadmap changes only on a milestone branch, through the milestone PR. Ideas not yet placed wait in the queue, as `factory:needs-refinement` issues, until the owner sets goals.
 
 ```markdown
 ## Roadmap

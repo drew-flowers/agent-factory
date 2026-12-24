@@ -57,4 +57,22 @@ Report: $ARGUMENTS
    File it with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --type bug --milestone <milestone number> --risk <level> "<issue title>" < <file>`, or the same command without `--milestone` for no milestone.
 
    The command prints the issue's number.
-6. **Tell the owner** what you filed, the line it breaks and the purpose it serves, and how it'll be built. A bug in a milestone builds in the next `/loop /run-milestone <M>`. A bug with no milestone builds with `/work-issue <N>` once each issue in its `Depends on` section is closed, because its fault reaches the trunk only then. With `Depends on: none`, that is now. A milestone already in review needs the loop run again, which updates its PR. When the bug can build now, ask the owner whether to start that build, and wait for their answer. On a yes, start a milestone's loop as [Starting a run](../run-milestone/SKILL.md#starting-a-run) says, or invoke the `work-issue` skill with `<N>` for a bug with no milestone.
+
+   After you file a bug with no milestone, list each open issue that has the labels `type:bug` and `factory:ready` and no milestone:
+
+   ```bash
+   gh api --paginate "repos/{owner}/{repo}/issues?state=open&labels=type:bug,factory:ready&milestone=none&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, body}'
+   ```
+
+   With two bugs or more in the list, offer the owner to put them in one milestone, and wait for their answer. The offer lists each bug of the list, and asks which ones go in. It says that the fixes reach the trunk together, when the owner merges the milestone PR.
+
+   - **A milestone of bugs** is an open milestone that has at least one issue, whose issues are all `type:bug`, and whose milestone PR isn't open. For each open milestone M, `gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=all&per_page=100" --jq '.[] | select(.pull_request | not) | {number, labels: [.labels[].name]}'` lists its issues, and `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=<trunk>&state=open" --jq '.[].number'` prints the number of its open milestone PR. `<trunk>` is the trunk of step 2. When there is a milestone of bugs, the offer names it, and you create no other.
+   - **The wait:** run `git fetch origin`, then `git merge-base --is-ancestor origin/<branch> origin/<trunk>` for each branch that `git branch -r --list 'origin/milestone-*'` prints, other than the branch of the milestone that the offer names. When it fails for a branch, that branch isn't merged into the trunk, and the offer says that this milestone waits for it.
+
+   On a no, each bug keeps no milestone, and its PR targets the trunk. On a yes:
+
+   1. With no milestone of bugs, create one: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/milestone.sh new "Fixes for #<N>, #<K>" "<description>"`, with the number of each bug that the owner chose in the title, and the symptom of each of those bugs, one a line, in the description. It prints the milestone's number.
+   2. Move each bug that the owner chose into the milestone: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <milestone number>`.
+
+   A milestone of bugs has no entry in the roadmap, so write none.
+6. **Tell the owner** what you filed, the line it breaks and the purpose it serves, and how it'll be built. A bug in a milestone, where step 5 filed it or moved it, builds in the next `/loop /run-milestone <M>`, with the run of that milestone. A bug with no milestone, such as one that didn't move, builds with `/work-issue <N>` once each issue in its `Depends on` section is closed, because its fault reaches the trunk only then. With `Depends on: none`, that is now. A milestone already in review needs the loop run again, which updates its PR. When the bug can build now, ask the owner whether to start that build, and wait for their answer. On a yes, start a milestone's loop as [Starting a run](../run-milestone/SKILL.md#starting-a-run) says, or invoke the `work-issue` skill with `<N>` for a bug with no milestone.
