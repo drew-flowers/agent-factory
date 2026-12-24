@@ -22,9 +22,9 @@ The things and the rules of this area, as they are true of the product, whatever
 |---|---|---|---|
 | <thing> | <each state> | <each change> | <each refusal> |
 
-Then the rules, one line for each, with its keeper: the one thing that makes sure the rule holds.
+Then the rules, one line for each, with its keeper and its breaking scene. The keeper is the one thing that makes sure the rule holds. The breaking scene is the smallest scene that would show the rule broken. For example: "A copy has one open loan at most. Keeper: the copy. Breaking scene: a loan of a copy that is already out."
 
-- <rule> Keeper: <thing>.
+- <rule> Keeper: <thing>. Breaking scene: <scene>.
 
 ## Behaviour
 
