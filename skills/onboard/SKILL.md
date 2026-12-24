@@ -69,7 +69,7 @@ Make the check follow `FACTORY_ONLY_TESTS` when you fill in a new check, and whe
 
 Then run `bash <repo>/.factory/check.sh <repo>`. When it fails, show the owner what it printed, and fix what the owner says.
 
-When the project's test tool can run single tests, also run the check with the setting set to one test, such as `test/a.test.sh`, by its path relative to `<repo>`: `FACTORY_ONLY_TESTS=<test> FACTORY_RESULTS="$(mktemp)" bash <repo>/.factory/check.sh <repo>`. Read the results file, and see that only that test has a line for a test.
+When the project's test tool can run single tests, also run the check with the setting set to one test, such as `test/a.test.sh`, by its path relative to `<repo>`: `results="$(mktemp)"; FACTORY_ONLY_TESTS=<test> FACTORY_RESULTS="$results" bash <repo>/.factory/check.sh <repo>; cat "$results"`. `cat` prints the results file: see that only that test has a line for a test.
 
 When the project's test tool can't run single tests, the check runs every test, and you don't run it with one test. Write a comment in the check that names `FACTORY_ONLY_TESTS` and says that the tool can't run single tests.
 
