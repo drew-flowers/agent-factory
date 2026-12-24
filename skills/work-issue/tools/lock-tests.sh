@@ -4,7 +4,8 @@
 # locks the tests for the rest of the issue. A comment, not a tag push, because cloud sessions can't push tags.
 # Then wait FACTORY_LOCK_WAIT seconds (180 by default, 999999999 at most) for the tag: a refusal from the workflow
 # stops with exit 1, and no answer only warns.
-# Before it commits, it runs the check and refuses while anything fails but the new tests. Tests that are already in
+# Before it commits, it runs the check and refuses while anything fails but the new tests. FACTORY_ONLY_TESTS names
+# the test files that the lock adds or changes, so a check that reads it runs no other test. Tests that are already in
 # a commit get the same check before the first request for that commit's lock, and the refusal says how to undo it.
 # A first lock must be one commit on top of the base, so it refuses when the branch already has a commit of its own.
 # A first lock only adds tests: it refuses one that changes a file already in ACCEPTANCE_DIR at the base.
@@ -22,6 +23,7 @@ WAIT="${WAIT#"${WAIT%%[!0]*}"}"; [ "${#WAIT}" -le 9 ] || WAIT=999999999; WAIT=$(
 MAX_AMENDMENTS=2
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)"
+unset ACCEPTANCE_TESTS
 eval "$(sed $'s/\r$//' .factory/config)"
 branch="$(git branch --show-current)"
 [[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
@@ -109,19 +111,41 @@ is_new() {
   return 1
 }
 
+# find_lock_tests <git diff arguments>...: set lock_tests to the test files that the diff adds or changes and that
+# exist, one a line. A test file is a file in ACCEPTANCE_DIR that ACCEPTANCE_TESTS matches, as the gate matches it,
+# or each file there when ACCEPTANCE_TESTS is unset.
+find_lock_tests() {
+  local f s
+  lock_tests=""
+  while IFS= read -r -d '' f; do
+    [ -e "$f" ] || continue
+    if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
+      s=0; printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS" || s=$?
+      [ "$s" != 1 ] || continue
+    fi
+    lock_tests="$lock_tests$f"$'\n'
+  done < <(git diff --no-renames --diff-filter=d --name-only -z "$@" -- "$ACCEPTANCE_DIR")
+}
+
 # check_tests <undo> <git diff arguments>...: run the checkout's .factory/check.sh with FACTORY_RESULTS before a
 # request for a lock. The new tests are the files in ACCEPTANCE_DIR that the diff names. Refuse, with nothing
 # committed, posted or pushed, if the check reports no results, or a fail line for anything but the new tests:
-# another test, or a step such as shellcheck. New tests may fail. A refusal ends with what <undo> prints. The check
-# runs without FACTORY_CHECK_TESTS, which a quick local run of a check may use to skip the tests, so it runs every
-# test.
+# another test, or a step such as shellcheck. New tests may fail. A refusal ends with what <undo> prints.
+# FACTORY_ONLY_TESTS holds the test files of the lock, and is unset when there are none, so the check then runs
+# every test. The caller's FACTORY_ONLY_TESTS, FACTORY_CHECK_SHARD and FACTORY_CHECK_TESTS don't reach the check,
+# so none of them drops a test of the lock.
 check_tests() {
   local undo="$1" new=() f rdir results line bad=""
   shift
   while IFS= read -r -d '' f; do new+=("$f"); done < <(git diff --name-only -z "$@" -- "$ACCEPTANCE_DIR")
   rdir="$(mktemp -d)"; results="$rdir/results"
   echo "running the check before locking: .factory/check.sh"
-  (unset FACTORY_CHECK_TESTS; FACTORY_RESULTS="$results" bash .factory/check.sh .) > "$rdir/output" 2>&1 || true
+  find_lock_tests "$@"
+  (
+    unset FACTORY_CHECK_TESTS FACTORY_CHECK_SHARD FACTORY_ONLY_TESTS
+    [ -z "$lock_tests" ] || export FACTORY_ONLY_TESTS="${lock_tests%$'\n'}"
+    FACTORY_RESULTS="$results" bash .factory/check.sh .
+  ) > "$rdir/output" 2>&1 || true
   if [ ! -f "$results" ] || ! LC_ALL=C grep -aq '[^[:space:]]' "$results"; then
     git reset -q -- "$ACCEPTANCE_DIR"
     echo "the check reported no test results, so lock-tests.sh can't tell what fails. Its output: $rdir/output" >&2

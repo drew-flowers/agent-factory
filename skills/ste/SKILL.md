@@ -45,7 +45,7 @@ A rewrite changes only your own words. Leave these exactly as they are:
 - **The owner's quoted words.** The owner's words in `LAB.md` and in a queue issue, and the symptom in a bug's goal, are quoted so the owner can recognise them. If a quote is ambiguous, ask the owner. Don't tidy it.
 - **Criteria of an issue that has started.** Its tests are locked to them, and the verifier judges against them. Collect an unclear criterion for the next `/shape`.
 - **Quoted evidence.** A criterion that a bug breaks, command output, log lines and error messages.
-- **Text that tools or other skills read.** `factory-verdict:` and `factory-flags:` lines, `Closes #N`, label names, the headings of the issue and PR formats, code, commands, paths and identifiers.
+- **Text that tools or other skills read.** `factory-verdict:`, `factory-flags:` and `factory-escape:` lines, `Closes #N`, label names, the headings of the issue and PR formats, code, commands, paths and identifiers.
 - **Marks.** `(agent)` and `?` stay attached to the item they mark. No tool reads them. They are for the owner.
 
 ## Rules

@@ -31,4 +31,4 @@ The owner decided to keep the factory's rules for tests, to make this repo's tes
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0096 and 0097: the verifier runs no check on the head, and `lock-tests.sh` runs only the tests of the lock.

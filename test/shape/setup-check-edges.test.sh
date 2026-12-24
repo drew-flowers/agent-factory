@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh --check and --replace: a folder where a factory file belongs is an error, KEEP_FILES counts in a config
+# setup.sh --check and --replace: a folder where a factory file or the check belongs is an error, KEEP_FILES counts in a config
 # whose lines end in CR LF, and they work in no folder but the one that the repo path names.
 source "$(dirname "$0")/../lib/factory.sh"
 f=.factory/rules/bans.sh
@@ -27,6 +27,12 @@ run 1 --check "$WORK"
 ! grep -qF "$f" "$OUT" || fail "--check lists $f, which KEEP_FILES lists"
 run 2 --replace "$WORK" "$f"
 expect_output KEEP_FILES
+
+# The check can't be read, so --check can't tell whether it holds FACTORY_ONLY_TESTS.
+mkdir "$WORK/.factory/check.sh"
+run 2 --check "$WORK"
+expect_output "can't read .factory/check.sh"
+rmdir "$WORK/.factory/check.sh"
 
 # Another project, whose file a --replace in the wrong folder would overwrite, and a folder outside git.
 other="$FX/other" plain="$FX/plain"

@@ -5,9 +5,10 @@
 # Safe to rerun: it never overwrites existing files. It adds no file that KEEP_FILES in .factory/config lists.
 #   setup.sh <repo-dir>
 # With --check, it changes nothing, and prints "missing <path>" for each installed file that is missing, "differs
-# <path>" for each file of the factory that differs from its template in more than line endings, and "setting <NAME>"
-# for each setting that the template config names and the project's config doesn't. It skips each file that
-# KEEP_FILES lists. Exit 0: no line. Exit 1: a line.
+# <path>" for each file of the factory that differs from its template in more than line endings, "setting <NAME>"
+# for each setting that the template config names and the project's config doesn't, and "check FACTORY_ONLY_TESTS"
+# when .factory/check.sh doesn't hold that text. It skips each file that KEEP_FILES lists. Exit 0: no line. Exit 1: a
+# line.
 #   setup.sh --check <repo-dir>
 # With --replace, it writes one file of the factory again, as in a new project, and prints "replaced <path>". It
 # refuses any other path, and a path that KEEP_FILES lists.
@@ -81,12 +82,26 @@ install_file() {
   case "$1" in rules/*) chmod +x "$2" ;; esac
 }
 
+# readable <path>: exit 2 unless <path> is a file that can be read.
+readable() {
+  { [ -f "$1" ] && [ -r "$1" ]; } || die "can't read $1"
+}
+
 # differs <template> <path>: <path> differs from the template in more than line endings.
 differs() {
   local rc=0
-  { [ -f "$2" ] && [ -r "$2" ]; } || die "can't read $2"
+  readable "$2"
   cmp -s <(LC_ALL=C sed $'s/\r$//' "$T/$1") <(LC_ALL=C sed $'s/\r$//' "$2") || rc=$?
   [ "$rc" -le 1 ] || die "can't compare $2"
+  [ "$rc" = 1 ]
+}
+
+# lacks_text <text> <path>: the file <path>, whatever its bytes, doesn't hold <text>.
+lacks_text() {
+  local rc=0
+  readable "$2"
+  LC_ALL=C grep -aqF -- "$1" "$2" || rc=$?
+  [ "$rc" -le 1 ] || die "can't read $2"
   [ "$rc" = 1 ]
 }
 
@@ -108,6 +123,10 @@ compare_with_templates() {
     while IFS= read -r name; do
       LC_ALL=C grep -aqE "^[[:space:]]*#?[[:space:]]*$name=" <<<"$config" || { echo "setting $name"; found=1; }
     done < <(sed -nE 's/^[[:space:]]*#?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$T/config" | awk '!seen[$0]++')
+  fi
+  path=.factory/check.sh
+  if ! kept "$path" && [ -e "$path" ] && lacks_text FACTORY_ONLY_TESTS "$path"; then
+    echo "check FACTORY_ONLY_TESTS"; found=1
   fi
   exit "$found"
 }

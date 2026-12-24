@@ -6,7 +6,7 @@ A Claude Code plugin that builds software from GitHub issues. The owner approves
 
 ### Core
 
-The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The second measure is how often the owner must step in between. The third is how much of the owner's Claude plan each merged issue uses. It goes down only where the owner steps in no more often.
+The factory turns what the owner approved into merged, proven work, for any repo that installs it with no setup beyond its own files. No step from the owner comes between the approval and the milestone review. The quantity that matters: how much of the approved intent reaches the milestone PR as the owner meant it. The second measure is how often the owner must step in between. The third is how much of the owner's Claude plan each merged issue uses. It goes down only where the owner steps in no more often. The fourth is how long each merged issue takes. It goes down only where the owner steps in no more often, and no merge has less proof. See [ADR 0095](../adrs/0095-time-is-a-measure-of-the-core.md).
 
 ### Derived from the core
 
@@ -30,11 +30,35 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **`/run-milestone`** builds a milestone's issues in order and opens the milestone PR for the owner. `pick-batch.sh` picks each batch. It coordinates only: a builder builds each issue, and a lander takes each PR to the gate, so its own context stays small. See [ADR 0054](../adrs/0054-a-lander-takes-each-pr-to-the-gate.md). When the owner's decision needs work outside its issue, it prepares that work for one approval (see [Escalations](#escalations)).
 - **`/work-issue`** builds one issue: it writes acceptance tests from the criteria, locks them, then writes the code. For an issue labelled `factory:no-lock` or `factory:refactor`, it makes the changes that the criteria name, and makes no lock. Before it writes a test or code, it runs the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on its own criteria. A finding that no change within the issue fixes goes to the owner before the build. See [skill changes](skill-changes.md).
 - **The lander** is a fresh subagent that `run-milestone` starts for one PR, on the session's model. It waits for CI, invokes `/verify-pr`, and runs `land.sh`. It never fixes the work: it only rebases and pushes the branch on `LAND: BEHIND`. It reports one line: merged, a fail verdict with its findings, work for a builder (failed CI, a refusal of the gate or a rebase conflict) with what the script printed, or an escalation.
-- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It reads the specs, the ADRs and the terms from the PR's base, in its probes too, so a PR can't change the docs that judge it. It fails a PR only for the check, a criterion that isn't met or isn't proven, or a lock that an amendment weakens. A refactor also fails for a behaviour that changed, or a locked test that it weakens (ADR 0076). Each other finding is a note for the owner, and it lists its human checks for the owner. It probes with chosen scenes, and draws no inputs on its own. See [choosing tests](choosing-tests.md) and [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
+- **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It reads the specs, the ADRs and the terms from the PR's base, in its probes too, so a PR can't change the docs that judge it. It runs no check on the PR's head, because the gate runs [the whole check](#runs-of-the-check). It fails a PR only for a criterion that isn't met or isn't proven, or a lock that an amendment weakens. A refactor also fails for a behaviour that changed, or a locked test that it weakens (ADR 0076). Each other finding is a note for the owner, and it lists its human checks for the owner. It probes with chosen scenes, and draws no inputs on its own. See [choosing tests](choosing-tests.md) and [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
 - **`review-design`** reads the whole source of a milestone once, in a fresh context, and reports each place that breaks a written standard. It fails no PR. See [code design](code-design.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
-- **`/bug`** files a bug against behaviour the owner approved.
+- **`/bug`** files a bug against behaviour the owner approved. It offers to put several bugs in one milestone. See [Bugs in one milestone](#bugs-in-one-milestone).
 - **Handoffs:** `/onboard`, `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
+
+### Runs of the check
+
+- The whole check is a run of the check with every test. Each issue gets two when nothing fails. See [ADR 0096](../adrs/0096-two-runs-of-the-whole-check.md).
+  1. **The builder's last run.** The builder first rebases the branch on its base, then runs the whole check. It pushes its code only after the whole check passes. The same holds for a fix after a fail verdict. A push that asks for a lock needs no such run, and nor does a rebase just before the merge. The gate's run follows both.
+  2. **The gate's run.** It runs on the commit that merges, and it proves the merge.
+- When the whole check fails, the builder runs the failed tests alone until they pass. Then it runs the whole check again.
+- `FACTORY_ONLY_TESTS` names the only tests that a run of the check runs. Every step that isn't a test still runs. Two runs use it:
+  - The run of `lock-tests.sh`, with the test files that the lock adds or changes. See [the test lock](test-lock.md).
+  - The verifier's run on the base for a `type:bug` issue, with the issue's test files. It shows that the bug was real.
+- A run of only some tests never proves a merge. The gate clears `FACTORY_ONLY_TESTS` before its own run. See [the gate](merge-gate.md).
+- A project whose check doesn't read `FACTORY_ONLY_TESTS` runs the whole check in those two places. The result is the same, and it takes longer. `/onboard` adds the setting to the project's check. See [onboarding](onboarding.md).
+- Before the lock, the builder runs each new test alone, with the project's own test command, to see why it fails.
+- CI runs the project's workflows as before. `/run-milestone` runs the whole check once more, before it opens the milestone PR.
+
+### Bugs in one milestone
+
+- `/bug` makes the offer after it files a bug with no milestone. It makes the offer only when another bug also has no milestone, and no builder has started either bug. The offer lists each such bug, and the owner picks which ones go in.
+- The offer says that the fixes reach the trunk together, when the owner merges the milestone PR. When another milestone is being built or reviewed, the offer says that this one waits for it.
+- When an open milestone holds only bugs and has no open PR, `/bug` offers that milestone, and creates no other.
+- Such a milestone gets no entry in the roadmap, because it adds no new outcome.
+- On a no, each bug keeps no milestone, and its PR targets the trunk.
+
+See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 
 ### Branches
 
@@ -125,6 +149,13 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - The counts also list each cause other than `code` that fail verdicts give in 2 or more of the last 3 milestones: the milestone and the 2 before it. Each item gives the numbers of those milestones, and a link to each fail verdict with the cause. See [ADR 0063](../adrs/0063-count-a-cause-across-milestones.md).
 - The counts list each escalation of the milestone. Each item gives the first line of the escalation, which states its question, and the first line of its decision, with the links of both. The owner reads this list at the milestone review. No label classifies an escalation. See [ADR 0047](../adrs/0047-escalations-state-their-question.md).
 - The counts list each `factory-decision:` of the milestone that names no principle, with a link to it. The owner reads the list at the milestone review.
+
+### Verifier escapes
+
+- An escape is a bug's break of a criterion of one issue, when the newest verdict on that issue's PR is `pass` or `human`. The PR is merged, or it is open with a `pass`. A bug that breaks criteria of two issues is two escapes. See [ADR 0099](../adrs/0099-record-each-verifier-escape.md).
+- A bug that breaks only a line of a spec or an ADR is no escape, because the verifier fails no PR for such a line.
+- `/bug` writes one line for each escape, in the `## Escape` section of the bug's issue: `factory-escape: #<PR> <commit of the verdict> verdict=<pass|human> noted=<yes|no> breaks=#<issue>`. `noted=yes` means that the verdict comment names the fault. `/bug` asks the owner nothing for it.
+- `counts.sh` lists each escape of the repo in the `## Counts` section, below the line `Verifier escapes: <N> (pass: <a>, <b> not noted. human: <c>, <d> not noted)`. It reads every `type:bug` issue, because a bug in merged work often has no milestone.
 
 ### Settings
 

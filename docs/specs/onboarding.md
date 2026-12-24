@@ -31,7 +31,7 @@ How a project gets the factory, and keeps its files, terms and domain model up t
 `/onboard` looks at each part in this order, and does the ones that are missing:
 
 1. **The install.** It runs `setup.sh`, which adds each missing label, and each missing file that `KEEP_FILES` doesn't list. Then it refreshes the [installed files](#installed-files).
-2. **The check.** When `.factory/check.sh` runs no command of the project yet, it fills in the project's verification command.
+2. **The check.** When `.factory/check.sh` runs no command of the project yet, it fills in the project's verification command. When the check doesn't name `FACTORY_ONLY_TESTS`, it adds the setting, so that the check can run only the tests that the setting names. When the project's test tool can't run single tests, a comment in the check names the setting and says so.
 3. **The code standards.** When `## Code standards` of the docs index is missing, empty or the template's text, it drafts the ADRs that [code design](code-design.md#code-standards) lists. It drafts them from the project's language, its code and the owner's words, and marks each guess `(agent)`.
 4. **The terms and the domain model.** When the project has code, and `## Domain model` of the index is missing, empty or the template's text, it reads the specs and all the source. It drafts the terms and [the domain model](design.md#the-domain-model) of one area, with the breaking scene of each rule, and marks each guess `(agent)`. The owner corrects them, and then the next area starts. After the last area, it lists each word that two areas use for different things, and each rule that has two keepers. The owner settles each one.
 5. **The breaks.** After part 4, it lists each place where the code breaks the corrected model, with the file, the line and the rule. The owner chooses for each one: `/bug`, the queue or drop. A bug quotes a line that the owner approved, so `/bug` starts after the owner merges the PR.
@@ -63,6 +63,7 @@ See [ADR 0091](../adrs/0091-onboard-does-the-project-wide-work.md).
   - A file that `setup.sh` installs, other than a `.gitkeep`, and that is missing.
   - A file of the factory that differs from its template. These files are the test-lock hook, the two workflows, the three rules and `source-files.sh`. A difference only in line endings doesn't count.
   - A setting that the config template names and the project's config doesn't. A commented line, such as `# DOCS_DIR=docs`, names its setting.
+  - A check that doesn't name `FACTORY_ONLY_TESTS`. The line is `check FACTORY_ONLY_TESTS`.
 - It exits 0 when it prints no line, 1 when it prints one, and 2 on an error.
 - `KEEP_FILES` in `.factory/config` lists paths that `setup.sh` doesn't add, list or replace. Its value never comes from the environment. `/onboard` adds a path when the owner keeps a file as it is.
 - `/onboard` shows each difference. On the owner's yes, it replaces the file with `setup.sh --replace <repo> <path>`. That command refuses a path that isn't a file of the factory. `/onboard` adds each missing setting to the config with the template's lines, and the owner sees it in the PR.
