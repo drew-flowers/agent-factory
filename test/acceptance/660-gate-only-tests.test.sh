@@ -31,5 +31,7 @@ g switch -q --detach origin/main
 clear_records
 export FACTORY_ONLY_TESTS="$locked"
 fx_gate 7 --dry-run
-expect_one_refusal "- check failed on a clean checkout"
+expect_status 1
+awk '$0 == "GATE: NOT READY" { below = 1 } below && $0 == "- check failed on a clean checkout" { found = 1 }
+     END { exit !found }' "$OUT" || fail "no line '- check failed on a clean checkout' below GATE: NOT READY"
 exit 0
