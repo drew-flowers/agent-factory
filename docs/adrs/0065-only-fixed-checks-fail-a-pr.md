@@ -2,7 +2,7 @@
 
 ## Context
 
-A fail verdict starts a fresh builder and a fresh lander, about $3.50 to $5 a round. In milestones 14 to 16, most fail findings were judgements. They were audit findings, places where a diff broke a principle, and tests that a verifier showed to be weak by breaking correct code. On dungeon-game #3, two rounds went to such tests, and the code was right for each finding.
+A fail verdict starts a fresh builder and a fresh lander, about $3.50 to $5 a round. In milestones 14 to 16, most fail findings were judgements. They were audit findings, places where a diff broke a principle, and tests that a verifier showed to be weak by breaking correct code. On one issue of a project that uses the factory, two rounds went to such tests, and the code was right for each finding.
 
 ## Decision
 
@@ -22,7 +22,7 @@ The owner chose this on 2026-12-21: a weak test on correct code is "A note every
 ## Options rejected
 
 - **Keep judgement findings as fails.** Each one costs a round, and the owner reads the milestone PR anyway.
-- **No verifier.** The verifier still catches a criterion that isn't met, such as the four kinds of thing that shared one tile on dungeon-game #3.
+- **No verifier.** The verifier still catches a criterion that isn't met, such as several kinds of thing that shared one place, although the criterion refused it.
 
 ## Consequences
 
