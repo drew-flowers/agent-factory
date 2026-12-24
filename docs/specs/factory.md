@@ -150,6 +150,13 @@ See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 - The counts list each escalation of the milestone. Each item gives the first line of the escalation, which states its question, and the first line of its decision, with the links of both. The owner reads this list at the milestone review. No label classifies an escalation. See [ADR 0047](../adrs/0047-escalations-state-their-question.md).
 - The counts list each `factory-decision:` of the milestone that names no principle, with a link to it. The owner reads the list at the milestone review.
 
+### Verifier escapes
+
+- An escape is a bug that breaks a criterion of an issue, when the newest verdict on that issue's PR is `pass` or `human`. The PR is merged, or it is open with a `pass`. A bug that breaks criteria of two issues is two escapes. See [ADR 0099](../adrs/0099-record-each-verifier-escape.md).
+- A bug that breaks only a line of a spec or an ADR is no escape, because the verifier fails no PR for such a line.
+- `/bug` writes one line for each escape, in the `## Escape` section of the bug's issue: `factory-escape: #<PR> <commit of the verdict> verdict=<pass|human> noted=<yes|no> breaks=#<issue>`. `noted=yes` means that the verdict comment names the fault. `/bug` asks the owner nothing for it.
+- `counts.sh` lists each escape of the repo in the `## Counts` section, below the line `Verifier escapes: <N> (pass: <a>, <b> not noted. human: <c>, <d> not noted)`. It reads every `type:bug` issue, because a bug in merged work often has no milestone.
+
 ### Settings
 
 - The settings are in `.factory/config` on the trunk.

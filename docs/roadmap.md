@@ -207,6 +207,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - The verifier runs no check on the PR's head. The builder rebases before its last run. See [ADR 0096](adrs/0096-two-runs-of-the-whole-check.md).
     - `FACTORY_ONLY_TESTS`, for the lock and for the verifier's run on the base. `/onboard` adds it to a project's check. See [ADR 0097](adrs/0097-name-the-only-tests-to-run.md).
     - `/bug` offers one milestone for several bugs. See [ADR 0098](adrs/0098-bugs-in-one-milestone.md).
+    - `/bug` records each fault that got past the verifier, and the counts list them. See [ADR 0099](adrs/0099-record-each-verifier-escape.md). (#520)
     Not: a gate that accepts a run from the verifier or the builder. A script that works out which tests a change affects.
 22. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
