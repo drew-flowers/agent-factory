@@ -201,7 +201,14 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `setup.sh --check`, and a refresh of the installed files. See [ADR 0092](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
     - [Choosing tests](specs/choosing-tests.md): scenes that an agent picks for the mistake that each one shows. See [ADR 0094](adrs/0094-an-agent-draws-no-inputs-on-its-own.md).
     Not: marks for the core, supporting and generic areas of a product. A rule for where one area ends and the next begins. A move of `setup.sh` out of `skills/shape`. The other items of "Easy to adopt" ([ADR 0093](adrs/0093-retire-easy-to-adopt.md)).
-21. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+21. **Fewer repeated checks**: done when an issue that passes the first time gets two runs of the whole check. Before, it got five, and a bug got six. This holds in a project whose check reads `FACTORY_ONLY_TESTS`. Every merge still has the gate's run of the whole check as its proof. To try it, run `/onboard` in a project with a slow check. Then run `/bug` for two bugs, say yes to one milestone, and compare the time of the run with an earlier one.
+    Scope: [Runs of the check](specs/factory.md#runs-of-the-check).
+    - Time is the fourth measure of the Core. See [ADR 0095](adrs/0095-time-is-a-measure-of-the-core.md).
+    - The verifier runs no check on the PR's head. The builder rebases before its last run. See [ADR 0096](adrs/0096-two-runs-of-the-whole-check.md).
+    - `FACTORY_ONLY_TESTS`, for the lock and for the verifier's run on the base. `/onboard` adds it to a project's check. See [ADR 0097](adrs/0097-name-the-only-tests-to-run.md).
+    - `/bug` offers one milestone for several bugs. See [ADR 0098](adrs/0098-bugs-in-one-milestone.md).
+    Not: a gate that accepts a run from the verifier or the builder. A script that works out which tests a change affects.
+22. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

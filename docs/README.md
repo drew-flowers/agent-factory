@@ -114,6 +114,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0092. Replace an installed file only when the owner agrees](adrs/0092-replace-an-installed-file-only-on-a-yes.md).
 - [0093. Retire the milestone "Easy to adopt"](adrs/0093-retire-easy-to-adopt.md).
 - [0094. An agent draws no inputs on its own](adrs/0094-an-agent-draws-no-inputs-on-its-own.md).
+- [0095. Make time the fourth measure of the Core](adrs/0095-time-is-a-measure-of-the-core.md).
+- [0096. Run the whole check twice for each issue](adrs/0096-two-runs-of-the-whole-check.md).
+- [0097. Name the only tests to run with `FACTORY_ONLY_TESTS`](adrs/0097-name-the-only-tests-to-run.md).
+- [0098. Offer one milestone for several bugs](adrs/0098-bugs-in-one-milestone.md).
 
 ## Code standards
 
@@ -121,6 +125,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - What is data: [ADR 0082](adrs/0082-what-is-data.md).
 - Comments: [ADR 0025](adrs/0025-three-kinds-of-comment.md) and [ADR 0034](adrs/0034-shipped-files-name-nothing-outside-the-plugin.md).
 - The size of a file: [ADR 0083](adrs/0083-no-limit-on-the-size-of-a-file.md).
+
+## Domain model
+
+None
 
 ## Lab findings
 
@@ -136,6 +144,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Lander:** a fresh subagent that `run-milestone` starts for one PR. It waits for CI, invokes the verifier and runs `land.sh`, then reports one line.
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
+- **Whole check:** a run of the check with every test. Not: a run in which `FACTORY_ONLY_TESTS` names the tests.
 - **Rule:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
 - **Trunk:** the branch the factory merges work into. Its spec is in the list above.

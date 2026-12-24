@@ -20,4 +20,4 @@ A builder locked tests that had shellcheck warnings in them, so the check could 
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0097: the run before the lock takes only the tests of the lock.

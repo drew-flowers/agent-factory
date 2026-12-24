@@ -12,6 +12,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 
 - No PR merges on a pass that nobody proved: every locked test ran and passed, and CI passed on the PR's head.
 - A PR can't change the rules that judge it.
+- A run of only some tests never proves a merge.
 - No PR merges round the lock. Only a lock on origin counts, the tests come before the code, and the verdict covers the tests and the patch that merge.
 - While CI runs, the builder watches it through to the merge, rather than treating "CI still running" as a fault.
 
@@ -22,6 +23,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 - The gate runs from the trunk's copy of itself, never from the PR under review. See [ADR 0003](../adrs/0003-gate-runs-from-the-trunk.md).
 - It reads `.factory/config` and `.factory/check.sh` from the trunk. Settings in the caller's shell don't count.
 - It runs the check without the Git Bash settings that it sets for its own `git` calls.
+- It always runs the whole check. It clears each setting that would leave out tests, such as `FACTORY_ONLY_TESTS`, before the run. See [ADR 0097](../adrs/0097-name-the-only-tests-to-run.md).
 
 ### The PR's shape
 
