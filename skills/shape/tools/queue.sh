@@ -31,12 +31,13 @@ EOF
   exit 1
 }
 source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
-LABEL=factory:needs-refinement
+start_checks
 
 # require_queue <N>: refuse unless issue N is open and has the queue's label, and isn't a PR.
 require_queue() {
   local ok
-  ok="$(get "$R/issues/$1" 'if (.pull_request | not) and .state != "closed" and any(.labels[]?; .name == "'"$LABEL"'")
+  ok="$(get "$R/issues/$1" 'if (.pull_request | not) and .state != "closed"
+      and any(.labels[]?; .name == "'"$QUEUE_LABEL"'")
     then "yes" else "no" end')" || exit 2
   [ "$ok" = yes ] || { echo "$SELF: #$1 isn't an open queue issue" >&2; exit 1; }
 }
@@ -60,13 +61,13 @@ case "$cmd" in
     read_body
     if [ -s "$TMP/body" ] && [ "$(tail -c 1 "$TMP/body" | od -An -tx1 | tr -d ' ')" != 0a ]; then echo >> "$TMP/body"; fi
     echo "factory-source: $src" >> "$TMP/body"
-    ensure_label "$LABEL"
-    call POST "$R/issues" -f title="${args[0]}" -F body=@- -f "labels[]=$LABEL" --jq .number < "$TMP/body" || exit 2
+    ensure_label "$QUEUE_LABEL"
+    post_queue_issue "${args[0]}" < "$TMP/body" || exit 2
     ;;
   list)
     [ $# = 0 ] || usage
-    get "$R/issues?state=open&labels=$LABEL&per_page=100" '.[]
-      | select((.pull_request | not) and any(.labels[]?; .name == "'"$LABEL"'"))
+    get "$R/issues?state=open&labels=$QUEUE_LABEL&per_page=100" '.[]
+      | select((.pull_request | not) and any(.labels[]?; .name == "'"$QUEUE_LABEL"'"))
       | ((.body // "") | split("\n") | map(sub("\r$"; "")) | map(select(startswith("factory-source: "))) | last // ""
          | sub("^factory-source: "; "")) as $s
       | "\(.number)\t\(.title | gsub("[[:cntrl:]]"; " "))\t\(if $s | test("^(run|probe|reading|owner)$") then $s else "unknown" end)"' \

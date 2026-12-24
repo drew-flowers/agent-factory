@@ -29,7 +29,7 @@ A model check tries every order of a design's paths, and shows each path that br
 ### In `/shape`
 
 1. `/shape` offers a model check when a design adds a path, an actor or a promise to an area where several of them must hold together. It makes no offer when the area's spec already has a model, because step 5 runs that model again. The owner says yes or no. The yes takes the place of an experiment card.
-2. On a yes, `/shape` runs the check in the same conversation. The agent lists the promises and the paths, writes the model from the spec and the design, and runs it.
+2. On a yes, `/shape` runs the check in the same conversation. The agent lists the promises and the paths, from the [domain model](design.md#the-domain-model) when the design has one. It writes the model from the spec and the design, and runs it.
 3. The agent sorts each hit before it shows the hit to the owner:
    - **The model is wrong.** The agent corrects the model, and runs it again.
    - **The code exists.** A probe on the real code confirms the hit, or shows that the model is wrong.

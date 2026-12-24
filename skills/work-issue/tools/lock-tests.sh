@@ -213,10 +213,10 @@ first_on_base() {
   exit 1
 }
 
-# changed_tests <git diff arguments>...: set changed_earlier_tests to the files in ACCEPTANCE_DIR that the diff
-# modifies, deletes, renames, or changes the mode or the type of: each change but an added file. One a line,
+# find_changed_earlier_tests <git diff arguments>...: set changed_earlier_tests to the files in ACCEPTANCE_DIR that the
+# diff modifies, deletes, renames, or changes the mode or the type of: each change but an added file. One a line,
 # indented. A renamed file counts by its old name.
-changed_tests() {
+find_changed_earlier_tests() {
   local f
   changed_earlier_tests=""
   while IFS= read -r -d '' f; do changed_earlier_tests="$changed_earlier_tests  $f"$'\n'; done \
@@ -239,7 +239,7 @@ only_tests() {
   sha="$(git rev-parse "$1")"
   git diff --quiet --no-renames "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR" || s=$?
   [ "$s" = 0 ] || [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
-  changed_tests "$sha^" "$sha"
+  find_changed_earlier_tests "$sha^" "$sha"
   [ "$s" = 1 ] || [ -n "$changed_earlier_tests" ] || return 0
   if [ "$s" = 1 ]; then
     while IFS= read -r -d '' f; do files+=("$f"); done \
@@ -313,7 +313,7 @@ fi
 
 [ -z "$locked" ] || { echo "already locked: $lock. If the tests are wrong, use --amend" >&2; exit 1; }
 first_on_base HEAD
-changed_tests --cached HEAD
+find_changed_earlier_tests --cached HEAD
 if [ -n "$changed_earlier_tests" ]; then
   git reset -q -- "$ACCEPTANCE_DIR"
   refuse_changed_earlier_tests "the tests to lock change files that are in $ACCEPTANCE_DIR at $base:" \

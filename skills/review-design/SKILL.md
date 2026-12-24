@@ -30,8 +30,9 @@ The source is each file of code in the repo, such as a program or a script in an
    The last command prints the files that the milestone changed. Read every file of the steps below in `$scratch/branch`. When a command of this step fails, stop, and return its error in place of the report.
 2. **Read the standards:**
    - The code standards: each ADR that the section `## Code standards` of the docs index, `README.md` in `DOCS_DIR`, links.
-   - The principle skills: `${CLAUDE_SKILL_DIR}/../solid-design/SKILL.md`, `${CLAUDE_SKILL_DIR}/../names-say-the-job/SKILL.md` and `${CLAUDE_SKILL_DIR}/../model-the-domain/SKILL.md`.
+   - The principle skills: `${CLAUDE_SKILL_DIR}/../solid-design/SKILL.md`, `${CLAUDE_SKILL_DIR}/../names-say-the-job/SKILL.md`, `${CLAUDE_SKILL_DIR}/../model-the-domain/SKILL.md` and `${CLAUDE_SKILL_DIR}/../domain-patterns/SKILL.md`.
    - The specs: each `.md` file in `SPECS_DIR`.
+   - The terms: each line of the section `## Terms` of the docs index, when the index has that section.
 
    `DOCS_DIR` and `SPECS_DIR` are settings in `.factory/config`, `docs` and `docs/specs` by default.
 3. **Read all the source**, each file whole: the files that the milestone changed and each other file.
@@ -50,7 +51,11 @@ A finding holds these parts:
 
 A remark with no standard to quote isn't a finding: leave it out of the report.
 
+The section `## Domain model` of a spec gives each rule of the domain and its keeper, the one thing that makes sure the rule holds. Code that changes a state without the keeper of its rule breaks the line of the spec that names the keeper.
+
 A class that was divided too far breaks `solid-design`, so it is a finding. An interface with no second user and no stand-in is an example.
+
+Two kinds of place break `domain-patterns`, so each is a finding. The code uses a pattern whose trigger doesn't hold. Or a trigger holds, and the code has the fault that the pattern prevents.
 
 One finding names one fix. When one fix settles several places, they are one finding, which gives each file and line.
 

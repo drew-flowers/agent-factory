@@ -1,5 +1,6 @@
 # Fails a milestone's PR into the trunk unless it raises the version in .claude-plugin/plugin.json above the trunk's.
 # An installed plugin updates only when that version changes.
+# It checks out the PR's merge commit, whose first parent is the trunk.
 name: plugin-version
 on:
   pull_request:
@@ -11,7 +12,6 @@ jobs:
     if: ${{ startsWith(github.head_ref, 'milestone-') }}
     runs-on: ubuntu-latest
     steps:
-      # The PR's merge commit, whose first parent is the trunk.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2

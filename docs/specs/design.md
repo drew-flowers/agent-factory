@@ -53,6 +53,26 @@ A link that adds nothing to a design is left out. A small change's playback is o
 5. If the area's spec has no Core, `/shape` drafts one from the code and the docs. The owner approves it, and the spec records it.
 6. Then `/shape` fills the gaps through the chain.
 
+### The domain model
+
+- After the purpose chain, and before the structure, `/shape` drafts the domain model of what the design changes. The model says what is true of the product, not how the code does it. See [ADR 0089](../adrs/0089-a-domain-model-before-the-structure.md).
+- For each main thing, the model gives its states, what changes them and what the thing refuses. For each rule, it gives the keeper: the one thing that makes sure the rule holds. For example: "A tile holds one thing at most. The board keeps this rule."
+- Each rule also gives its breaking scene: the smallest scene that would show the rule broken. For example: "A piece moves onto a tile that already holds one." The owner corrects the scene with the rule, and the criterion of the rule uses it. See [choosing tests](choosing-tests.md).
+- `/shape` drafts a model when a design adds or changes a thing with states, or a rule that covers several things. Each other design has none.
+- The owner sees each line that the design adds or changes, in plain words, with each guess marked `(agent)`. The owner corrects them before `/shape` draws the structure, and gate 1 approves both. A small change shows a line only when it changes that line.
+- The model is the section `## Domain model` of the area's spec. A thing has its model in one spec, and another spec links it. The section `## Domain model` of the docs index links each spec that has one.
+- Each line that the design adds or changes has a criterion or an out-of-scope line. `/shape` lists these lines in the changeset that it gives `check-criteria`, which reports each line that has neither.
+- The rules of the domain model give a model check its promises, and the changes give it its paths.
+- When the build shows that a line of the model is wrong, the builder escalates, because the line is part of a spec. When the build shows a thing that the model lacks, and no line is wrong, the builder writes a `factory-note:` line.
+
+### Terms
+
+- `## Terms` of the docs index is the one place that defines a term of the product. A line gives the term and its meaning, and names after `Not:` each neighbour that a reader could take it for. See [ADR 0088](../adrs/0088-one-place-defines-each-term.md).
+- `/shape` proposes each new or changed term with the design, and the owner approves it at gate 1. In a small change, the owner approves it at gate 2. The criteria, the specs and the code then use that word.
+- `/bug`, `check-criteria`, the builder, the verifier and the design review read the section. The verifier reads it from the PR's base.
+- `check-criteria` reports a word of a criterion that neither a term nor a spec of the issue defines, when two readings of the word give different results for that criterion. It also reports two words for one thing.
+- For the verifier, a wrong word in a PR is a note for the owner, not a fail. The design review can fix it, as it fixes its other findings.
+
 ### The more ambitious version
 
 After the chain is settled, `/shape` states the request as scoped. Then it judges, from the chain, whether a more ambitious version serves the purpose:
@@ -67,7 +87,7 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 | Kind | Form | What the locked test does |
 |---|---|---|
 | Example | Example: given <state, with each input that the result depends on>, when <action>, then <result>. | It runs the case. The example covers only the state that it names. |
-| Property | For every input in <a class with named edges>, <rule> holds. | It generates inputs from the class, with a fixed seed. |
+| Property | For every input in <a class with named edges and states>, <rule> holds. | It runs a chosen scene for each edge and each state. It draws inputs only when the criterion has a line `Drawn:`. |
 | Budget | <measure> on <fixture> is at most <number>. | It runs a measurement, locked with the tests. |
 | Differential | The output equals <reference> on <corpus>. | It runs both and compares them. |
 | Named change | `<file>`: <the change>. | No locked test. The verifier reads the diff for it. |
@@ -83,7 +103,7 @@ A criterion about prose names a file and the change in it, or is a human check. 
 
 A budget criterion states its measurement: the runs, the lowest and the highest median, and the limit. Each median is the median of the budget's measurement in one run of the check, under the check's own load. The medians come from at least 5 runs. The limit is above the highest median by at least the spread of the medians. If a budget criterion has no measurement, its number has no derivation, and `/shape` asks the owner about it. See [ADR 0049](../adrs/0049-a-limit-clears-its-measured-spread.md).
 
-A criterion still names the inputs that it covers. A generator over a named class is one way to name them. An invariant of the chain becomes a property or a budget criterion.
+A criterion still names the inputs that it covers. [Choosing tests](choosing-tests.md#drawn-inputs) says when a criterion asks for drawn inputs. An invariant of the chain becomes a property or a budget criterion.
 
 An example names each input that its result depends on, such as the air around a puddle, and covers only that state. Each input that it doesn't name takes the value of its scene. A claim for a class of states is a property. See [ADR 0059](../adrs/0059-an-example-covers-the-state-it-names.md).
 
@@ -93,11 +113,12 @@ When a design adds a path, an actor or a promise to an area where several of the
 
 ### Structure and code standards
 
-For a request that changes code, `/shape` drafts the project's code standards when it has none, and shows the structure as diagrams at gate 1. See [code design](code-design.md).
+For a request that changes code, `/shape` shows the structure as diagrams at gate 1. See [code design](code-design.md). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
 
 ### Issues
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. A refactor that the owner asks for is the one exception. See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md) and [ADR 0076](../adrs/0076-a-refactor-has-no-lock-of-its-own.md).
+- The issues of a milestone are in an order that lets a person use its slice from start to finish as early as possible. See [choosing tests](choosing-tests.md#use-before-scale).
 - The builder implements what the criteria require, with the design that it would want to maintain.
 - An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code, except a refactor.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027). A refactor is the exception. An issue with the label `factory:refactor` has no lock of its own. Its builder may change the files that its `## Locked tests` names. When the PR changes a file in `ACCEPTANCE_DIR`, only the owner merges it (ADR 0076).

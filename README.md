@@ -10,6 +10,7 @@ The hard part isn't getting an agent to write code. It's trusting the result whe
 
 ```mermaid
 flowchart LR
+    onboard["/onboard<br/>set up the project,<br/>and keep it up to date"] --> shape
     idea([Idea or brain dump]) --> lab["/lab<br/>explore what can't<br/>be settled on paper"]
     idea --> shape
     lab -- ready topic --> shape["/shape<br/>design, roadmap,<br/>testable issues"]
@@ -27,6 +28,7 @@ flowchart LR
 
 | skill | what it does |
 |---|---|
+| [onboard](skills/onboard/SKILL.md) | Set up the factory in a project, or refresh it after an upgrade of the plugin: the installed files, the check, the code standards, and the terms and domain model of the code that exists, which you correct one area at a time. It opens one PR for you to merge. |
 | [lab](skills/lab/SKILL.md) | Explore a design with the owner before it's ready for shape: enumerate systems and how they interact, choose how deep each goes, and build and review small throwaway experiments. Keeps a system catalog, interaction matrix and topic journals across sessions. |
 | [shape](skills/shape/SKILL.md) | Turn what you want, from one change to a brain dump for a whole project, into an agreed design, an ordered roadmap of milestones, and testable GitHub issues for the next one. It can check a design with a model, which tries every order of the design's paths. Rework the plan or existing issues whenever your picture changes. |
 | [check-criteria](skills/check-criteria/SKILL.md) | Check the draft criteria of a changeset in a fresh context, before you approve them, with the verifier's kinds of probe. `/shape` runs it before it shows you the changeset. |
@@ -37,7 +39,7 @@ flowchart LR
 | [review-design](skills/review-design/SKILL.md) | Read all the source of a milestone in a fresh context and report each place that breaks a written standard. `/run-milestone` runs it once before the milestone PR, and fixes what it can in one refactor issue. |
 | [ste](skills/ste/SKILL.md) | Write or rewrite text the owner has to review, so that it reads one way only. Applies the sentence rules of Simplified Technical English and removes the shorthand a long session leaves behind. |
 
-`ste` isn't a stage in the diagram. The other skills call it wherever text reaches the owner: both `/shape` gates, a lab handoff, a filed bug, an escalation and the milestone PR. You can also run it yourself on any text or file, for example `/ste docs/plan.md`.
+`ste` isn't a stage in the diagram. The other skills call it wherever text reaches the owner: the drafts of `/onboard`, both `/shape` gates, a lab handoff, a filed bug, an escalation and the milestone PR. You can also run it yourself on any text or file, for example `/ste docs/plan.md`.
 
 ## Design principles
 
@@ -65,10 +67,9 @@ Requirements: [Claude Code](https://claude.com/claude-code), a git repo with a G
 
 Then, in your project:
 
-1. Run `/shape <what you want>`. On first run it sets up the factory: `.factory/config`, a test-lock hook, labels and a `## Factory` section in `CLAUDE.md`.
-2. Fill in `.factory/check.sh` with your project's real verification command (build, lint, tests). The whole factory trusts this one command, so make it strict.
-3. Work through the design with `/shape`. It writes specs, ADRs and a roadmap of milestones in the `docs/` folder, and the issues for the next milestone, with testable acceptance criteria.
-4. Say yes when `/shape` offers to start the milestone, or run `/loop /run-milestone <M>` yourself, and come back to one pull request.
+1. Run `/onboard`. It sets up the factory: `.factory/config`, a test-lock hook, labels and a `## Factory` section in `CLAUDE.md`. It fills in `.factory/check.sh` with your project's real verification command (build, lint, tests). The whole factory trusts this one command, so make it strict. It drafts your code standards, and for a project with code, its terms and domain model. You correct the drafts, then merge its PR. Run it again after you upgrade the plugin.
+2. Run `/shape <what you want>`, and work through the design with `/shape`. It writes specs, ADRs and a roadmap of milestones in the `docs/` folder, and the issues for the next milestone, with testable acceptance criteria.
+3. Say yes when `/shape` offers to start the milestone, or run `/loop /run-milestone <M>` yourself, and come back to one pull request.
 
 `.factory/config` controls the trunk, auto-merge, the acceptance test directory, the PR size limit, protected paths, and how many issues build in parallel.
 
