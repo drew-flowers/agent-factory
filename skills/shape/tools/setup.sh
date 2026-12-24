@@ -54,10 +54,13 @@ config_text() {
   sed $'s/\r$//' .factory/config
 }
 
+# clear_settings: unset each setting that load_config sets, so that the config runs without the environment's value.
+clear_settings() { unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES; }
+
 # load_config: set DOCS_DIR, SPECS_DIR, ADRS_DIR and KEEP_FILES from .factory/config or their defaults, and take none
 # of them from the environment, because a variable left in a shell mustn't change what setup.sh writes.
 load_config() {
-  unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES
+  clear_settings
   [ ! -e .factory/config ] || eval "$(config_text)"
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   KEEP_FILES="${KEEP_FILES:-}"
@@ -89,16 +92,17 @@ differs() {
 
 # compare_with_templates: what --check does, in the repo. Exits.
 compare_with_templates() {
-  local template path name config="" found=0
+  local template path line name config="" found=0
   while read -r template path; do
     if kept "$path"; then continue; fi
     if [ ! -e "$path" ]; then echo "missing $path"; found=1
     elif differs "$template" "$path"; then echo "differs $path"; found=1
     fi
   done < <(factory_files)
-  while read -r template path; do
+  while IFS= read -r -d '' line; do
+    path="${line#* }"
     if ! kept "$path" && [ ! -e "$path" ]; then echo "missing $path"; found=1; fi
-  done < <(project_files | tr '\000' '\n')
+  done < <(project_files)
   if [ -e .factory/config ]; then
     config="$(config_text)"
     while IFS= read -r name; do
@@ -137,7 +141,7 @@ open_project() {
   [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
   if [ -e .factory/config ]; then
     config="$(config_text)" || die "can't read .factory/config"
-    (eval "$config") >/dev/null || die "a shell can't run .factory/config"
+    (clear_settings; eval "$config") >/dev/null || die "a shell can't run .factory/config"
   fi
   set +e
   load_config >/dev/null
