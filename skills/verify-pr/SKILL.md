@@ -31,8 +31,8 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
    wt="$(mktemp -d)/pr-<PR>" && git worktree add -q --detach "$wt" refs/factory/pr-<PR> && echo "$wt"
    ```
 
-   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as `.factory/check.sh`, are the worktree's. Each skill and each tool of this plugin that they name, such as `review.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
-3. **Run `.factory/check.sh .`** and read the result yourself. Don't accept a claim that it passed.
+   `<worktree>` is the path that it prints. When it prints no path, post no verdict, and return the reason. Steps 3 to 8 run with `<worktree>` as the working directory. The project's commands that they run, such as a run of the product, are the worktree's. Each skill and each tool of this plugin that they name, such as `review.sh`, is the plugin's copy under `${CLAUDE_SKILL_DIR}/..`, also when the worktree holds a copy of it. The commit of the verdict is `<head>`.
+3. **Run no check on the PR's head,** because the gate runs the whole check on the commit that merges. For an issue with a lock, read each locked test of the issue in `<worktree>`, and judge what it proves against its criterion.
 4. **Test each acceptance criterion.** Follow the principle skill `name-the-mistake`. In each step, run a scene only for one of these: a criterion of the issue, a kind of probe of `check-criteria`, or an input that the rubric lists. For a refactor, also run one for a rule that the diff touches. In [a round after a fail verdict](#a-round-after-a-fail-verdict), that section says what this step runs again.
 
    For every issue, with a lock or with none, first run each kind of probe that the section "Kinds of probe" of `${CLAUDE_SKILL_DIR}/../check-criteria/SKILL.md` lists, as that section says for `verify-pr`. In each of these probes, read the specs, the ADRs and `## Terms` of the docs index from the base, with `git show origin/<base>:<path>`, the command that step 1 gives. A finding of the kind **Terms** is a note for the owner, not a fail.
@@ -52,13 +52,13 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
 
    `<latest lock>` is the amendment with the highest number in that list, or `acceptance/<N>` if the list is empty.
 
-   For a `type:bug` issue, also show the bug was real. Check out the tests of `<latest lock>` into the base the PR started from, and run the check there:
+   For a `type:bug` issue, also show the bug was real. `base-check.sh` runs the issue's tests, as origin's newest lock holds them, on the commit of the base that the PR started from:
 
    ```bash
-   base_wt="$(mktemp -d)/base-<PR>" && git worktree add --detach "$base_wt" "$(git merge-base origin/<base> HEAD)" && git -C "$base_wt" checkout refs/factory/locks/<latest lock> -- <ACCEPTANCE_DIR> && bash .factory/check.sh "$base_wt"; git worktree remove --force "$base_wt"
+   bash ${CLAUDE_SKILL_DIR}/tools/base-check.sh <base> <N>
    ```
 
-   Fail the PR unless the check fails there, and each failure is an assertion of a new test that shows the symptom in the issue's Reproduction.
+   On exit 0, the PR fails: the tests pass without the fix. On exit 1, the PR fails unless each failure is an assertion of a new test that shows the symptom in the issue's Reproduction. On exit 2, post no verdict, and return the reason that it printed.
 
    Sort each failure that this step finds, those of the probes included, as the principle skill `findings-are-about-the-diff` says. Report each of the PR's failures, so the builder can fix them all in one round. List what you probed and what each probe showed, so that a round after a fail verdict can take the results.
 5. **Judge any amended tests and narrowed criteria.** For an issue with a lock, fetch origin's lock tags and list the amendments again, with the commands of step 4, so that the list holds each amendment that origin has now. Step 4 says why only origin's tags count.
@@ -84,7 +84,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list each scene that you ran, with the mistake that it would show. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A test of drawn inputs that the PR adds and that no criterion asks for is such a note. A note doesn't change the verdict.
 
    - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds. The gate may merge on a pass with nobody reading the code.
-   - **fail**: the check fails, a criterion isn't met, a criterion that no case of `human` below covers isn't proven, or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding.
+   - **fail**: a criterion isn't met, a criterion that no case of `human` below covers isn't proven, or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding. A failed check is no reason for a `fail` verdict: the gate runs the check on the commit that merges, and refuses the PR when it fails.
    - **human**: no finding is a fail finding, and one of these holds. List each check that a person must make, and what they must see.
      - The issue has a human check, or a criterion that asks for taste or feel, such as "reads well".
      - You have a suspicion: a fault that no command or test shows. The rubric gives `human` for it. A fault that you suspect, and that only drawn inputs would show, is such a suspicion: draw no inputs for it, and say in the verdict what you suspect.
@@ -114,13 +114,23 @@ This command prints the PR's newest verdict comment, as one line of JSON:
 gh api --paginate "repos/{owner}/{repo}/issues/<PR>/comments?per_page=100" --jq '.[] | .body | select(split("\n") | any(startswith("factory-verdict:"))) | @json' | tail -n 1
 ```
 
-You are in a round after a fail verdict when the `factory-verdict:` line of that comment says `fail`. That comment is the last verdict, and `<last head>` is the commit that its line names. `git diff <last head> <head>` shows what the new commits change. When the clone lacks `<last head>`, run `git fetch origin <last head>` first. When that fetch fails, take no result from the last verdict.
+You are in a round after a fail verdict when the `factory-verdict:` line of that comment says `fail`. That comment is the last verdict, and `<last head>` is the commit that its line names.
+
+A later round compares the PR's own change at the two heads, each against its base. When the clone lacks `<last head>`, run `git fetch origin <last head>` first. When that fetch fails, take no result from the last verdict. These commands print the change at each head:
+
+```bash
+git fetch -q origin <base>
+git diff origin/<base>...<last head>
+git diff origin/<base>...<head>
+```
+
+Compare the two diffs. What differs between them is what is new in this round, so a commit that only a rebase brought in is no new commit of the PR.
 
 In such a round:
 
-- Run the check again, as step 3 says.
+- Run no check, as step 3 says: no round runs the check on the head.
 - Test each fix of a finding of the last verdict, and what the fix could break.
-- Take each other result from the last verdict, for the parts that the new commits don't change: the evidence of a criterion, the result of a probe or a scene, a note and a human check. Judge again each part that the new commits change, each criterion whose words differ from the words in the last verdict, and everything for which the last verdict lists no result.
+- Take each other result from the last verdict, for the parts of the PR's own change that are the same at both heads: the evidence of a criterion, the result of a probe or a scene, a note and a human check. Judge again each part that differs, each criterion whose words differ from the words in the last verdict, and everything for which the last verdict lists no result.
 - In the verdict, list each result, also each one that you take, and mark each of those with `<last head>`.
 
 ## Choices
