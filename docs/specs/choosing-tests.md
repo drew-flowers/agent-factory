@@ -27,7 +27,7 @@ An agent that understands a rule can say how the rule would break. It tests that
 ### Chosen scenes
 
 - A chosen scene is a test or a run whose inputs an agent picked to show one mistake. It is the smallest scene that would show it.
-- Each test and each probe is a chosen scene, except the drawn inputs that a criterion asks for.
+- Each test, and each probe that runs the product, is a chosen scene, except the drawn inputs that a criterion asks for.
 - The scene shows that it holds what it claims. For example, a test of an order with two discounts first asserts that the order has two discounts.
 - Testing stops when each mistake that the agent can name has a scene.
 - The principle skill `name-the-mistake` holds these rules. `/shape`, `/bug`, the builder and the verifier follow it.
@@ -39,12 +39,12 @@ An agent that understands a rule can say how the rule would break. It tests that
 - A property criterion asks for them with a line `Drawn:`. The line gives the number of inputs, the seed and the states that they must reach. It also says why no chosen scene does the job. The owner sees the line at gate 2, and keeps it or cuts it. The test asserts that the drawn inputs reached each of those states.
 - A property criterion with no such line is tested with a chosen scene for each edge and each state that it names.
 - An experiment of `/lab` can draw inputs, because the owner agrees its card first.
-- When a verifier suspects a fault that only drawn inputs would show, it writes a note for the owner, and doesn't run them.
+- When a verifier suspects a fault that only drawn inputs would show, it doesn't run them. The verdict is `human`, as for each suspicion, and says what the verifier suspects.
 
 ### The verifier
 
-- It probes only what the criteria of the issue cover.
-- After a fix, it tests the fix and what the fix could break. It doesn't repeat the probes of the last round.
+- It runs a scene only for a criterion of the issue, a kind of probe of `check-criteria`, or an input that the rubric lists. For a refactor, it also runs one for each rule that the diff touches.
+- After a fix, it tests the fix and what the fix could break. It takes the other results from the last verdict, for the parts that the new commits don't change.
 - For a refactor, it plays chosen scenes on the base and on the head. They reach each rule that the diff touches.
 - The verdict lists each scene with the mistake that it would show.
 - A test of drawn inputs that no criterion asks for is a note for the owner.
@@ -52,7 +52,7 @@ An agent that understands a rule can say how the rule would break. It tests that
 ### Use before scale
 
 - `/shape` orders the issues of a milestone so that a person can use its slice from start to finish as early as possible.
-- A question of balance, or of a rate over many runs, waits until then. It goes to `/lab`, not to a locked test.
+- A question of the balance of the built product, such as an average or a share over many runs, waits until then. It goes to `/lab`, not to a locked test. A question whose answer decides the design still goes to `/lab` at once.
 
 See [ADR 0094](../adrs/0094-an-agent-draws-no-inputs-on-its-own.md).
 
