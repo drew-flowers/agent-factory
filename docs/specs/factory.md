@@ -39,7 +39,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 ### Runs of the check
 
 - The whole check is a run of the check with every test. Each issue gets two when nothing fails. See [ADR 0096](../adrs/0096-two-runs-of-the-whole-check.md).
-  1. **The builder's last run.** The builder first rebases the branch on its base, then runs the whole check. It pushes its code only after the whole check passes. The same holds for a fix after a fail verdict. A rebase just before the merge needs no such run, because the gate's run follows it.
+  1. **The builder's last run.** The builder first rebases the branch on its base, then runs the whole check. It pushes its code only after the whole check passes. The same holds for a fix after a fail verdict. A push that asks for a lock needs no such run, and nor does a rebase just before the merge. The gate's run follows both.
   2. **The gate's run.** It runs on the commit that merges, and it proves the merge.
 - When the whole check fails, the builder runs the failed tests alone until they pass. Then it runs the whole check again.
 - `FACTORY_ONLY_TESTS` names the only tests that a run of the check runs. Every step that isn't a test still runs. Two runs use it:
