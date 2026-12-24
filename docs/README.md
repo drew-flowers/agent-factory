@@ -164,7 +164,7 @@ None
 - **Finding:** a fault that a probe, the verifier or the design review reports. Only a finding of a fixed check fails a PR (ADR 0065). The verifier writes each other finding as a note.
 - **Note:** a line for the owner that fails nothing. The owner picks which notes become work.
 - **Escalation:** a comment on an issue that asks the owner for a decision and stops the work on that issue.
-- **Escape:** a bug that breaks a criterion of an issue whose PR the verifier gave a `pass` or a `human` verdict. Not: a bug that breaks only a line of a spec or an ADR.
+- **Escape:** a bug's break of a criterion of one issue, when the verifier gave that issue's PR a `pass` or a `human` verdict. A bug that breaks criteria of two issues is two escapes. Not: a break of only a line of a spec or an ADR.
 - **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
 - **Model:** a TLA+ description of a spec's paths and promises. TLC, the checker for TLA+, tries every order of the paths. Not: the domain model, or a Claude model.
 - **Principle:** a skill whose description starts with `Principle:`. It settles a decision that the criteria and the docs leave open (ADR 0035).
