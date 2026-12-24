@@ -16,6 +16,7 @@ EOF
   exit 1
 }
 source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+start_checks
 
 [ $# -ge 1 ] || usage
 cmd="$1"; shift

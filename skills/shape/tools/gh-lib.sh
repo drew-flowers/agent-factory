@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The helpers of queue.sh, issue.sh, milestone.sh and ../../run-milestone/tools/file-counts.sh, which source this
-# file. A script that calls refuse defines usage, a function that prints its usage on standard error and exits 1,
+# file. queue.sh, issue.sh and milestone.sh call start_checks next. A script that calls refuse defines usage, a function that prints its usage on standard error and exits 1,
 # before it sources this file. queue.sh, issue.sh and milestone.sh check every argument and the body before their
 # first call to GitHub, so a refused command changes nothing. Each refuses a text that GitHub can't
 # hold, bytes that aren't valid UTF-8 or a NUL byte, because the call would otherwise send it changed. The scripts
@@ -8,13 +8,19 @@
 #   exit 1  bad arguments, or a text that GitHub can't hold
 #   exit 2  a call to GitHub failed; the message names it
 # Runs on macOS's bash 3.2.
-export LC_ALL=C
 R="repos/{owner}/{repo}"
 QUEUE_LABEL=factory:needs-refinement
 source "$(dirname "${BASH_SOURCE[0]}")/../../run-milestone/tools/github-read.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/labels.sh"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/shape.XXXXXX")" || { echo "$SELF: can't make a temporary folder" >&2; exit 2; }
-trap 'rm -rf "$TMP"' EXIT
+
+# start_checks: set the C locale, and make the temporary folder $TMP, which goes when the script exits. The checks of
+# arguments and bodies need both. Sourcing this file does neither, so that a script that only calls GitHub can source
+# it.
+start_checks() {
+  export LC_ALL=C
+  TMP="$(mktemp -d "${TMPDIR:-/tmp}/shape.XXXXXX")" || { echo "$SELF: can't make a temporary folder" >&2; exit 2; }
+  trap 'rm -rf "$TMP"' EXIT
+}
 
 # refuse <what's wrong>: say so, then print the usage, and exit 1.
 refuse() { echo "$SELF: $1" >&2; usage; }

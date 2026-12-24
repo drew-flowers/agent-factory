@@ -35,18 +35,18 @@ factory-cleanup.yml .github/workflows/factory-cleanup.yml
 FILES
 }
 
-# The files that belong to the project once they're installed, one "<template> <path>" each. Needs DOCS_DIR. A path
-# can start with white space, as DOCS_DIR can, which a split at the first space keeps and read's own split drops.
+# The files that belong to the project once they're installed, one "<template> <path>" each, each ended by a NUL,
+# because a path can hold a newline, as DOCS_DIR can. Needs DOCS_DIR. A path can start with white space, as DOCS_DIR
+# can, which a split at the first space keeps and read's own split drops.
 project_files() {
-  cat <<FILES
-config .factory/config
-check.sh .factory/check.sh
-bans .factory/bans
-REVIEW.md REVIEW.md
-settings.json .claude/settings.json
-docs-README.md $DOCS_DIR/README.md
-roadmap.md $DOCS_DIR/roadmap.md
-FILES
+  printf '%s %s\0' \
+    config .factory/config \
+    check.sh .factory/check.sh \
+    bans .factory/bans \
+    REVIEW.md REVIEW.md \
+    settings.json .claude/settings.json \
+    docs-README.md "$DOCS_DIR/README.md" \
+    roadmap.md "$DOCS_DIR/roadmap.md"
 }
 
 # config_text: print .factory/config without the CR at the end of each line.
@@ -98,7 +98,7 @@ compare_with_templates() {
   done < <(factory_files)
   while read -r template path; do
     if ! kept "$path" && [ ! -e "$path" ]; then echo "missing $path"; found=1; fi
-  done < <(project_files)
+  done < <(project_files | tr '\000' '\n')
   if [ -e .factory/config ]; then
     config="$(config_text)"
     while IFS= read -r name; do
@@ -174,7 +174,7 @@ put config .factory/config
 load_config
 while read -r template path; do put "$template" "$path"; done < <(factory_files)
 mkdir -p "$DOCS_DIR" "$SPECS_DIR" "$ADRS_DIR"
-while IFS= read -r line; do
+while IFS= read -r -d '' line; do
   path="${line#* }"
   case "$path" in
     .factory/config | .claude/settings.json) ;;

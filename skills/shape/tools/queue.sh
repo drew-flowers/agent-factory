@@ -31,6 +31,7 @@ EOF
   exit 1
 }
 source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+start_checks
 
 # require_queue <N>: refuse unless issue N is open and has the queue's label, and isn't a PR.
 require_queue() {
