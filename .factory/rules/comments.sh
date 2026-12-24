@@ -20,6 +20,7 @@ files=(
   .github/workflows/check.yml
   .github/workflows/factory-cleanup.yml
   .github/workflows/factory-lock.yml
+  .github/workflows/plugin-version.yml
   skills/audit/tools/audit.sh
   skills/check-criteria/tools/build-branch.sh
   skills/lab/templates/gitignore

@@ -1,7 +1,8 @@
 # shellcheck shell=bash
-# The helpers of queue.sh, issue.sh and milestone.sh, which source this file. A script defines usage, a function that
-# prints its usage on standard error and exits 1, before it sources this file. Each script checks every argument and
-# the body before its first call to GitHub, so a refused command changes nothing. It refuses a text that GitHub can't
+# The helpers of queue.sh, issue.sh, milestone.sh and ../../run-milestone/tools/file-counts.sh, which source this
+# file. A script that calls refuse defines usage, a function that prints its usage on standard error and exits 1,
+# before it sources this file. queue.sh, issue.sh and milestone.sh check every argument and the body before their
+# first call to GitHub, so a refused command changes nothing. Each refuses a text that GitHub can't
 # hold, bytes that aren't valid UTF-8 or a NUL byte, because the call would otherwise send it changed. The scripts
 # leave no file in the working directory: temporary files go to $TMPDIR.
 #   exit 1  bad arguments, or a text that GitHub can't hold
@@ -9,6 +10,7 @@
 # Runs on macOS's bash 3.2.
 export LC_ALL=C
 R="repos/{owner}/{repo}"
+QUEUE_LABEL=factory:needs-refinement
 source "$(dirname "${BASH_SOURCE[0]}")/../../run-milestone/tools/github-read.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/labels.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/shape.XXXXXX")" || { echo "$SELF: can't make a temporary folder" >&2; exit 2; }
@@ -62,4 +64,10 @@ ensure_label() {
   if printf '%s\n' "$names" | grep -qxF -- "$1"; then return 0; fi
   read -r color description <<<"$(label_style "$1")"
   call POST "$R/labels" -f name="$1" -f color="$color" -f description="$description" > /dev/null || exit 2
+}
+
+# post_queue_issue <title>: create a queue issue, with the body on standard input, and print its number. On
+# failure, it names the call, and returns 2.
+post_queue_issue() {
+  call POST "$R/issues" -f title="$1" -F body=@- -f "labels[]=$QUEUE_LABEL" --jq .number
 }

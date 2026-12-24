@@ -1,6 +1,13 @@
 # shellcheck shell=bash
 # The factory's labels on GitHub. setup.sh and gh-lib.sh source this file. Runs on macOS's bash 3.2.
 
+# setup_labels: print the name of each label that setup.sh creates, one a line. It leaves out factory:light, which
+# issue.sh creates on its first use.
+setup_labels() {
+  printf '%s\n' factory:ready factory:in-progress factory:review factory:needs-human factory:flagged \
+    factory:needs-refinement factory:no-lock factory:refactor type:bug risk:low risk:high
+}
+
 # label_style <name>: print the colour of the label, a space, then its description. Returns 1 when the factory has no
 # such label.
 label_style() {

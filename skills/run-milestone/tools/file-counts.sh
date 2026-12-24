@@ -20,17 +20,8 @@ set -u
 M="$1"
 repeated="$2"
 facts="$(cat)"
-R="repos/{owner}/{repo}"
-source "$(dirname "${BASH_SOURCE[0]}")/github-read.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shape/tools/gh-lib.sh"
 SELF=counts.sh
-
-# file_queue_issue <title> <body>: create a queue issue, and print its number. On a failed call, it names the call
-# and returns 2.
-file_queue_issue() {
-  local path="$R/issues"
-  gh api "$path" -f title="$1" -f body="$2" -f 'labels[]=factory:needs-refinement' --jq .number \
-    || { echo "$SELF: GitHub call failed: POST $path" >&2; return 2; }
-}
 
 uncovered=""
 if grep -q '^Q' <<<"$facts"; then uncovered=1; fi
@@ -48,7 +39,8 @@ $links
 
 factory-source: run
 $mark"
-    num="$(file_queue_issue "The cause $cause came up in more than one issue of milestone $M" "$body")" || exit 2
+    num="$(printf '%s' "$body" \
+      | post_queue_issue "The cause $cause came up in more than one issue of milestone $M")" || exit 2
     printf '%s\t#%s\n' "$cause" "$num"
   done <<<"$repeated"
 fi
@@ -64,6 +56,6 @@ $quotes
 
 factory-source: run
 $mark"
-  num="$(file_queue_issue "Decisions that no principle covers in milestone $M" "$body")" || exit 2
+  num="$(printf '%s' "$body" | post_queue_issue "Decisions that no principle covers in milestone $M")" || exit 2
   printf 'decisions\t#%s\n' "$num"
 fi

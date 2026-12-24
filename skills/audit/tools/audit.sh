@@ -147,11 +147,11 @@ def part(arg):
     return Part(name, lo, hi, text, [], None)
 
 
-def unfenced(lines):
+def unfenced(lines, info_closes=False):
     """Each line of lines without its "\r" at the end, with True when it is outside a code fence and isn't a fence
     line itself. A fence opens at a line that starts with three or more "`" or "~", after at most three spaces. It
-    closes at a line that has only a run of the same character, at least as long, after at most three spaces and
-    before any spaces or tabs: a line with an info string after the run doesn't close it."""
+    closes at a line that has a run of the same character, at least as long, after at most three spaces. With
+    info_closes, any text may follow the run, such as an info string. Without it, only spaces or tabs may."""
     fence = None
     for l in lines:
         s = l.rstrip("\r")
@@ -163,26 +163,19 @@ def unfenced(lines):
             else:
                 yield s, True
         else:
-            f = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", s)
+            f = re.match(r"^ {0,3}(`{3,}|~{3,})" + ("" if info_closes else r"[ \t]*$"), s)
             if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
                 fence = None
             yield s, False
 
 
 def section(lines, title):
-    """The lines of the "## <title>" section of a case file, outside code fences, or None when there is no such
-    section. A fence here closes at any fence line of the same character, at least as long: unlike unfenced, at a
-    line with an info string too (#481)."""
-    out, inside, fence = None, False, None
-    for l in lines:
-        s = l.rstrip("\r")
-        f = re.match(r"^ {0,3}(`{3,}|~{3,})", s)
-        if f:
-            if fence is None:
-                fence = f.group(1)
-            elif f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence):
-                fence = None
-        elif fence is None and re.match(r"^#{1,2}(\s|$)", s):
+    """The lines of the "## <title>" section of a case file, or None when there is no such section, or it holds no
+    text. A heading inside a code fence neither starts nor ends a section. A fence here closes at a line with an info
+    string too."""
+    out, inside = None, False
+    for s, outside in unfenced(lines, info_closes=True):
+        if outside and re.match(r"^#{1,2}(\s|$)", s):
             inside = re.match(r"^##\s+" + re.escape(title) + r"\s*#*\s*$", s) is not None
             if inside and out is None:
                 out = []
