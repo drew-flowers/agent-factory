@@ -21,7 +21,7 @@ M="$1"
 repeated="$2"
 facts="$(cat)"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shape/tools/gh-lib.sh"
-SELF=counts.sh
+export SELF=counts.sh
 
 uncovered=""
 if grep -q '^Q' <<<"$facts"; then uncovered=1; fi
