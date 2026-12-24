@@ -6,7 +6,8 @@ source "$(dirname "$0")/326-lib.sh"
 source "$(dirname "$0")/662-lib.sh"
 
 for files in "5" "5 5-more"; do
-  ( read -r -a names <<<"$files"
+  ( rm -rf "$ORIGIN" "$WORK"
+    read -r -a names <<<"$files"
     usual_pr "${names[@]}"
     want=()
     for n in "${names[@]}"; do want+=("test/acceptance/$n.test.sh"); done

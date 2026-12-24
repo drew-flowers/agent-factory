@@ -10,7 +10,7 @@ fx_issue_branch 5 main
 issue_test 5
 fx_commit_here "Add acceptance tests for #5"
 fx_lock_ref tag acceptance/5
-g switch -q -c passes
+g switch -q -c passes origin/main
 rec_line test/acceptance/6.test.sh test/acceptance/6.test.sh
 fx_commit_here "Add acceptance tests for #6"
 fx_lock_ref tag acceptance/6
