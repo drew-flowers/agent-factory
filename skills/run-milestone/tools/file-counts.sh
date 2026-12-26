@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # file-counts.sh <milestone> <shared causes>: file the queue issues of counts.sh --file, from the facts on standard
-# input, as counts.sh collects them. <shared causes> is a line "<cause>\t<issues>" for each cause other than code or
-# other that two or more issues share, or nothing. Each such cause gets a queue issue, labelled
+# input, as counts.sh collects them. <shared causes> is a line "<cause>\t<issues>" for each cause other than code, copy
+# or other that two or more issues share, or nothing. Each such cause gets a queue issue, labelled
 # factory:needs-refinement, whose title names the cause and the milestone and whose body links each fail verdict
 # comment with that cause. The body's line "factory-source: run" gives the issue's source, as queue.sh reads it. A
 # cause that already has one, open or closed, from an earlier run, gets no second: the body's last line,

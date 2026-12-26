@@ -8,14 +8,14 @@
 #   - amendments: the acceptance/<N>.<k> tags on origin.
 #   - escalations: the comments on the issue whose body starts with "factory-escalation:".
 #   - one column for each cause: the "factory-cause:" lines in fail verdict comments. A cause that isn't criterion,
-#     test, check, code or tooling counts as other.
+#     test, check, code, copy or tooling counts as other.
 # A line counts only from its first byte, and a CR at its end is dropped.
-# Below the table, a line for each cause other than code or other that two or more issues share. With --file,
+# Below the table, a line for each cause other than code, copy or other that two or more issues share. With --file,
 # file-counts.sh, beside this script, files their queue issues, as its header says, and the line names its issue.
-# Then, for each cause other than code or other that a fail verdict names in two or more of the last 3 milestones, the
-# milestone and the 2 before it, those from milestone 1 on, a line "- <cause>: milestones <numbers>: <URLs>", with the
-# numbers of those milestones in order and a URL for each fail verdict comment with the cause in them. It files no
-# issue, with or without --file.
+# Then, for each cause other than code, copy or other that a fail verdict names in two or more of the last 3
+# milestones, the milestone and the 2 before it, those from milestone 1 on, a line
+# "- <cause>: milestones <numbers>: <URLs>", with the numbers of those milestones in order and a URL for each fail
+# verdict comment with the cause in them. It files no issue, with or without --file.
 # Then a line "Escalations: <N>": the escalations of the milestone's issues. Below it, a list item for each, in order of
 # issue number, then in the order of the comments: its issue, its quote and its comment's URL, then the quote and the
 # URL of the decision that answers it, or "no decision". The decision that answers an escalation is the newest comment
@@ -64,7 +64,7 @@ if [ "${1:-}" = --file ]; then file=1; shift; fi
 M="${1:-}"
 [ $# = 1 ] && [[ "$M" =~ ^[1-9][0-9]*$ ]] || { echo "usage: counts.sh [--file] <milestone number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
-CAUSES="criterion test check code tooling other"
+CAUSES="criterion test check code copy tooling other"
 SHARED_CAUSES="criterion test check tooling"
 here="$(dirname "${BASH_SOURCE[0]}")"
 source "$here/github-read.sh"
@@ -240,7 +240,7 @@ decided() {
     }' <<<"$2"
 }
 
-# shared_causes: from the facts on stdin, print one line for each cause other than code or other that two or more
+# shared_causes: from the facts on stdin, print one line for each cause of $SHARED_CAUSES that two or more
 # issues share: "<cause> <issues>", tab-separated, with the issues as "#12, #13".
 shared_causes() {
   awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "C" && !seen[$3 FS $2]++ {
