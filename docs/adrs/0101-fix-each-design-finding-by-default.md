@@ -23,7 +23,7 @@ The owner asked for this: "I'm hoping for this to be largely invisible to the fa
 
 ## Consequences
 
-- A review with many findings costs more usage. In this repo, a refactor of 10 findings cost $4.30 in milestone 19 and $6.91 in milestone 20.
+- A milestone costs about the same as before. The owner already read the findings and told an agent to fix or queue them, so the round only starts by itself. In this repo, a refactor of 10 findings cost $4.30 in milestone 19 and $6.91 in milestone 20.
 - The owner merges at most one more PR for each milestone, and can skip it.
 - A project with a design review gets one more file in its docs.
 
