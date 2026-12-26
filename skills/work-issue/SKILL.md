@@ -21,7 +21,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:ready"
    ```
 
-   Before you write a test or code, run the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on the criteria of your issue. When a finding is one that no change within the issue fixes, such as a criterion that contradicts a spec, an ADR or another criterion, go to step 7 at once, and build nothing. Fix each other finding within the issue, as the issue's criteria allow.
+   Before you write a test or code, run the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on the criteria of your issue. When a finding is one that no change within the issue fixes, such as a criterion that contradicts a spec, an ADR or another criterion, go to step 7 at once, and build nothing. Fix each other finding within the issue, as the issue's criteria allow. In [a refactor of the fix round](#a-refactor), a criterion that contradicts a spec, an ADR or another criterion doesn't send you to step 7. Leave out its design finding, as that section says, and give in its `factory-left-out:` line what the criterion contradicts, and where.
 
    An issue labelled `factory:no-lock` changes only prose, and has no locked tests: steps 2 to 4 don't apply. Follow [An issue with no lock](#an-issue-with-no-lock) instead.
 
@@ -49,7 +49,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, and the `factory-note:` lines that [Problems you notice](#problems-you-notice) gives. Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, the `factory-left-out:` lines from [A refactor](#a-refactor), and the `factory-note:` lines that [Problems you notice](#problems-you-notice) gives. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -153,14 +153,21 @@ Then go on from step 5.
 
 ## A refactor
 
-A refactor is an issue labelled `factory:refactor` with no lock tag on origin (`git ls-remote origin "refs/tags/acceptance/<N>" "refs/tags/acceptance/<N>.*"` prints nothing). An issue with that label and a lock tag follows the rules of the lock. The criteria of a refactor are named changes. A named test is a path in backticks in the `## Locked tests` section of the issue's body.
+A refactor is an issue labelled `factory:refactor` with no lock tag on origin (`git ls-remote origin "refs/tags/acceptance/<N>" "refs/tags/acceptance/<N>.*"` prints nothing). An issue with that label and a lock tag follows the rules of the lock. The criteria of a refactor are named changes. A named test is a path in backticks in the `## Locked tests` section of the issue's body. A refactor of the fix round is a refactor whose body has a line that starts with `factory-design-review:`. Its criteria fix design findings, which its `## Findings` section numbers.
 
 - Make each change that a criterion names.
 - Make no lock: don't run `lock-tests.sh`. Steps 2 and 3 of the [Workflow](#workflow) don't apply, and step 4 does.
 - Change no behaviour. The locked tests of other issues prove that nothing broke.
 - Change no file in `ACCEPTANCE_DIR` except a named test. In a named test, change only names, types and setup, and no value that an assertion expects.
 - You can change the lower-level tests of the project, outside `ACCEPTANCE_DIR`. Each test that you write follows `name-the-mistake`, and asserts that its scene holds what the criterion names, as step 2 of the [Workflow](#workflow) says.
-- When a change needs more than these lines allow, such as another file in `ACCEPTANCE_DIR` or another expected value, go to step 7.
+- When a change needs more than the lines above allow, such as another file in `ACCEPTANCE_DIR` or another expected value, go to step 7. In a refactor of the fix round, leave out the design finding that the change fixes instead: remove each part of that fix from the diff, and write one line in the PR body for each such finding:
+
+  ```
+  factory-left-out: <number>: <the limit that the fix breaks, and where>
+  ```
+
+  `<number>` is the number that the issue's `## Findings` section gives the finding.
+- When you leave out every design finding of a refactor of the fix round, open no PR, and go to step 7.
 
 Then go on from step 4.
 
