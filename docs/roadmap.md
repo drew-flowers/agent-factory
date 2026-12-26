@@ -209,9 +209,9 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `/bug` offers one milestone for several bugs. See [ADR 0098](adrs/0098-bugs-in-one-milestone.md).
     - `/bug` records each fault that got past the verifier, and the counts list them. See [ADR 0099](adrs/0099-record-each-verifier-escape.md). (#520)
     Not: a gate that accepts a run from the verifier or the builder. A script that works out which tests a change affects.
-22. **No fault left by accident**: done when each design fault that a review finds is fixed, or has the owner's answer. The plan, the builder and the verifier also stop faults before the review. To try it, run `/shape` for a feature that several issues build, and read the check of its structure. Then run the milestone, and answer its design findings with one comment. The next milestone PR doesn't ask about them again.
+22. **Code that stays clean**: done when the factory stops and fixes design faults with no word from the owner. The plan, the builder and the verifier stop them, and one round fixes each one that the review still finds. To try it, run a milestone that several issues build. Then read the `## Design` section of its PR: it asks nothing, and lists only what the round couldn't fix.
     Scope: [Code design](specs/code-design.md), and [Installed files](specs/onboarding.md#installed-files) for the bug.
-    - The owner decides on each design finding, and the design record keeps the answer. See [ADR 0101](adrs/0101-the-owner-decides-on-each-design-finding.md). (#675, #676)
+    - A fix round for each design finding, and a record of what is still open or left on purpose. See [ADR 0101](adrs/0101-fix-each-design-finding-by-default.md). (#675, #676)
     - A PR that adds a second copy of logic fails, and the builder knows it first. See [ADR 0100](adrs/0100-a-second-copy-of-logic-fails-a-pr.md). (#678)
     - The builder reads its own diff against the code standards. (#677)
     - A fresh check of the structure, and shared logic that one issue builds. See [ADR 0103](adrs/0103-check-the-structure-before-the-build.md). (#679)

@@ -89,7 +89,7 @@ See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 1. An idea comes from a conversation, a lab topic, a build or a milestone review. It becomes a queue issue, or goes straight to `/shape`.
 2. `/shape` designs it with the owner, records it in the docs on the milestone branch, and creates `factory:ready` issues.
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
-4. For a milestone that changes source, one design review and one round of fixes come before the milestone PR. The owner decides on the findings that stay, and the milestone PR doesn't wait for it. See [code design](code-design.md#the-design-record).
+4. For a milestone that changes source, one design review and one round of fixes come before the milestone PR. The round fixes each finding with no word from the owner. See [code design](code-design.md#the-fix-round).
 5. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
 ### Principles

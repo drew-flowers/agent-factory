@@ -6,7 +6,7 @@ How the factory delivers code that the owner is willing to keep, and not only co
 
 ### Core
 
-A milestone delivers code that a later session can change from readable code, the specs and the ADRs alone. The owner agrees the structure before the build, because quality follows a well-defined design. The quantity that matters: design faults that are on the trunk after a milestone merges, and that nobody decided on. The second measure is the usage that this adds to a milestone.
+A milestone delivers code that a later session can change from readable code, the specs and the ADRs alone. The owner agrees the structure before the build, because quality follows a well-defined design. The quantity that matters: design faults that are on the trunk after a milestone merges, and that the owner didn't choose to leave. The second measure is how often the owner must act on such a fault. The third is the usage that this adds to a milestone.
 
 ### Derived from the core
 
@@ -16,7 +16,7 @@ A milestone delivers code that a later session can change from readable code, th
 - A fault costs the least to stop in the plan, then in the build, and then in a review. So each of these three steps stops faults.
 - A builder takes the code that it finds as normal. So a fault that stays in the code spreads.
 - No PR causes a design that grows worse by small steps. So one review reads the whole source.
-- Silence is no decision. A fault that nobody decided on stays undecided, and the owner is asked again.
+- The factory keeps the code clean with no word from the owner. So it fixes each design fault by default, and asks nothing about it. The owner's one decision is to leave a fault.
 - A judgement about design blocks no milestone. It fails no PR, with one exception: [a second copy](#one-place-for-each-piece-of-logic).
 - A refactor changes no behaviour. The locked tests prove it, so only the owner's merge changes one of them.
 
@@ -25,21 +25,21 @@ A milestone delivers code that a later session can change from readable code, th
 - Many small classes that follow each rule, and that are harder to follow than the code before them.
 - A list of classes that the owner must approve.
 - A bad structure that the factory finds only after ten issues build on it.
-- A question about a fault that the owner already answered.
-- A fault that nobody asks about again, although nobody decided on it.
+- A list of faults that the owner must sort.
+- A list of faults that only grows.
+- A fix of a fault that the owner left on purpose.
 
 ## Domain model
 
 | Thing | States | What changes them | What it refuses |
 |---|---|---|---|
-| Design finding | Undecided, fix asked, queued, left on purpose, fixed | A design review reports it: undecided. The owner answers `fix`, `queue` or `leave`: fix asked, queued, or left on purpose. The code no longer breaks the standard: fixed. | An agent's own choice to queue it or to leave it. |
+| Design finding | Open, left on purpose, fixed | A design review, a verdict or a builder's note reports it: open. The owner leaves it: left on purpose. It grew after the owner left it, or the owner takes the leave back: open. The code no longer breaks the standard: fixed. | An agent's own choice to leave it. |
 
-- Each design finding that isn't fixed is in the design record. Keeper: the design record. Breaking scene: a review gives 23 findings, the milestone PR shows 10, and the other 13 are written nowhere.
-- Only the owner asks for a fix, queues a finding or leaves it. Keeper: the design record. Breaking scene: the owner merges with no answer, and a finding becomes left on purpose.
-- The owner isn't asked again about a finding that they left on purpose, unless it grew. Keeper: the design record. Breaking scene: the next review reports the same class with the same three jobs, and the milestone PR asks again.
+- Each design finding that isn't fixed is in the design record. Keeper: the design record. Breaking scene: a review gives 23 findings, the round fixes 20, and the other 3 are written nowhere.
+- Only the owner leaves a finding. Keeper: the design record. Breaking scene: the owner merges with no answer, and a finding becomes left on purpose.
+- The factory doesn't fix or list again a finding that the owner left, unless it grew. Keeper: the design record. Breaking scene: the owner leaves a finding and merges at once, and `/shape` then plans its fix.
 - A finding is fixed only when the code no longer breaks the standard. Keeper: the design review. Breaking scene: a review doesn't notice an old fault, and the fault leaves the record.
 - The design review writes its own findings before it reads the design record. Keeper: the design review. Breaking scene: the review reads the record first, and reports only what is in it.
-- Each answer of the owner has its effect. Keeper: the design record. Breaking scene: the owner answers `leave` and merges at once, and `/shape` then plans a fix of that finding.
 
 A finding grew when the same place breaks the same standard in a way that the record doesn't describe, such as a fourth job of a class.
 
@@ -69,23 +69,22 @@ A finding grew when the same place breaks the same standard in a way that the re
 - A diagram has at most 12 boxes. A larger design gets an overview, and one diagram for each part.
 - The structure follows `model-the-domain`. It names the one class that works out each fact that two or more parts need, and what the source already has for that fact.
 - When two or more issues need the same new logic, one issue builds it. The others depend on that issue. Builders that work at the same time can't see each other's code.
-- At gate 2, the changeset lists each class that two or more issues change, and says why its job stays one job.
-- Before gate 2, `check-criteria` compares the planned structure with the source, in its fresh context. It reports a class that would get a second job, and a fact that two places would work out. When a fix of such a finding changes the structure, `/shape` shows the changed diagram with the changeset. See [ADR 0103](../adrs/0103-check-the-structure-before-the-build.md).
+- Before gate 2, `check-criteria` compares the planned structure with the source, in its fresh context. It reports a class that would get a second job from the issues, and a fact that two places would work out. `/shape` fixes each such finding itself, and asks nothing about it. When a fix changes a diagram that the owner agreed to, `/shape` shows the new one with the changeset. See [ADR 0103](../adrs/0103-check-the-structure-before-the-build.md).
 - Each issue holds its part of the structure in a `## Structure` section. The section names the pattern of a class that has one, and the existing code that the issue reuses. A builder that departs from it writes a `factory-note:` line that says why.
 - An issue's `## Touches` names a folder when its structure puts a new file there.
 
 ### Known faults in a plan
 
-- `/shape` reads the design record for the code that a design changes. For each finding there that is undecided or queued, it puts a refactor first in the milestone. The owner sees the refactor in the changeset, and can cut it. See [ADR 0104](../adrs/0104-plan-the-fix-of-a-known-fault-first.md).
+- `/shape` reads the design record for the code that a design changes. It puts a refactor for each open finding there first in the milestone. The owner sees the refactor in the changeset, and can cut it. See [ADR 0104](../adrs/0104-plan-the-fix-of-a-known-fault-first.md).
 - It plans no fix of a finding that the owner left on purpose, or of a finding on code that the design doesn't change.
 
 ### One place for each piece of logic
 
 - The verifier fails a PR that adds a second copy of logic that the source already has. See [ADR 0100](../adrs/0100-a-second-copy-of-logic-fails-a-pr.md).
 - The finding names both places, each with its file and its lines. It also names a change of a rule that would have to reach both. Two places that look alike and answer different questions are no finding.
-- The verifier searches the source of the PR's head and of its base. An old copy that the PR doesn't add is a note. A test is no source.
+- The verifier searches the source of the PR's head and of its base. A test is no source. An old copy that the PR doesn't add fails nothing, and goes to [the fix round](#the-fix-round).
 - The builder knows this before it writes code. It searches the source for code that already works out what it needs. The PR body has a line `factory-reuse:` that names what the builder reused, or says that the search found nothing.
-- A builder that disagrees with such a finding writes a `factory-note:` line. The line names a change of a rule that would reach only one of the two places. The next verifier judges the line. When the finding comes back, the question goes to the owner.
+- A builder that disagrees with such a finding writes a `factory-note:` line. The line names a change of a rule that would reach only one of the two places. The next verifier judges the line. When that verifier still finds a copy, the finding goes to the fix round, and fails the PR no more. So a dispute costs one more round at most, and never reaches the owner.
 - The fail verdict gives the cause `copy`, so the counts of the milestone show these fails by themselves.
 
 ### The design review
@@ -93,27 +92,33 @@ A finding grew when the same place breaks the same standard in a way that the re
 - `run-milestone` runs `review-design` once for each milestone that changes source, when each issue is closed and before the milestone PR opens. The review runs in a fresh context, on the session's model. See [ADR 0075](../adrs/0075-one-design-review-for-each-milestone.md).
 - It reads all the source of the milestone branch, the code standards, the specs with their domain models, the terms and the principle skills. Code that changes a state without the keeper of its rule breaks a line of the spec. Each finding gives the file and the line, quotes the standard and gives the fix. It also says whether the fix changes a locked test.
 - After it writes its findings, the review reads the design record. It checks each finding of the record against the code, and says whether the fault is gone, is still there or grew. It also says which of its own findings the record already holds.
-- `run-milestone` puts at most 10 undecided findings into one refactor issue, and builds it. The issue gets no `check-criteria` and no approval at gate 2, because it changes no behaviour. It takes only findings whose fix changes no locked test. Findings in files that the milestone changed come first.
-- The builder of that issue leaves out a finding that it can't fix within the issue's limits, such as a fix that changes a locked test. The PR body names the finding and the reason. The other fixes merge, and the finding stays undecided. See [ADR 0102](../adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
-- When the refactor issue escalates for another reason, or its builder stops, `run-milestone` closes the issue unmerged, and its findings stay undecided. No decision of the owner comes first. When the review gives no report in two runs, the section says so. In each case the milestone PR opens.
+- When the review gives no report in two runs, the `## Design` section of the milestone PR says so, and the PR opens.
 - An issue that the owner sends back after the milestone PR opens starts no second review. When the review gave no refactor issue and the run stops before the PR opens, the next run reviews again, because no issue or PR holds the result.
+
+### The fix round
+
+- After the review, `run-milestone` fixes each open finding, with no word from the owner. It puts at most 10 findings in one refactor issue, and builds the issues one after the other. See [ADR 0101](../adrs/0101-fix-each-design-finding-by-default.md).
+- The round also takes each old copy and each disputed copy that a verdict names, and each standard that a builder's note says it couldn't keep. They aren't in the `## Notes` section of the milestone PR.
+- The issues get no `check-criteria` and no approval at gate 2, because they change no behaviour. Findings in files that the milestone changed come first.
+- The findings whose fix changes a locked test get an issue of their own. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
+- A builder leaves out a finding that it can't fix within the issue's limits. The PR body names the finding and the reason. The other fixes merge, and the finding stays open. See [ADR 0102](../adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
+- When an issue of the round escalates for another reason, or its builder stops, `run-milestone` closes the issue unmerged. Its findings stay open. No decision of the owner comes first.
+- One review gives one round. No second review follows it. A finding that is still open goes into the round of the next milestone that has a review.
+- The milestone PR waits for no merge of the owner. When the owner merges the milestone PR first, the refactor that waits moves to the next milestone with its PR.
 
 ### The design record
 
-- The file `design-findings.md` in `DOCS_DIR` holds each design finding that isn't fixed. Each one has a number, which no later finding gets. It also has its place, its standard, its fix and its state. The record says whether the fix changes a locked test, and which milestones reported the finding. See [ADR 0101](../adrs/0101-the-owner-decides-on-each-design-finding.md).
+- The file `design-findings.md` in `DOCS_DIR` holds each design finding that isn't fixed. Each one has a number, which no later finding gets. It also has its place, its standard, its fix and its state. The record says whether the fix changes a locked test, and why the last round didn't fix the finding.
 - The record changes only on a milestone branch, as the roadmap does. `run-milestone` updates it before it opens the milestone PR.
-- The `## Design` section of the milestone PR shows at most 10 undecided findings by their numbers. It marks each finding that an earlier milestone PR listed, and each one that grew. For a finding that grew, it says what is new. It gives the number of findings that it leaves out, and links the record.
-- The section asks once for a comment that starts with `factory-design:`, such as `factory-design: fix 3; queue 5; leave 7, 9`. The milestone PR waits for no answer.
-  - `fix`: `run-milestone` creates a refactor issue in this milestone. Its `## Locked tests` names each locked test that the fix changes, and then the owner merges its PR. When the owner merges the milestone PR first, the open issue moves to the next milestone. When the issue closes with no merge, the finding is undecided again.
-  - `queue`: `run-milestone` creates a queue issue. When a milestone PR opens after that issue closed, and the fault is still there, the finding is undecided again.
-  - `leave`: the finding is left on purpose. The record keeps what the owner left.
-- The newest answer counts. It closes the refactor issue or the queue issue of an older answer.
+- The `## Design` section of the milestone PR says how many findings the round fixed. It lists each finding that is still open, with its number and the reason: at most 10, and the number that it leaves out. It links the PR that waits for the owner's merge, when there is one. It asks no question.
+- The owner can leave a finding with a comment that starts with `factory-design: leave` and its number, such as `factory-design: leave 7, 9`. The record keeps what the owner left. A finding that is no bigger than that stays left on purpose. When it grew, it is open again. A leave also closes the refactor that waits for the owner's merge, when that refactor has no other finding.
+- `factory-design: fix 7` takes back an earlier leave. The newest answer counts.
 - An answer waits on its PR until a session applies it, however many milestones merge. `/shape` and `run-milestone` apply each such answer before they use the record. An answer about a finding that is fixed changes nothing.
 - The model of these paths and rules is [code_design.tla](code_design.tla), with [code_design.cfg](code_design.cfg). It covers one finding over three milestones.
 
 ### Refactors
 
-- An issue with the label `factory:refactor` changes structure and no behaviour. `/shape` creates one at the owner's request or for [a known fault](#known-faults-in-a-plan). `run-milestone` creates one for the design review, and one for the owner's answer `fix`.
+- An issue with the label `factory:refactor` changes structure and no behaviour. `/shape` creates one at the owner's request or for [a known fault](#known-faults-in-a-plan). `run-milestone` creates them in [the fix round](#the-fix-round).
 - Its criteria are named changes. It has no lock of its own. [The gate](merge-gate.md#a-refactor) says what its PR must keep.
 
 ### Rules

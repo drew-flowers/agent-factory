@@ -6,188 +6,159 @@ CONSTANT LastMilestone     \* a bound of the model, not a rule
 VARIABLES ms,        \* the milestone
           phase,     \* "plan", "build", "reviewed" or "pr"
           fault,     \* the size of the one fault in the code, 0 for none
-          rst,       \* the state in the design record: "none", "undecided", "fix", "queued" or "left"
+          rst,       \* the state in the design record: "none", "open" or "left"
           rsize,     \* the size of the fault that the record describes
           rleft,     \* the size that the record says the owner left, 0 for none
-          asked,     \* the size that the open milestone PR asks the owner about, 0 for none
-          ans,       \* the owner's answer that no run has applied: "none", "leave", "queue" or "fix"
-          ansms,     \* the milestone of that answer
+          shown,     \* the size that the open milestone PR lists, 0 for none
+          ans,       \* the owner's answer that no session has applied: "none", "leave" or "reopen"
           leftAt,    \* the size that the owner's last word leaves on purpose, 0 for none
-          said,      \* each kind of answer that the owner gave
-          issue,     \* the queue issue: "none", "open" or "closed"
+          said,      \* TRUE when the owner has said "leave"
           planned,   \* TRUE when /shape planned the fix first in this milestone
-          fixing,    \* TRUE while a refactor that the owner asked for is open
-          lost,      \* TRUE when an answer of the owner had no effect
+          waiting,   \* TRUE while a refactor waits for the owner's merge, because it changes a locked test
+          against,   \* TRUE when a fix that the owner didn't merge ran on a finding that the owner left
           path
 
-vars == <<ms, phase, fault, rst, rsize, rleft, asked, ans, ansms, leftAt, said, issue, planned, fixing, lost, path>>
+vars == <<ms, phase, fault, rst, rsize, rleft, shown, ans, leftAt, said, planned, waiting, against, path>>
 
-Init == /\ ms = 1 /\ phase = "plan" /\ fault = 0 /\ rst = "none" /\ rsize = 0 /\ rleft = 0 /\ asked = 0
-        /\ ans = "none" /\ ansms = 0 /\ leftAt = 0 /\ said = {} /\ issue = "none"
-        /\ planned = FALSE /\ fixing = FALSE /\ lost = FALSE /\ path = "Init"
+Init == /\ ms = 1 /\ phase = "plan" /\ fault = 0 /\ rst = "none" /\ rsize = 0 /\ rleft = 0 /\ shown = 0
+        /\ ans = "none" /\ leftAt = 0 /\ said = FALSE /\ planned = FALSE /\ waiting = FALSE
+        /\ against = FALSE /\ path = "Init"
 
-\* Design: "/shape puts a refactor for each undecided or queued finding there first."
-\* Design: "Whoever reads the record first applies each answer that isn't applied yet."
+\* Spec: "It puts a refactor for each open finding there first in the milestone."
+\* Spec: "/shape and run-milestone apply each such answer before they use the record."
 Shape == /\ phase = "plan" /\ ans = "none"
-         /\ planned' = (rst \in {"undecided", "queued"})
+         /\ planned' = (rst = "open" /\ ~waiting)
          /\ phase' = "build"
-         /\ UNCHANGED <<rleft, ms, fault, rst, rsize, asked, ans, ansms, leftAt, said, issue, fixing, lost>>
+         /\ UNCHANGED <<ms, fault, rst, rsize, rleft, shown, ans, leftAt, said, waiting, against>>
          /\ path' = "Shape"
-
-\* A builder's change makes the fault smaller.
-Shrink == /\ phase = "build" /\ fault = 2
-          /\ fault' = 1
-          /\ UNCHANGED <<ms, phase, rst, rsize, rleft, asked, ans, ansms, leftAt, said, issue, planned, fixing, lost>>
-          /\ path' = "Shrink"
 
 \* A builder adds to the fault.
 Grow == /\ phase = "build" /\ fault < 2
         /\ fault' = fault + 1
-        /\ UNCHANGED <<rleft, ms, phase, rst, rsize, asked, ans, ansms, leftAt, said, issue, planned, fixing, lost>>
+        /\ UNCHANGED <<ms, phase, rst, rsize, rleft, shown, ans, leftAt, said, planned, waiting, against>>
         /\ path' = "Grow"
+
+\* A builder's change makes the fault smaller.
+Shrink == /\ phase = "build" /\ fault = 2
+          /\ fault' = 1
+          /\ UNCHANGED <<ms, phase, rst, rsize, rleft, shown, ans, leftAt, said, planned, waiting, against>>
+          /\ path' = "Shrink"
 
 \* The refactor that /shape planned merges. The record changes at the review.
 PlannedFix == /\ phase = "build" /\ planned
+              /\ against' = (against \/ (leftAt > 0 /\ leftAt >= rsize))
               /\ fault' = 0 /\ planned' = FALSE /\ leftAt' = 0
-              /\ issue' = IF issue = "open" THEN "closed" ELSE issue
-              /\ UNCHANGED <<rleft, ms, phase, rst, rsize, asked, ans, ansms, said, fixing, lost>>
+              /\ UNCHANGED <<ms, phase, rst, rsize, rleft, shown, ans, said, waiting>>
               /\ path' = "PlannedFix"
 
-\* Design: "The design review writes its findings, then checks each recorded finding against the code."
-\* Design: "The record keeps what the owner left. A finding that is no bigger than that is left again."
-Review == /\ phase = "build" /\ ans = "none"
+\* Spec: "After it writes its findings, the review reads the design record."
+\* Spec: "The record keeps what the owner left. A finding that is no bigger than that stays left on purpose."
+Review == /\ phase = "build"
           /\ phase' = "reviewed"
           /\ rst' = IF fault = 0 THEN "none"
-                    ELSE IF rst \in {"left", "undecided"} /\ fault <= rleft THEN "left"
-                    ELSE IF rst = "queued" THEN "queued"
-                    ELSE IF rst = "fix" THEN "fix"
-                    ELSE "undecided"
+                    ELSE IF rst # "none" /\ fault <= rleft THEN "left"
+                    ELSE "open"
           /\ rsize' = fault
-          /\ leftAt' = IF fault = 0 THEN 0 ELSE leftAt
           /\ rleft' = (IF fault = 0 THEN 0 ELSE rleft)
-              /\ UNCHANGED <<ms, fault, asked, ans, ansms, said, issue, planned, fixing, lost>>
+          /\ leftAt' = (IF fault = 0 THEN 0 ELSE leftAt)
+          /\ UNCHANGED <<ms, fault, shown, ans, said, planned, waiting, against>>
           /\ path' = "Review"
 
-\* Design: "The refactor takes undecided findings whose fix changes no locked test."
-AutoRefactor == /\ phase = "reviewed" /\ rst = "undecided"
-                /\ fault' = 0 /\ rst' = "none" /\ rsize' = 0 /\ leftAt' = 0
-                /\ rleft' = 0
-              /\ UNCHANGED <<ms, phase, asked, ans, ansms, said, issue, planned, fixing, lost>>
-                /\ path' = "AutoRefactor"
+\* Spec: "After the review, run-milestone fixes each open finding, with no word from the owner."
+FixRound == /\ phase = "reviewed" /\ rst = "open"
+            /\ against' = (against \/ (leftAt > 0 /\ leftAt >= rsize))
+            /\ fault' = 0 /\ rst' = "none" /\ rsize' = 0 /\ rleft' = 0 /\ leftAt' = 0 /\ waiting' = FALSE
+            /\ UNCHANGED <<ms, phase, shown, ans, said, planned>>
+            /\ path' = "FixRound"
 
-\* Design: "The milestone PR shows undecided findings."
-\* Design: "A queued finding whose issue is closed, while the fault is still there, is undecided again."
+\* Spec: "Its PR waits for the owner's merge, because only the owner's merge changes a locked test."
+FixWaits == /\ phase = "reviewed" /\ rst = "open" /\ ~waiting
+            /\ waiting' = TRUE
+            /\ UNCHANGED <<ms, phase, fault, rst, rsize, rleft, shown, ans, leftAt, said, planned, against>>
+            /\ path' = "FixWaits"
+
+\* Spec: "It lists each finding that is still open."
 OpenPR == /\ phase = "reviewed"
           /\ phase' = "pr"
-          /\ rst' = IF rst = "queued" /\ issue # "open" THEN "undecided" ELSE rst
-          /\ asked' = IF rst = "undecided" \/ (rst = "queued" /\ issue # "open") THEN rsize ELSE 0
-          /\ UNCHANGED <<rleft, ms, fault, rsize, ans, ansms, leftAt, said, issue, planned, fixing, lost>>
+          /\ shown' = (IF rst = "open" THEN rsize ELSE 0)
+          /\ UNCHANGED <<ms, fault, rst, rsize, rleft, ans, leftAt, said, planned, waiting, against>>
           /\ path' = "OpenPR"
 
 \* Spec: "run-milestone runs review-design once for each milestone that changes source." This one changes none.
 OpenPRNoReview == /\ phase = "build" /\ ~planned
-                  /\ phase' = "pr" /\ asked' = 0
-                  /\ UNCHANGED <<rleft, ms, fault, rst, rsize, ans, ansms, leftAt, said, issue, planned, fixing, lost>>
+                  /\ phase' = "pr" /\ shown' = 0
+                  /\ UNCHANGED <<ms, fault, rst, rsize, rleft, ans, leftAt, said, planned, waiting, against>>
                   /\ path' = "OpenPRNoReview"
 
-OwnerLeaves == /\ phase = "pr" /\ asked > 0
-               /\ ans' = "leave" /\ ansms' = ms /\ leftAt' = (IF fault = 0 THEN 0 ELSE asked) /\ said' = said \cup {"leave"}
-               /\ UNCHANGED <<rleft, ms, phase, fault, rst, rsize, asked, issue, planned, fixing, lost>>
+OwnerLeaves == /\ phase = "pr" /\ shown > 0
+               /\ ans' = "leave" /\ said' = TRUE /\ leftAt' = (IF fault = 0 THEN 0 ELSE shown)
+               /\ UNCHANGED <<ms, phase, fault, rst, rsize, rleft, shown, planned, waiting, against>>
                /\ path' = "OwnerLeaves"
 
-OwnerQueues == /\ phase = "pr" /\ asked > 0
-               /\ ans' = "queue" /\ ansms' = ms /\ leftAt' = 0 /\ said' = said \cup {"queue"}
-               /\ UNCHANGED <<rleft, ms, phase, fault, rst, rsize, asked, issue, planned, fixing, lost>>
-               /\ path' = "OwnerQueues"
+\* The owner takes back an earlier "leave".
+OwnerReopens == /\ phase = "pr" /\ (rst = "left" \/ ans = "leave")
+                /\ ans' = "reopen" /\ leftAt' = 0
+                /\ UNCHANGED <<ms, phase, fault, rst, rsize, rleft, shown, said, planned, waiting, against>>
+                /\ path' = "OwnerReopens"
 
-OwnerAsksForFix == /\ phase = "pr" /\ asked > 0
-                   /\ ans' = "fix" /\ ansms' = ms /\ leftAt' = 0 /\ said' = said \cup {"fix"}
-                   /\ UNCHANGED <<rleft, ms, phase, fault, rst, rsize, asked, issue, planned, fixing, lost>>
-                   /\ path' = "OwnerAsksForFix"
-
-\* Design: "An answer changes the record on the milestone branch."
-\* Design: "Whoever reads the record first applies each answer that isn't applied yet."
+\* Spec: "An answer waits on its PR until a session applies it."
 CanApply == phase \in {"pr", "plan"}
 
-\* Design: "The newest answer counts. It closes the refactor or the queue issue of an older one."
-\* Design: "An answer about a finding that is fixed changes nothing."
+\* Spec: "An answer about a finding that is fixed changes nothing."
+\* Spec: "A leave also closes the refactor that waits for the owner's merge."
 ApplyLeave == /\ CanApply /\ ans = "leave"
-              /\ rst' = (IF rst = "none" THEN "none" ELSE "left") /\ ans' = "none"
-              /\ fixing' = FALSE /\ issue' = (IF issue = "open" THEN "closed" ELSE issue)
+              /\ rst' = (IF rst = "none" THEN "none" ELSE "left")
               /\ rleft' = (IF rst = "none" THEN 0 ELSE rsize)
-              /\ UNCHANGED <<ms, phase, fault, rsize, asked, ansms, leftAt, said, planned, lost>>
+              /\ ans' = "none" /\ waiting' = FALSE
+              /\ UNCHANGED <<ms, phase, fault, rsize, shown, leftAt, said, planned, against>>
               /\ path' = "ApplyLeave"
 
-ApplyQueue == /\ CanApply /\ ans = "queue"
-              /\ rst' = (IF rst = "none" THEN "none" ELSE "queued") /\ ans' = "none"
-              /\ fixing' = FALSE /\ issue' = (IF rst = "none" THEN issue ELSE "open")
-              /\ rleft' = 0
-              /\ UNCHANGED <<ms, phase, fault, rsize, asked, ansms, leftAt, said, planned, lost>>
-              /\ path' = "ApplyQueue"
+ApplyReopen == /\ CanApply /\ ans = "reopen"
+               /\ rst' = (IF rst = "none" THEN "none" ELSE "open")
+               /\ rleft' = 0 /\ ans' = "none"
+               /\ UNCHANGED <<ms, phase, fault, rsize, shown, leftAt, said, planned, waiting, against>>
+               /\ path' = "ApplyReopen"
 
-ApplyFix == /\ CanApply /\ ans = "fix"
-            /\ rst' = (IF rst = "none" THEN "none" ELSE "fix") /\ ans' = "none"
-            /\ fixing' = (rst # "none") /\ issue' = (IF issue = "open" THEN "closed" ELSE issue)
-            /\ rleft' = 0
-              /\ UNCHANGED <<ms, phase, fault, rsize, asked, ansms, leftAt, said, planned, lost>>
-            /\ path' = "ApplyFix"
+\* The owner merges the refactor that waits. That is the owner's own word, after any earlier one.
+OwnerMergesFix == /\ waiting /\ phase \in {"pr", "build"}
+                  /\ fault' = 0 /\ rst' = "none" /\ rsize' = 0 /\ rleft' = 0 /\ leftAt' = 0
+                  /\ waiting' = FALSE /\ planned' = FALSE
+                  /\ UNCHANGED <<ms, phase, shown, ans, said, against>>
+                  /\ path' = "OwnerMergesFix"
 
-\* The refactor that the owner asked for merges into the milestone branch.
-FixLands == /\ fixing /\ phase \in {"pr", "build"}
-            /\ fault' = 0 /\ rst' = "none" /\ rsize' = 0 /\ fixing' = FALSE /\ leftAt' = 0
-            /\ rleft' = 0
-              /\ UNCHANGED <<ms, phase, asked, ans, ansms, said, issue, planned, lost>>
-            /\ path' = "FixLands"
+\* The owner closes that refactor with no merge.
+OwnerClosesFix == /\ waiting /\ phase \in {"pr", "build"}
+                  /\ waiting' = FALSE
+                  /\ UNCHANGED <<ms, phase, fault, rst, rsize, rleft, shown, ans, leftAt, said, planned, against>>
+                  /\ path' = "OwnerClosesFix"
 
-\* The refactor that the owner asked for closes with no merge.
-\* Design: "When that refactor closes with no merge, the finding is undecided again."
-FixCloses == /\ fixing /\ phase \in {"pr", "build"}
-             /\ fixing' = FALSE /\ rst' = "undecided"
-             /\ UNCHANGED <<rleft, ms, phase, fault, rsize, asked, ans, ansms, leftAt, said, issue, planned, lost>>
-             /\ path' = "FixCloses"
-
-\* The owner drops the queue issue.
-OwnerClosesIssue == /\ issue = "open"
-                    /\ issue' = "closed"
-                    /\ UNCHANGED <<rleft, ms, phase, fault, rst, rsize, asked, ans, ansms, leftAt, said, planned, fixing, lost>>
-                    /\ path' = "OwnerClosesIssue"
-
-\* Spec: "Neither the review nor its round blocks the milestone PR." So the owner can merge at any time.
-\* Design: "A refactor that the owner asked for and that is still open moves to the next milestone."
-\* Design: "An answer waits on its PR until a session applies it, however many milestones merge."
+\* Spec: "The milestone PR waits for no merge of the owner." So the owner can merge at any time.
+\* Spec: "The refactor that waits moves to the next milestone with its PR."
 OwnerMerges == /\ phase = "pr" /\ ms < LastMilestone
-               /\ ms' = ms + 1 /\ phase' = "plan" /\ asked' = 0 /\ planned' = FALSE
-               /\ lost' = (lost \/ (ans # "none" /\ ansms < ms))
-               /\ UNCHANGED <<rleft, fault, rst, rsize, ans, ansms, leftAt, said, issue, fixing>>
+               /\ ms' = ms + 1 /\ phase' = "plan" /\ shown' = 0
+               /\ UNCHANGED <<fault, rst, rsize, rleft, ans, leftAt, said, planned, waiting, against>>
                /\ path' = "OwnerMerges"
 
-Next == \/ Shape \/ Grow \/ Shrink \/ PlannedFix \/ Review \/ AutoRefactor \/ OpenPR \/ OpenPRNoReview
-        \/ OwnerLeaves \/ OwnerQueues \/ OwnerAsksForFix \/ ApplyLeave \/ ApplyQueue \/ ApplyFix
-        \/ FixLands \/ FixCloses \/ OwnerClosesIssue \/ OwnerMerges
+Next == \/ Shape \/ Grow \/ Shrink \/ PlannedFix \/ Review \/ FixRound \/ FixWaits \/ OpenPR \/ OpenPRNoReview
+        \/ OwnerLeaves \/ OwnerReopens \/ ApplyLeave \/ ApplyReopen \/ OwnerMergesFix \/ OwnerClosesFix
+        \/ OwnerMerges
 
-\* Owner agreed: "Every unfixed finding is in the record."
-InTheRecord == path = "OpenPR" /\ fault > 0 => rst # "none"
+\* Owner agreed: "Every unfixed finding is in the record." With it, the owner's "nothing was forgotten" holds,
+\* because each fix round takes each finding that the record holds as open.
+InTheRecord == path = "OpenPR" /\ fault > 0 => (rst # "none" /\ rsize = fault)
 
 \* Owner agreed: "Only you queue or leave a finding."
-OnlyTheOwnerDecides == (rst = "left" => "leave" \in said) /\ (rst = "queued" => "queue" \in said)
-                       /\ (rst = "fix" => "fix" \in said)
+OnlyTheOwnerLeaves == rst = "left" => said
 
 \* Owner agreed: "You aren't asked again about a finding you left, unless it grew."
-NotAskedAgain == path = "OpenPR" => (asked = 0 \/ leftAt < asked)
+NotShownAgain == path = "OpenPR" => (shown = 0 \/ leftAt < shown)
 
 \* Owner agreed: "A finding is fixed only when the code no longer breaks the standard."
-FixedOnlyWhenGone == path \in {"Review", "AutoRefactor", "FixLands"} /\ rst = "none" => fault = 0
+FixedOnlyWhenGone == path \in {"Review", "FixRound", "OwnerMergesFix"} /\ rst = "none" => fault = 0
 
-\* Owner: "/shape leaves alone any finding you left on purpose."
-PlanningKeepsLeft == path = "Shape" /\ planned => leftAt < rsize
+\* Owner agreed: "/shape leaves alone any finding you left on purpose." The fix round does too.
+NoFixAgainstTheOwner == ~against /\ (path = "Shape" /\ planned => leftAt < rsize)
 
-\* Owner chose A: "Yes, because nothing was forgotten."
-NothingForgotten == path = "OpenPR" /\ fault > 0 =>
-                      \/ asked = fault
-                      \/ rst = "left"
-                      \/ rst = "queued" /\ issue = "open"
-                      \/ rst = "fix" /\ fixing
-
-\* The answers of the owner have an effect: none is dropped, and a fix that the owner asked for stays open.
-NoAnswerLost == ~lost /\ (rst = "fix" => fixing)
+\* The owner's last word counts, once a session has read it.
+LastWordCounts == ans = "none" /\ path = "Shape" /\ leftAt > 0 /\ rst # "none" /\ rsize <= leftAt => rst = "left"
 ====

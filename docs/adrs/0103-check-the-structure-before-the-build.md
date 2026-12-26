@@ -7,16 +7,15 @@ The structure that the owner agrees at gate 1 is the main guard against a bad st
 ## Decision
 
 - `check-criteria` gets a probe for the structure. It compares the `## Structure` sections of the draft issues with each other and with the source.
-- The probe reports a class that would get a second job, and a fact that two places would work out.
-- The changeset lists each class that two or more issues change, and says why its job stays one job.
+- The probe reports a class that would get a second job from the issues, and a fact that two places would work out.
+- `/shape` fixes each finding of this probe itself, and asks nothing about it. It shows the owner a diagram that changed after gate 1.
 - The structure follows `model-the-domain`. One issue builds logic that several issues need, and the others depend on it.
 
 The owner chose the fresh check, and asked that planning prevents faults too. The rest is the agent's.
 
 ## Options rejected
 
-- **Only a list in the changeset.** The session that drew the structure would still be the only judge of it.
-- **A list of classes with three issues or more.** The number has no derivation. Two is the smallest number at which a class collects work from several issues.
+- **A list in the changeset of each class that several issues change.** The session that drew the structure would still be the only judge of it, and the owner would read one more list.
 - **A second approval of the structure after the split.** Gate 2 already shows the changeset, so it shows a changed diagram too.
 
 ## Consequences

@@ -120,7 +120,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0098. Offer one milestone for several bugs](adrs/0098-bugs-in-one-milestone.md).
 - [0099. Record each verifier escape](adrs/0099-record-each-verifier-escape.md).
 - [0100. A second copy of logic fails a PR](adrs/0100-a-second-copy-of-logic-fails-a-pr.md).
-- [0101. The owner decides on each design finding](adrs/0101-the-owner-decides-on-each-design-finding.md).
+- [0101. Fix each design finding by default](adrs/0101-fix-each-design-finding-by-default.md).
 - [0102. The refactor of the design review leaves out what it can't fix](adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
 - [0103. Check the structure in a fresh context before the build](adrs/0103-check-the-structure-before-the-build.md).
 - [0104. Plan the fix of a known design fault first](adrs/0104-plan-the-fix-of-a-known-fault-first.md).
@@ -134,7 +134,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 ## Domain model
 
-- Design findings and their decisions: [Code design](specs/code-design.md#domain-model).
+- Design findings: [Code design](specs/code-design.md#domain-model).
 
 ## Lab findings
 
@@ -167,9 +167,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Changeset:** the draft issues and roadmap edits that `/shape` shows the owner at gate 2.
 - **Verdict:** the verifier's answer on a PR: `pass`, `fail` or `human`.
 - **Finding:** a fault that a probe, the verifier or the design review reports. Only a finding of a fixed check fails a PR (ADR 0065 and ADR 0100). The verifier writes each other finding as a note.
-- **Design finding:** a finding of the design review. It is undecided, fix asked, queued, left on purpose or fixed. Not: a finding of the verifier.
+- **Design finding:** a place in the source that breaks a written standard of design, and that goes to the fix round. The design review reports most of them. It is open, left on purpose or fixed. Not: a finding that fails a PR.
 - **Design record:** the file `design-findings.md` in the docs folder. It holds each design finding that isn't fixed.
-- **Left on purpose:** the state of a design finding that the owner chose not to fix. Not: undecided, which is a design finding that the owner didn't decide on.
+- **Left on purpose:** the state of a design finding that the owner chose not to fix. Not: open, which is a design finding that a fix round takes.
+- **Fix round:** the refactor issues that `run-milestone` builds for the open design findings, after the design review and before the milestone PR.
 - **Second copy:** code that works out what other code of the source already works out, so that one change of a rule must reach both. Not: two places that look alike and answer different questions.
 - **Note:** a line for the owner that fails nothing. The owner picks which notes become work.
 - **Escalation:** a comment on an issue that asks the owner for a decision and stops the work on that issue.

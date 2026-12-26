@@ -6,9 +6,9 @@ ADR 0075 closes the review's refactor issue unmerged when it needs the owner. In
 
 ## Decision
 
-- The builder of the review's refactor issue leaves out each finding that it can't fix within the issue's limits. The PR body names the finding and the reason.
+- The builder of a refactor issue of the fix round leaves out each finding that it can't fix within the issue's limits. The PR body names the finding and the reason.
 - The verifier doesn't fail the PR for such a finding.
-- The other fixes merge. The finding stays undecided, and the record gives the reason.
+- The other fixes merge. The finding stays open, and the record gives the reason. The next round tries it again.
 - When no finding is left to fix, or the issue escalates for another reason, `run-milestone` closes the issue unmerged, as ADR 0075 says.
 
 The owner chose this as a part of the more ambitious version. The details are the agent's.
@@ -16,7 +16,7 @@ The owner chose this as a part of the more ambitious version. The details are th
 ## Options rejected
 
 - **One issue for each finding.** Each issue costs a builder, a verdict and a run of the whole check.
-- **Ask the owner about the finding during the run.** The review must not make the milestone wait.
+- **Ask the owner about the finding.** The milestone must not wait, and the owner wants this work to be largely invisible.
 
 ## Consequences
 
