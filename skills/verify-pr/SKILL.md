@@ -81,7 +81,9 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
 
    `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, and for a refactor, `<lock>` is `none`.
 
-   Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list each scene that you ran, with the mistake that it would show. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A test of drawn inputs that the PR adds and that no criterion asks for is such a note. A note doesn't change the verdict.
+   Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list each scene that you ran, with the mistake that it would show. List each design finding that the PR leaves out as left out, with its number and the reason of its `factory-left-out:` line, as [A refactor](#a-refactor) says. Then list the old faults, as `findings-are-about-the-diff` says. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A test of drawn inputs that the PR adds and that no criterion asks for is such a note. A note doesn't change the verdict.
+
+   A criterion that [A refactor](#a-refactor) says you don't judge needs no evidence, and doesn't prevent a `pass`.
 
    - **pass**: every criterion is proven, no finding is a fail finding, and no case of `human` below holds. The gate may merge on a pass with nobody reading the code.
    - **fail**: a criterion isn't met, a criterion that no case of `human` below covers isn't proven, or a step above gives a fail finding. Say exactly what's wrong, as the rubric asks of a finding. A failed check is no reason for a `fail` verdict: the gate runs the check on the commit that merges, and refuses the PR when it fails.
@@ -154,9 +156,10 @@ Then record the verdict as step 8 says, with `none` as its lock.
 
 ## A refactor
 
-A refactor changes structure and no behaviour. The section "A refactor" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a refactor and its named tests. Its criteria are named changes, and the diff is the evidence for each.
+A refactor changes structure and no behaviour. The section "A refactor" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md` defines a refactor, its named tests, a refactor of the fix round and the `factory-left-out:` line. Its criteria are named changes, and the diff is the evidence for each.
 
 - **Each named change.** A change that a criterion names and the diff lacks is a fail finding with the cause `code`.
+- **Findings left out.** In a refactor of the fix round, don't judge the criterion of a design finding that a `factory-left-out:` line of the PR body names, in this section or in step 4. List the finding as left out in the verdict, as step 8 says. Do judge the line's reason, with the diff, the code, the specs, the ADRs and the other criteria. A line whose reason isn't true is a fail finding with the cause `code`. A `factory-left-out:` line in the PR of any other refactor is a fail finding with the cause `code`, and you judge its criterion as each other criterion.
 - **Behaviour.** Play chosen scenes on the base and on the head, with the same inputs, and compare what each scene gives. The scenes run each part of the product that the diff touches, as the project's `CLAUDE.md` describes, and reach each rule that the diff touches. Play no random sessions of the product. A behaviour that a run shows to differ between the base and the head is a fail finding with the cause `code`.
 - **Named tests.** Compare each named test that the diff changes with the base's copy. An assertion that expects another value, or that is gone, is a fail finding with the cause `test`.
 
