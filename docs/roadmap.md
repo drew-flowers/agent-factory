@@ -209,7 +209,17 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - `/bug` offers one milestone for several bugs. See [ADR 0098](adrs/0098-bugs-in-one-milestone.md).
     - `/bug` records each fault that got past the verifier, and the counts list them. See [ADR 0099](adrs/0099-record-each-verifier-escape.md). (#520)
     Not: a gate that accepts a run from the verifier or the builder. A script that works out which tests a change affects.
-22. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+22. **No fault left by accident**: done when each design fault that a review finds is fixed, or has the owner's answer. The plan, the builder and the verifier also stop faults before the review. To try it, run `/shape` for a feature that several issues build, and read the check of its structure. Then run the milestone, and answer its design findings with one comment. The next milestone PR doesn't ask about them again.
+    Scope: [Code design](specs/code-design.md), and [Installed files](specs/onboarding.md#installed-files) for the bug.
+    - The owner decides on each design finding, and the design record keeps the answer. See [ADR 0101](adrs/0101-the-owner-decides-on-each-design-finding.md). (#675, #676)
+    - A PR that adds a second copy of logic fails, and the builder knows it first. See [ADR 0100](adrs/0100-a-second-copy-of-logic-fails-a-pr.md). (#678)
+    - The builder reads its own diff against the code standards. (#677)
+    - A fresh check of the structure, and shared logic that one issue builds. See [ADR 0103](adrs/0103-check-the-structure-before-the-build.md). (#679)
+    - `/shape` plans the fix of a known fault first. See [ADR 0104](adrs/0104-plan-the-fix-of-a-known-fault-first.md).
+    - The refactor of the design review leaves out what it can't fix. See [ADR 0102](adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
+    - `setup.sh` opens a project's folder in one way, and adds a `.gitkeep` only to an empty folder. (#658, #680)
+    Not: a fail verdict for any other code standard. A script that finds copies.
+23. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.

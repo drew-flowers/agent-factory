@@ -32,4 +32,4 @@ The owner chose this on 2026-12-21: a weak test on correct code is "A note every
 
 ## Status
 
-Accepted. Superseded in part by 0096: the verifier runs no check on the PR's head, so a failed check gives no fail verdict.
+Accepted. Superseded in part by 0096: the verifier runs no check on the PR's head, so a failed check gives no fail verdict. Superseded in part by 0100: a second copy of logic fails a PR.

@@ -18,4 +18,4 @@ A repo can tell the factory its standards and context, in milestone 5. A rule th
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0100: the verifier also judges whether a PR adds a second copy of logic.

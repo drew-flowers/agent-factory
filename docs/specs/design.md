@@ -113,7 +113,7 @@ When a design adds a path, an actor or a promise to an area where several of the
 
 ### Structure and code standards
 
-For a request that changes code, `/shape` shows the structure as diagrams at gate 1. See [code design](code-design.md). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
+For a request that changes code, `/shape` shows the structure as diagrams at gate 1, and `check-criteria` checks it before gate 2. `/shape` also plans the fix of a known design fault first, when the design changes the code that has it. See [code design](code-design.md#the-structure). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
 
 ### Issues
 
