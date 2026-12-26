@@ -36,9 +36,9 @@ A milestone delivers code that a later session can change from readable code, th
 | Design finding | Open, left on purpose, fixed | A design review, a verdict or a builder's note reports it: open. The owner leaves it: left on purpose. It grew after the owner left it, or the owner takes the leave back: open. The code no longer breaks the standard: fixed. | An agent's own choice to leave it. |
 
 - Each design finding that isn't fixed is in the design record. Keeper: the design record. Breaking scene: a review gives 23 findings, the round fixes 20, and the other 3 are written nowhere.
-- Only the owner leaves a finding. Keeper: the design record. Breaking scene: the owner merges with no answer, and a finding becomes left on purpose.
+- Only the owner leaves a finding. Keeper: the design record. Breaking scenes: the owner merges with no answer, or a person with no write access answers, and a finding becomes left on purpose.
 - The factory doesn't fix or list again a finding that the owner left, unless it grew. Keeper: the design record. Breaking scene: the owner leaves a finding and merges at once, and `/shape` then plans its fix.
-- A finding is fixed only when the code no longer breaks the standard. Keeper: the design review. Breaking scene: a review doesn't notice an old fault, and the fault leaves the record.
+- A finding is fixed only when the code no longer breaks the standard. Keeper: the design record. A finding leaves it in two cases only. The PR of its fix merged after a verdict that shows the fix, or the design review read the code and found the fault gone. Breaking scene: a review doesn't notice an old fault, and the fault leaves the record.
 - The design review writes its own findings before it reads the design record. Keeper: the design review. Breaking scene: the review reads the record first, and reports only what is in it.
 
 A finding grew when the same place breaks the same standard in a way that the record doesn't describe, such as a fourth job of a class.
@@ -93,25 +93,26 @@ A finding grew when the same place breaks the same standard in a way that the re
 - It reads all the source of the milestone branch, the code standards, the specs with their domain models, the terms and the principle skills. Code that changes a state without the keeper of its rule breaks a line of the spec. Each finding gives the file and the line, quotes the standard and gives the fix. It also says whether the fix changes a locked test.
 - After it writes its findings, the review reads the design record. It checks each finding of the record against the code, and says whether the fault is gone, is still there or grew. It also says which of its own findings the record already holds.
 - When the review gives no report in two runs, the `## Design` section of the milestone PR says so, and the PR opens.
-- An issue that the owner sends back after the milestone PR opens starts no second review. When the review gave no refactor issue and the run stops before the PR opens, the next run reviews again, because no issue or PR holds the result.
+- An issue that the owner sends back after the milestone PR opens starts no second review. The design record names the last milestone that had a review. So a run that stops before the PR opens doesn't review again.
 
 ### The fix round
 
 - After the review, `run-milestone` fixes each open finding, with no word from the owner. It puts at most 10 findings in one refactor issue, and builds the issues one after the other. See [ADR 0101](../adrs/0101-fix-each-design-finding-by-default.md).
 - The round also takes each old copy and each disputed copy that a verdict names, and each standard that a builder's note says it couldn't keep. They aren't in the `## Notes` section of the milestone PR.
 - The issues get no `check-criteria` and no approval at gate 2, because they change no behaviour. Findings in files that the milestone changed come first.
-- The findings whose fix changes a locked test get an issue of their own. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
+- The round takes no finding that is already in a refactor that waits for the owner's merge.
+- The findings whose fix changes a locked test get one issue of their own, with at most 10 findings, which comes last. The others stay open. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
 - A builder leaves out a finding that it can't fix within the issue's limits. The PR body names the finding and the reason. The other fixes merge, and the finding stays open. See [ADR 0102](../adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
-- When an issue of the round escalates for another reason, or its builder stops, `run-milestone` closes the issue unmerged. Its findings stay open. No decision of the owner comes first.
+- When an issue of the round escalates for another reason, `run-milestone` closes the issue unmerged. Its findings stay open. No decision of the owner comes first.
 - One review gives one round. No second review follows it. A finding that is still open goes into the round of the next milestone that has a review.
 - The milestone PR waits for no merge of the owner. When the owner merges the milestone PR first, the refactor that waits moves to the next milestone with its PR.
 
 ### The design record
 
 - The file `design-findings.md` in `DOCS_DIR` holds each design finding that isn't fixed. Each one has a number, which no later finding gets. It also has its place, its standard, its fix and its state. The record says whether the fix changes a locked test, and why the last round didn't fix the finding.
-- The record changes only on a milestone branch, as the roadmap does. `run-milestone` updates it before it opens the milestone PR.
+- The record reaches the trunk only through a PR that the owner merges, as each doc does. `run-milestone` updates it before it opens the milestone PR.
 - The `## Design` section of the milestone PR says how many findings the round fixed. It lists each finding that is still open, with its number and the reason: at most 10, and the number that it leaves out. It links the PR that waits for the owner's merge, when there is one. It asks no question.
-- The owner can leave a finding with a comment that starts with `factory-design: leave` and its number, such as `factory-design: leave 7, 9`. The record keeps what the owner left. A finding that is no bigger than that stays left on purpose. When it grew, it is open again. A leave also closes the refactor that waits for the owner's merge, when that refactor has no other finding.
+- The owner can leave a finding with a comment on the milestone PR that starts with `factory-design: leave` and its number, such as `factory-design: leave 7, 9`. The record keeps what the owner left. A finding that is no bigger than that stays left on purpose. When it grew, it is open again. A leave also closes the refactor that waits for the owner's merge, when that refactor has no other finding.
 - `factory-design: fix 7` takes back an earlier leave. The newest answer counts.
 - An answer waits on its PR until a session applies it, however many milestones merge. `/shape` and `run-milestone` apply each such answer before they use the record. An answer about a finding that is fixed changes nothing.
 - The model of these paths and rules is [code_design.tla](code_design.tla), with [code_design.cfg](code_design.cfg). It covers one finding over three milestones.
