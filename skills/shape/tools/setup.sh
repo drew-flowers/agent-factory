@@ -153,7 +153,8 @@ replace() {
 }
 
 # open_project <repo-dir>: go to the folder that the path names, in a git repo, and load its config, which a shell
-# must be able to run.
+# must be able to run. A .factory that isn't a folder that the user can enter hides whether there is a config, so it
+# counts as one that can't be read.
 # The path reaches cd with "./", "/" or a drive in front, and -P: cd reads more than a path, as "-" is $OLDPWD, a bare
 # name can be a variable's (cdable_vars), and ".." after a link leads back to the link's folder. GIT_DIR and
 # GIT_WORK_TREE go, because they make git answer for another repo, so that a folder outside git would count as in one.
@@ -163,6 +164,9 @@ open_project() {
   { [ -n "$1" ] && cd -P -- "$dir" 2>/dev/null; } || die "can't open the folder: '$1'"
   unset GIT_DIR GIT_WORK_TREE
   [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
+  if [ -e .factory ] || [ -L .factory ]; then
+    { [ -d .factory ] && [ -x .factory ]; } || die "can't read .factory/config"
+  fi
   if [ -e .factory/config ] || [ -L .factory/config ]; then
     config="$(config_text)" || die "can't read .factory/config"
     (clear_settings; eval "$config") >/dev/null || die "a shell can't run .factory/config"
