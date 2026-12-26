@@ -37,8 +37,14 @@ The source is each file of code in the repo, such as a program or a script in an
    `DOCS_DIR` and `SPECS_DIR` are settings in `.factory/config`, `docs` and `docs/specs` by default.
 3. **Read all the source**, each file whole: the files that the milestone changed and each other file.
 4. **Find each place where the source breaks a standard**, as [Findings](#findings) says.
-5. **Clean up:** `git worktree remove --force "$scratch/branch"`.
-6. **Report**, as [Report](#report) says.
+5. **Read the design record,** after you have written your own findings of step 4, and not before. It is the file `design-findings.md` in `DOCS_DIR`, in `$scratch/branch`. When there is no such file, go on to step 6. Each of its findings has a number. For each one, read the code, and judge it:
+   - `gone`: the code no longer breaks the standard.
+   - `grew`: the same place breaks the same standard in a way that the record doesn't describe, such as a fourth job of a class.
+   - `still there`: each other case.
+
+   Note the file and the line that show your judgement. Note too which of your own findings the record already holds, and the number of each one. Change none of your own findings because of the record, and drop none.
+6. **Clean up:** `git worktree remove --force "$scratch/branch"`.
+7. **Report**, as [Report](#report) says.
 
 ## Findings
 
@@ -70,4 +76,11 @@ The first line of the report is `design-review: <number of findings>`, with `des
    Standard: "<quoted words>" (<path of the standard>:<line>)
    Fix: <the named change>
    Changes ACCEPTANCE_DIR: <no | yes: the files>
+   Record: <number>
+```
+
+Write the `Record:` line only for a finding that the design record already holds. Below the findings, give one line for each finding of the record:
+
+```
+record <number>: <gone | still there | grew>: <path>:<line>
 ```
