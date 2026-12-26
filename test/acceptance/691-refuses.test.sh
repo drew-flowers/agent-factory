@@ -17,24 +17,45 @@ mkdir "$d/plain" "$d/locked"
 echo "a file" > "$d/file"
 # A repo that the user can't enter, so that only the lock on the folder refuses it.
 repo "$d/locked"
-# Configs that can't be read: a folder, a link to nothing and a file with no read permission.
-for r in conf-dir conf-link conf-mode conf-syntax conf-false; do repo "$d/$r"; mkdir "$d/$r/.factory"; done
-mkdir "$d/conf-dir/.factory/config"
-ln -s nowhere "$d/conf-link/.factory/config"
-echo "AUTO_MERGE=off" > "$d/conf-mode/.factory/config"
-chmod 000 "$d/conf-mode/.factory/config" "$d/locked"
+chmod 000 "$d/locked"
 trap 'chmod -R u+rwx "$FX"; rm -rf "$FX"' EXIT
-echo "if then" > "$d/conf-syntax/.factory/config"
-echo "false" > "$d/conf-false/.factory/config"
 
 # root enters each folder and reads each file, so under root the runs drop the two rights that let it.
 as_user=()
-if [ -r "$d/conf-mode/.factory/config" ]; then
+if [ -x "$d/locked" ]; then
   as_user=(setpriv "--bounding-set=-dac_override,-dac_read_search" --inh-caps=-all)
 fi
 ! ${as_user[@]+"${as_user[@]}"} bash -c 'cd "$1"' _ "$d/locked" 2>/dev/null || fail "the user can enter locked"
-! ${as_user[@]+"${as_user[@]}"} bash -c ': < "$1"' _ "$d/conf-mode/.factory/config" 2>/dev/null \
-  || fail "the user can read the config of conf-mode"
+
+# One repo takes each config that can't be read or run, in turn.
+repo "$d/conf"
+f="$d/conf/.factory"
+
+# config <case>: give conf the .factory of the case, and nothing of the case before it.
+config() {
+  [ ! -d "$f" ] || chmod -R u+rwx "$f"
+  rm -rf "$f"
+  case "$1" in
+    # .factory is a file, or a link into the folder that the user can't enter.
+    factory-file) echo "a file" > "$f"; return ;;
+    factory-link) ln -s ../locked/.factory "$f"; return ;;
+  esac
+  mkdir "$f"
+  case "$1" in
+    dir) mkdir "$f/config" ;;
+    link) ln -s nowhere "$f/config" ;;
+    mode)
+      echo "AUTO_MERGE=off" > "$f/config"
+      chmod 000 "$f/config"
+      ! ${as_user[@]+"${as_user[@]}"} bash -c ': < "$1"' _ "$f/config" 2>/dev/null || fail "the user can read the config" ;;
+    syntax) echo "if then" > "$f/config" ;;
+    false) echo "false" > "$f/config" ;;
+    factory-mode)
+      echo "AUTO_MERGE=off" > "$f/config"
+      chmod 000 "$f"
+      ! ${as_user[@]+"${as_user[@]}"} bash -c 'cd "$1"' _ "$f" 2>/dev/null || fail "the user can enter .factory" ;;
+  esac
+}
 
 # all: every fixture's files. The locked folder and the unreadable config show by their modes.
 all() { snapshot "$d" 2>/dev/null; }
@@ -55,8 +76,11 @@ refuses() {
 
 refuses
 refuses ""
-for path in "$d/nothing" "$d/file" "$d/locked" "$d/plain" "$d/repo/.git" "$d/bare.git" \
-  "$d/conf-dir" "$d/conf-link" "$d/conf-mode" "$d/conf-syntax" "$d/conf-false"; do
+for path in "$d/nothing" "$d/file" "$d/locked" "$d/plain" "$d/repo/.git" "$d/bare.git"; do
   ( refuses "$path" ) || { echo "the path $path" >&2; exit 1; }
+done
+for c in dir link mode syntax false factory-mode factory-file factory-link; do
+  config "$c"
+  ( refuses "$d/conf" ) || { echo "the config case $c" >&2; exit 1; }
 done
 exit 0
