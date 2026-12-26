@@ -43,7 +43,8 @@ A skill that offers the owner a run starts it this way once the owner says yes:
      gh api --paginate "repos/{owner}/{repo}/issues?labels=factory:refactor&state=open&per_page=100" --jq '.[] | select((.body // "") | test("(^|\n)factory-design-review:")) | "\(.number) \(.milestone.number)"'
      ```
 
-     The milestone PR of `<K>` merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number. Move each such issue `<N>` to this milestone with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <M>`. Its PR is the newest PR from a branch `issue-<N>-...`. Set the base of an open PR to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`. Then `git fetch origin`, and `git merge-tree --write-tree origin/milestone-<M> origin/<head branch>` exits 1 when the PR conflicts with its new base. When the PR is closed or conflicts, close the PR and the issue with no merge, with the commands of [A refactor issue that waits](#a-refactor-issue-that-waits). Its findings stay open.
+     The milestone PR of `<K>` merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number. Move each such issue `<N>` to this milestone with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <M>`. Its PR is the newest PR from a branch `issue-<N>-...`. Set the base of an open PR to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`. Then `git fetch origin`, and `git merge-tree --write-tree origin/milestone-<M> origin/<head branch>` exits 1 when the PR conflicts with its new base. When the PR is closed or conflicts, close the PR and the issue with no merge, with the commands of [A refactor issue that waits](#a-refactor-issue-that-waits). Each of its findings keeps its state in [the design record](#the-design-record).
+   - **The owner's answers.** Before this run uses [the design record](#the-design-record), read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](#the-owners-answers) says. Then close each waiting issue whose findings are all left on purpose, as [A refactor issue that waits](#a-refactor-issue-that-waits) says.
    - **A round that isn't complete.** When the line `last-review:` of [the design record](#the-design-record) on `origin/milestone-<M>` ends with `round not complete`, an earlier run stopped before it created every issue of the round. Create the others as [The fix round](#the-fix-round) says, and start no review. When this creates an issue, post the usage as step 4 says, and end the run.
 
 2. **Pick the batch.** Run `bash ${CLAUDE_SKILL_DIR}/tools/pick-batch.sh <M>` in the clone. It prints one line for each open issue of the milestone, and the line says what this run does with the issue. When it exits 0 and writes a line on standard error, tell the owner what the line says.
@@ -149,18 +150,20 @@ The design record is the file `design-findings.md` in `DOCS_DIR` (see `.factory/
 
 next-number: 4
 last-review: milestone 7
+last-answer: 2026-01-31T09:00:00Z
 
 ## 3
 - Place: `<path>:<line>`
 - Standard: "<quoted words>" (<path of the standard>:<line>)
 - Fix: <the named change>
 - Changes ACCEPTANCE_DIR: <no | yes: the files>
-- State: open
+- State: <open | left on purpose>
 - Not fixed: <why the last round didn't fix it>
 ```
 
 - `next-number:` gives the number of the next new finding. A new finding takes it, and the line then goes up by one. The line never goes down, so no later finding gets the number of a finding that left the record.
 - `last-review:` gives the last milestone that had a design review. It ends with `, round not complete` while the issues of its round aren't all created, and with `, no report` when the review gave none.
+- `last-answer:` gives the time of the newest of [the owner's answers](#the-owners-answers) that a skill applied. A record with no such line has had no answer applied.
 - Each finding has a heading with its number. A finding with several places gives each one. A finding that no round left unfixed has `- Not fixed:` with nothing after it.
 
 **Change the record** on `milestone-<M>`: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then edit the file, commit it and push. When the merge conflicts, abort it, notify the owner and end the loop. Create the file when there is none, with `next-number: 1`. Commit and push each change of the record.
@@ -171,6 +174,26 @@ last-review: milestone 7
 - Each `factory-note: code standard:` line of a PR. Its place and its standard are those of the line, and its fix is a named change that makes the place keep the standard.
 
 For each such finding, say whether its fix changes a file in `ACCEPTANCE_DIR`, as the bullet of that name in [`review-design`'s Findings](../review-design/SKILL.md#findings) says.
+
+### The owner's answers
+
+The owner answers about findings with a comment on a milestone PR that starts with `factory-design:`. A milestone PR is a PR from a branch `milestone-<K>` into the trunk. Apply the answers before each use of the record, also when an earlier step of the same run applied some. With no record, there is nothing to apply.
+
+1. **Read the comments.** `<last>` is the time of the record's `last-answer:` line, or `1970-01-01T00:00:00Z` when the record has no such line. The first command prints the number of each milestone PR that is open or merged. The second prints each new `factory-design:` comment of the repo, oldest first, with its time, the number of its issue or PR, its author and its body. A comment is new when its time is later than `<last>`. Take each comment of the second command whose number the first one prints.
+
+   ```bash
+   gh api --paginate "repos/{owner}/{repo}/pulls?base=<trunk>&state=all&per_page=100" --jq '.[] | select((.head.ref | test("^milestone-[0-9]+$")) and (.state == "open" or .merged_at != null)) | .number'
+   gh api --paginate "repos/{owner}/{repo}/issues/comments?sort=created&direction=asc&since=<last>&per_page=100" --jq '.[] | select(((.body // "") | startswith("factory-design:")) and .created_at > "<last>") | "\(.created_at) \(.issue_url | split("/") | last) \(.user.login) \(.body | tojson)"'
+   ```
+
+2. **Check each author.** Apply only an answer whose author has write access to the repo, as [`decision.sh`](../work-issue/tools/decision.sh) judges it for a `factory-decision:`: `gh api "repos/{owner}/{repo}/collaborators/<login>/permission" --jq .permission` prints `write`, `maintain` or `admin`. An answer with any other permission, or whose author gets `HTTP 404`, changes nothing. Any other error is a tool's error.
+3. **Apply each answer,** one at a time, in the order of their times, so the newest one counts. The numbers are those on the comment's first line.
+   - `factory-design: leave <numbers>`: give each of these findings `- State: left on purpose`. The record keeps its places and its words as they are now.
+   - `factory-design: fix <numbers>`: give each of these findings `- State: open`.
+   - A number that the record doesn't hold changes nothing, and so does a comment of any other form.
+4. **Write the time** of the newest answer that you applied in the line `last-answer:`. In `run-milestone`, commit and push the record as **Change the record** says. `/shape` commits it as [its step 6](../shape/SKILL.md#workflow) says.
+
+Only such an answer of the owner makes a finding left on purpose. No agent posts a comment that starts with `factory-design:`, and no agent gives a finding that state for any other reason. A merge of a PR with no answer gives it to no finding. A finding that is left on purpose changes only by a later `fix` answer, or as [The design review](#the-design-review) says for a finding that grew or is gone, or as item 2 of [Finish the milestone](#finish-the-milestone) says for a finding that is fixed.
 
 ## The design review
 
@@ -187,6 +210,7 @@ Then change the record, before you create any issue:
 
 1. **With a report:**
    - Add each finding of the report that has no `Record:` line. Give the new findings their numbers in the order of the report.
+   - A finding that is left on purpose, and that the report calls `grew`, compared with the words that the record keeps, gets `- State: open`. The next item then applies to it.
    - An open finding that the report's `Record:` line names takes the place, the fix and the `Changes ACCEPTANCE_DIR` answer of the report's finding. An open finding that the report calls `still there` or `grew` takes the place that its line gives.
    - Remove each finding that the report calls `gone`.
 2. Add, as **Add a finding** says, from each PR of the milestone's issues: each finding below `Copies for the fix round` in its verdicts, and each `factory-note: code standard:` line.
@@ -198,7 +222,7 @@ With no report, no round starts: go on to [Finish the milestone](#finish-the-mil
 
 The round fixes the open findings of the record with no word from the owner. An issue of a fix round is an issue whose body has a line that starts with `factory-design-review:`. It is an issue of the round of milestone `<M>` when that line is `factory-design-review: milestone <M>`.
 
-**Pick the findings.** Take each open finding of the record, except these:
+**Pick the findings.** Apply [the owner's answers](#the-owners-answers). Then take each open finding of the record, and none that is left on purpose, except these:
 
 - one that an open issue labelled `factory:refactor` already names, which its body does by the finding's number in the record, and
 - one that an issue of this milestone's round names, open or closed.
@@ -249,9 +273,11 @@ After a review, when the round has no issue, post the usage as step 4 of [Each r
 
 ### A refactor issue that waits
 
-An issue of a fix round **waits for the owner's merge** when all of these hold: its body has a `## Locked tests` section, it has the label `factory:needs-human`, which the gate gives it when its PR needs the owner, its PR is open, and no comment on it starts with `factory-escalation:`. The issue and its PR stay open, the run asks the owner for no decision, and the run finishes the milestone without it. The owner's merge of the PR closes the issue.
+An issue of a fix round **waits for the owner's merge** when all of these hold: its body has a `## Locked tests` section, it has the label `factory:needs-human`, which the gate gives it when its PR needs the owner, its PR is open, and no comment on it starts with `factory-escalation:`. The issue and its PR stay open, except as the next paragraph says, the run asks the owner for no decision, and the run finishes the milestone without it. The owner's merge of the PR closes the issue.
 
-Each other issue of a fix round is closed with no merge in each of these cases: a builder or a lander reports an escalation on it, `pick-batch.sh` prints `wait <N>` for it, or it has a `## Locked tests` section and the owner closed its PR with no merge. A line `wait <N> depends on #<K>` closes nothing for issue `<N>`: when `<K>` is an issue of a fix round, act on issue `<K>` as this section says. Ask the owner for no decision. Close its PR, when it has an open one, and then the issue. Its findings stay open.
+When each finding that the `## Findings` section of such an issue numbers is left on purpose in the record, close its PR and the issue with no merge, with the commands below. Check each waiting issue for this after you apply [the owner's answers](#the-owners-answers), and when `pick-batch.sh` prints `wait <N>` for it.
+
+Each issue of a fix round that doesn't wait for the owner's merge is closed with no merge in each of these cases: a builder or a lander reports an escalation on it, `pick-batch.sh` prints `wait <N>` for it, or it has a `## Locked tests` section and the owner closed its PR with no merge. A line `wait <N> depends on #<K>` closes nothing for issue `<N>`: when `<K>` is an issue of a fix round, act on issue `<K>` as this section says. Ask the owner for no decision. Close its PR, when it has an open one, and then the issue. Each of its findings keeps its state in the record.
 
 ```bash
 gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f state=closed
@@ -264,10 +290,10 @@ Then, when each issue of the milestone is closed or waits for the owner's merge,
 ## Finish the milestone
 
 1. Merge the trunk into the branch so the PR is current: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then push. If it conflicts, abort the merge, notify the owner and end the loop.
-2. Change [the design record](#the-design-record), when it exists or these PRs report a copy or a code standard. These PRs are the PRs of the milestone's refactors and of each issue that the owner sent back to an open milestone PR.
+2. Change [the design record](#the-design-record), when it exists or these PRs report a copy or a code standard. First apply [the owner's answers](#the-owners-answers) to a record that exists. These PRs are the PRs of the milestone's refactors and of each issue that the owner sent back to an open milestone PR.
    - Add each copy and each code standard that these PRs report, as **Add a finding** says.
    - Then remove each finding that a refactor of the milestone names, when the refactor's PR merged and the last verdict of that PR shows the fix: it gives the finding's criterion evidence that holds, and doesn't list the finding as left out.
-   - Write after `- Not fixed:`, for each finding that stays, the reason: that of the PR's `factory-left-out:` line, the question of the issue's escalation, the wait for the owner's merge of the PR, the verdict that doesn't show the fix, an earlier issue for locked tests that still waits, the limit of 10 of the issue for locked tests, or that it was reported after the round was made.
+   - Write after `- Not fixed:`, for each open finding that stays, the reason: that of the PR's `factory-left-out:` line, the question of the issue's escalation, the wait for the owner's merge of the PR, the verdict that doesn't show the fix, an earlier issue for locked tests that still waits, the limit of 10 of the issue for locked tests, or that it was reported after the round was made.
 3. Run the trunk's `.factory/check.sh` on the branch (`check="$(mktemp -d)/check.sh" && git show origin/<trunk>:.factory/check.sh > "$check" && bash "$check" .`). If it fails, notify the owner with the output and end the loop. Don't fix it here: a fix is a new issue.
 4. Open the PR, or update its body if one is already open. Find an open one with `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<M>&base=<trunk>&state=open" --jq '.[].number'`. Open it with `gh api "repos/{owner}/{repo}/pulls" -f base=<trunk> -f head=milestone-<M> -f title="Milestone: <title>" -F body=@<file>`, or update its body with `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -F body=@<file>`. The body:
 
@@ -312,6 +338,8 @@ Write the `## Design` section each time you write the body of the milestone PR, 
 2. **The number of findings that the round fixed:** each finding that item 2 of [Finish the milestone](#finish-the-milestone) removes as fixed by the PR of a fix round's issue in milestone `<M>`. Count them from those PRs each time.
 3. **The open findings of the record,** in the order of their numbers, each with its number, its file and line, its fix and the reason it isn't fixed. List at most 10, and then write how many the list leaves out. When the record holds no open finding, say so.
 4. **A link to each PR that waits for the owner's merge,** when there is one.
+
+Below the list, write this line: "A comment on this PR that starts with `factory-design: leave` and the numbers of findings, such as `factory-design: leave 7, 9`, keeps those findings as they are."
 
 ## The notes pass
 
