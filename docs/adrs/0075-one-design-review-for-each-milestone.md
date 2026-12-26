@@ -26,4 +26,4 @@ The owner chose one review, one round and no block. The limits and the order of 
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0101 and 0102. The round fixes each finding, and not only 10. The refactor leaves out a finding that it can't fix.
