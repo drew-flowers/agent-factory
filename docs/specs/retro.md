@@ -41,6 +41,7 @@ Each milestone leaves the project easier to work in than it found it. The factor
 
 - `run-milestone` runs the retro once for each milestone, after [the fix round](code-design.md#the-fix-round) and before it opens the milestone PR. It runs in a fresh context, on the session's model. See [ADR 0105](../adrs/0105-a-retro-in-each-milestone.md).
 - It reads what happened since the milestone PR before this one opened. So it also reads what the owner wrote in their last review, and the bugs that came after it.
+- A milestone gets one lessons PR at most. When a run stops before the milestone PR opens, and there is no lessons PR yet, the next run does the retro again.
 - When it gives no report in two runs, the milestone PR says so, and opens.
 
 ### What it reads
@@ -52,9 +53,9 @@ Each milestone leaves the project easier to work in than it found it. The factor
 
 ### Themes
 
-- A theme is a cause that at least two separate cases share `(agent)`. At least one of the cases is from this milestone. Two findings of one PR are one case.
+- A theme is a cause that at least two separate cases share `(agent)`. At least one of the cases is new, so it came after the milestone PR before this one opened. Two findings of one PR are one case.
 - The retro names the cause, and not the symptom. It asks what would have prevented each case.
-- A theme that an open milestone or an open issue already works on gets no proposal.
+- A theme that an open milestone already works on gets no proposal. A queue issue is a case of a theme, and not work on it.
 - No theme gives no proposal, and no lessons PR.
 
 ### Lessons
@@ -64,16 +65,17 @@ Each milestone leaves the project easier to work in than it found it. The factor
 - A lesson names no issue, PR, milestone, date, person or bug. It says what to do in a kind of case, and why.
 - When the project already has a rule for the theme, the proposal takes a different form. Examples are a check that fails, one place in the code that keeps the rule, or the removal of a rule that doesn't work.
 - A fresh agent reads each lesson alone. It says what the lesson asks for, and names a new case where it applies. When the agent can't do both, the retro writes the lesson again once, and then drops it.
-- A lesson that needs a build, such as a new kind of test, records the decision only. The PR body names the build. After the owner accepts the lesson, the next session of `/shape` or `run-milestone` makes one queue issue of it.
-- The retro changes no source of the product and no test.
+- A lesson that needs a build, such as a new kind of test, records the decision only. The PR body names the build. After the owner accepts the lesson, the next `/shape` makes one queue issue of it.
+- The retro changes no source of the product and no test. It runs the check once on its branch, and drops a lesson that fails it.
 
 ### The lessons PR
 
 - The retro opens one PR for its lessons, `Lessons: <title of the milestone>`, from the branch `retro-<M>` into `milestone-<M>`. Each lesson is one commit.
 - The PR body gives the evidence, which no builder loads. For each lesson, it gives the theme and each case with a link. It names the earlier milestones with the same theme, and what the lesson would have changed. It also names each theme that got no proposal, and why.
-- A merge accepts every lesson in the PR. A close rejects them. When the owner wants only some of them, they say so in a conversation, and the session removes the commits of the others.
-- The milestone PR never waits for the lessons PR. Its section `## Lessons` links the lessons PR, or says that the retro found no theme. It asks nothing.
-- The owner can merge the two PRs in either order. When the milestone PR merged first, the next run of `run-milestone` acts on the lessons PR of the earlier milestone. It changes the base of an open one to its own milestone branch. It merges an accepted one that isn't on the trunk into its own milestone branch.
+- Only the owner merges it. No verifier and no gate runs on it, because the owner judges each lesson.
+- A merge accepts every lesson in the PR. A close rejects them. When the owner wants only some of them, they say so in a conversation, and the session removes the others from the branch and from the PR body.
+- The milestone PR never waits for the lessons PR. Its section `## Lessons` links the lessons PR, or says why there is none. It asks nothing.
+- The owner can merge the two PRs in either order. When the milestone PR merged first, the next run of `run-milestone` acts on the lessons PR of the earlier milestone. It changes the base of an open one to its own milestone branch. It merges an accepted one that isn't on the trunk into its own milestone branch. The old branch then stops no run.
 
 ### A theme about the factory
 

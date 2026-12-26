@@ -75,24 +75,24 @@ A finding grew when the same place breaks the same standard in a way that the re
 
 ### Known faults in a plan
 
-- `/shape` reads the design record for the code that a design changes. It puts a refactor for each open finding there first in the milestone. The owner sees the refactor in the changeset, and can cut it. See [ADR 0104](../adrs/0104-plan-the-fix-of-a-known-fault-first.md).
+- `/shape` reads the design record for the code that a design changes. It puts a refactor for each open finding there first in the milestone. The owner sees the refactor in the changeset, and can cut it. A finding that an open refactor already names gets no second one. See [ADR 0104](../adrs/0104-plan-the-fix-of-a-known-fault-first.md).
 - It plans no fix of a finding that the owner left on purpose, or of a finding on code that the design doesn't change.
 
 ### One place for each piece of logic
 
-- The verifier fails a PR that adds a second copy of logic that the source already has. See [ADR 0100](../adrs/0100-a-second-copy-of-logic-fails-a-pr.md).
+- The verifier fails a PR that adds a second copy of logic. The source has the first copy already, or the PR adds both. See [ADR 0100](../adrs/0100-a-second-copy-of-logic-fails-a-pr.md).
 - The finding names both places, each with its file and its lines. It also names a change of a rule that would have to reach both. Two places that look alike and answer different questions are no finding.
 - The verifier searches the source of the PR's head and of its base. A test is no source. An old copy that the PR doesn't add fails nothing, and goes to [the fix round](#the-fix-round).
-- The builder knows this before it writes code. It searches the source for code that already works out what it needs. The PR body has a line `factory-reuse:` that names what the builder reused, or says that the search found nothing.
+- The builder knows this before it writes code. It searches the source for code that already works out what it needs. The body of a PR that adds logic has a line `factory-reuse:` that names what the builder reused, or says that the search found nothing.
 - A builder that disagrees with such a finding writes a `factory-note:` line. The line names a change of a rule that would reach only one of the two places. The next verifier judges the line. When that verifier still finds a copy, the finding goes to the fix round, and fails the PR no more. So a dispute costs one more round at most, and never reaches the owner.
 - The fail verdict gives the cause `copy`, so the counts of the milestone show these fails by themselves.
 
 ### The design review
 
-- `run-milestone` runs `review-design` once for each milestone that changes source, when each issue is closed and before the milestone PR opens. The review runs in a fresh context, on the session's model. See [ADR 0075](../adrs/0075-one-design-review-for-each-milestone.md).
+- `run-milestone` runs `review-design` once for each milestone that changes source, when each issue is closed and before the milestone PR opens. A refactor that only waits for the owner's merge doesn't hold it up. The review runs in a fresh context, on the session's model. See [ADR 0075](../adrs/0075-one-design-review-for-each-milestone.md).
 - It reads all the source of the milestone branch, the code standards, the specs with their domain models, the terms and the principle skills. Code that changes a state without the keeper of its rule breaks a line of the spec. Each finding gives the file and the line, quotes the standard and gives the fix. It also says whether the fix changes a locked test.
 - After it writes its findings, the review reads the design record. It checks each finding of the record against the code, and says whether the fault is gone, is still there or grew. It also says which of its own findings the record already holds.
-- When the review gives no report in two runs, the `## Design` section of the milestone PR says so, and the PR opens.
+- When the review gives no report in two runs, the `## Design` section of the milestone PR says so, and the PR opens. The record then names the milestone as reviewed.
 - An issue that the owner sends back after the milestone PR opens starts no second review. The design record names the last milestone that had a review. So a run that stops before the PR opens doesn't review again.
 
 ### The fix round
@@ -101,7 +101,7 @@ A finding grew when the same place breaks the same standard in a way that the re
 - The round also takes each old copy and each disputed copy that a verdict names, and each standard that a builder's note says it couldn't keep. They aren't in the `## Notes` section of the milestone PR.
 - The issues get no `check-criteria` and no approval at gate 2, because they change no behaviour. Findings in files that the milestone changed come first.
 - The round takes no finding that is already in a refactor that waits for the owner's merge.
-- The findings whose fix changes a locked test get one issue of their own, with at most 10 findings, which comes last. The others stay open. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
+- The findings whose fix changes a locked test get one issue of their own, with at most 10 findings, which comes last. The others stay open. At most one such issue waits at a time, so a round creates none while an earlier one waits. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
 - A builder leaves out a finding that it can't fix within the issue's limits. The PR body names the finding and the reason. The other fixes merge, and the finding stays open. See [ADR 0102](../adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
 - When an issue of the round escalates for another reason, `run-milestone` closes the issue unmerged. Its findings stay open. No decision of the owner comes first.
 - One review gives one round. No second review follows it. A finding that is still open goes into the round of the next milestone that has a review.

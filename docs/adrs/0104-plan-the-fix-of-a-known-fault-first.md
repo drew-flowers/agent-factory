@@ -7,6 +7,7 @@
 ## Decision
 
 - When a design changes code that has an open design finding, `/shape` puts a refactor for that finding first in the milestone.
+- A finding that an open refactor already names gets no second one.
 - The owner sees the refactor in the changeset, and can cut it.
 - `/shape` plans no fix of a finding that the owner left on purpose, or of a finding on other code.
 

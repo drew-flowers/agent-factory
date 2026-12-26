@@ -6,7 +6,7 @@ ADR 0065 makes each judgement of the verifier a note, because a failed round cos
 
 ## Decision
 
-- A verdict is also `fail` when the PR adds a second copy of logic that the source already has. This adds one case to the list of ADR 0065. Each other judgement about design stays a note.
+- A verdict is also `fail` when the PR adds a second copy of logic. The source has the first copy already, or the PR adds both. This adds one case to the list of ADR 0065. Each other judgement about design stays a note.
 - The finding names both places, and a change of a rule that would have to reach both. With no such change, it is no finding.
 - The builder knows the consequence before it writes code, searches the source first, and names in the PR body what it reused.
 - A builder that disagrees says so in a note. When the next verifier still finds the copy, the finding goes to the fix round of the milestone (ADR 0101), and fails the PR no more.
