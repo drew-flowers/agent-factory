@@ -211,7 +211,7 @@ done < <(project_files)
 # keep_folder <folder>: add <folder>/.gitkeep when the folder holds nothing, so that git keeps it.
 keep_folder() {
   if [ -e "$1/.gitkeep" ]; then echo "kept $1/.gitkeep"
-  elif ! ls -A "$1/" | grep -q ''; then : > "$1/.gitkeep"; echo "added $1/.gitkeep"
+  elif [ "$(ls -A "$1/" && echo .)" = . ]; then : > "$1/.gitkeep"; echo "added $1/.gitkeep"
   fi
 }
 keep_folder "$SPECS_DIR"
