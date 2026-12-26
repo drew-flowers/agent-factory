@@ -23,4 +23,4 @@ The docs are specs in `docs/specs`, ADRs in `docs/adrs`, an index in `docs/READM
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0105: the factory looks back at the end of each milestone.

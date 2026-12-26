@@ -24,4 +24,4 @@ The owner chose causes and counts as a part of the process. The list of causes a
 
 ## Status
 
-Accepted.
+Accepted. Superseded in part by 0105: each milestone has a retro. The counts stay.

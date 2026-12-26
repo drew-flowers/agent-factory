@@ -32,6 +32,7 @@ The factory turns what the owner approved into merged, proven work, for any repo
 - **The lander** is a fresh subagent that `run-milestone` starts for one PR, on the session's model. It waits for CI, invokes `/verify-pr`, and runs `land.sh`. It never fixes the work: it only rebases and pushes the branch on `LAND: BEHIND`. It reports one line: merged, a fail verdict with its findings, work for a builder (failed CI, a refusal of the gate or a rebase conflict) with what the script printed, or an escalation.
 - **`/verify-pr`** checks a PR against its issue, in a fresh context, and posts a verdict. It reads the specs, the ADRs and the terms from the PR's base, in its probes too, so a PR can't change the docs that judge it. It runs no check on the PR's head, because the gate runs [the whole check](#runs-of-the-check). It fails a PR only for one of these: a criterion that isn't met or isn't proven, a lock that an amendment weakens, or [a second copy](code-design.md#one-place-for-each-piece-of-logic). A refactor also fails for a behaviour that changed, or a locked test that it weakens (ADR 0076). Each other finding is a note for the owner, and it lists its human checks for the owner. It probes with chosen scenes, and draws no inputs on its own. See [choosing tests](choosing-tests.md) and [ADR 0065](../adrs/0065-only-fixed-checks-fail-a-pr.md).
 - **`review-design`** reads the whole source of a milestone once, in a fresh context, and reports each place that breaks a written standard. It fails no PR. See [code design](code-design.md).
+- **`retro`** looks back at a milestone in a fresh context, before the milestone PR opens. It proposes lessons to the owner in a PR of their own. See [the retro](retro.md).
 - **`merge-gate.sh`** decides with fixed rules whether a PR can merge. See [the gate](merge-gate.md).
 - **`/bug`** files a bug against behaviour the owner approved. It offers to put several bugs in one milestone. See [Bugs in one milestone](#bugs-in-one-milestone).
 - **Handoffs:** `/onboard`, `/shape`, `/bug`, `/lab` and `/run-milestone` start only when the owner asks for them or says yes to an offer. When one of them leads to another, the agent asks the owner, and on a yes it starts the next one itself. A builder, a lander or a verifier starts none of them. An offered milestone run starts in a new session where the session has a tool that creates one, and otherwise in the same session. See [ADR 0071](../adrs/0071-the-agent-starts-the-next-skill-on-a-yes.md).
@@ -89,7 +90,7 @@ See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 1. An idea comes from a conversation, a lab topic, a build or a milestone review. It becomes a queue issue, or goes straight to `/shape`.
 2. `/shape` designs it with the owner, records it in the docs on the milestone branch, and creates `factory:ready` issues.
 3. `/run-milestone` builds them. Each PR passes the verifier and the gate, then merges into the milestone branch.
-4. For a milestone that changes source, one design review and one round of fixes come before the milestone PR. The round fixes each finding with no word from the owner. See [code design](code-design.md#the-fix-round).
+4. For a milestone that changes source, one design review and one round of fixes come before the milestone PR. The round fixes each finding with no word from the owner. See [code design](code-design.md#the-fix-round). Then [the retro](retro.md) proposes what the milestone teaches.
 5. The owner reviews the milestone PR: the code and the docs together. A broken approved behaviour goes to `/bug`. Anything else goes to the queue.
 
 ### Principles
@@ -183,4 +184,4 @@ See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 ## Out of scope
 
 - CI on Windows.
-- A dashboard of what needs the owner, and a retrospective skill. The milestone PR lists the problems that agents noticed, as notes.
+- A dashboard of what needs the owner, and a retro that the owner must start. The milestone PR lists the problems that agents noticed, as notes.

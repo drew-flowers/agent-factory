@@ -16,6 +16,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [Choosing tests](specs/choosing-tests.md): How an agent decides what to test, and when it has tested enough.
 - [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Model checks](specs/model-checks.md): How the factory finds the bad paths of a design before it builds the design.
+- [The retro](specs/retro.md): What a milestone teaches the factory, and how it reaches the agents that build the next one.
 - [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
 
 ## ADRs
@@ -124,6 +125,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0102. The refactor of the design review leaves out what it can't fix](adrs/0102-a-refactor-leaves-out-what-it-cant-fix.md).
 - [0103. Check the structure in a fresh context before the build](adrs/0103-check-the-structure-before-the-build.md).
 - [0104. Plan the fix of a known design fault first](adrs/0104-plan-the-fix-of-a-known-fault-first.md).
+- [0105. Look back at the end of each milestone, and propose lessons](adrs/0105-a-retro-in-each-milestone.md).
 
 ## Code standards
 
@@ -135,6 +137,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 ## Domain model
 
 - Design findings: [Code design](specs/code-design.md#domain-model).
+- Lessons: [The retro](specs/retro.md#domain-model).
 
 ## Lab findings
 
@@ -173,6 +176,10 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Fix round:** the refactor issues that `run-milestone` builds for the open design findings, after the design review and before the milestone PR.
 - **Second copy:** code that works out what other code of the source already works out, so that one change of a rule must reach both. Not: two places that look alike and answer different questions.
 - **Note:** a line for the owner that fails nothing. The owner picks which notes become work.
+- **Retro:** the look back that `run-milestone` starts before it opens the milestone PR. Not: the milestone review, which the owner does.
+- **Theme:** a cause that at least two separate cases share. Not: a symptom, or a cause that the counts list.
+- **Lesson:** a change to a doc that agents load, which the retro proposes for a theme. It holds no history. Not: a note, which names one fault.
+- **Lessons PR:** the PR of the retro's lessons. The owner's merge accepts them.
 - **Escalation:** a comment on an issue that asks the owner for a decision and stops the work on that issue.
 - **Escape:** a bug's break of a criterion of one issue, when the verifier gave that issue's PR a `pass` or a `human` verdict. A bug that breaks criteria of two issues is two escapes. Not: a break of only a line of a spec or an ADR.
 - **Shipped file:** a file under `skills/`. An agent reads it in another project's repo, so it names nothing that only this repo has (ADR 0034).
