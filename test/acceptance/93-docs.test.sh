@@ -4,15 +4,16 @@
 # Given each file in docs/adrs, named NNNN-<slug>.md, then it has the headings "## Context", "## Decision",
 # "## Options rejected", "## Consequences" and "## Status". The numbers start at 0001 and have no gaps.
 # Given any file in docs/specs or docs/adrs, then no line starts with ">".
-# Files whose names start with a dot, such as .gitkeep, aren't specs or ADRs. "Has the heading": a line that is
-# exactly the heading. <slug> is lowercase letters, digits and hyphens. "Starts with >": after any spaces.
+# Files whose names start with a dot, such as .gitkeep, aren't specs or ADRs. Nor is a model beside its spec, a .tla or
+# .cfg file (#681). "Has the heading": a line that is exactly the heading. <slug> is lowercase letters, digits and
+# hyphens. "Starts with >": after any spaces.
 # Given docs/README.md, then it has one line, with a link, for each file in docs/specs and docs/adrs. It has no
 # line for a file that doesn't exist. It has the terms from SPEC.md.
-# "Each file": each file in those folders whose name doesn't start with a dot, so .gitkeep needs no line. "A line,
-# with a link": exactly one line contains the Markdown link target "(specs/<name>)" or "(adrs/<name>)".
+# "Each file": each file in those folders whose name doesn't start with a dot, so .gitkeep needs no line, and that is no
+# model. "A line, with a link": exactly one line contains the Markdown link target "(specs/<name>)" or "(adrs/<name>)".
 # "No line for a file that doesn't exist": every link target in the index that starts with specs/ or adrs/ names a
-# file that exists. "The terms": under "## Terms", a line names each of the terms SPEC.md defined: Owner,
-# Criterion, Locked tests, Verifier, Check, Gate and Trunk.
+# file that exists, whatever heading the part after "#" names (#681). "The terms": under "## Terms", a line names each
+# of the terms SPEC.md defined: Owner, Criterion, Locked tests, Verifier, Check, Gate and Trunk.
 # Given docs/roadmap.md, then it has SPEC.md's milestones, in order, with the same titles, and no Later list.
 # #117 relaxed it so /shape can add milestones: the first four milestones are "The factory tests itself", "Locks are
 # tags", "No unproven pass" and "Specs live with the code", in that order, and any milestones may follow them.
@@ -32,7 +33,7 @@ has_quote() { [[ $'\n'"$1" =~ $QUOTE_RE ]]; }
 # The specs and ADRs.
 specs=0
 for f in "$ROOT"/docs/specs/*; do
-  [ -f "$f" ] || continue; name="${f##*/}"; case "$name" in .*) continue ;; esac
+  [ -f "$f" ] || continue; name="${f##*/}"; case "$name" in .* | *.tla | *.cfg) continue ;; esac
   specs=$((specs + 1))
   text="$(<"$f")"
   for h in "## Intent" "## Behaviour" "## Out of scope"; do
@@ -63,7 +64,7 @@ for dir in specs adrs; do
   for f in "$ROOT/docs/$dir"/*; do
     [ -f "$f" ] || continue
     name="${f##*/}"
-    case "$name" in .*) continue ;; esac
+    case "$name" in .* | *.tla | *.cfg) continue ;; esac
     n=$((n + 1))
     c=0
     while IFS= read -r l || [ -n "$l" ]; do
@@ -74,7 +75,7 @@ for dir in specs adrs; do
 done
 [ "$n" -gt 0 ] || fail "docs/specs and docs/adrs have no files"
 while IFS= read -r target; do
-  [ -f "$ROOT/docs/$target" ] || fail "docs/README.md links $target, which doesn't exist"
+  [ -f "$ROOT/docs/${target%%#*}" ] || fail "docs/README.md links $target, which doesn't exist"
 done < <(grep -oE '\((specs|adrs)/[^)]+\)' "$idx" | tr -d '()')
 terms="$(awk '/^## Terms$/{t=1; next} /^## /{t=0} t' "$idx")"
 for term in Owner Criterion "Locked tests" Verifier Check Gate Trunk; do
