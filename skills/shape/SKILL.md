@@ -29,6 +29,21 @@ The request can be anything from one small change to a whole project or a brain 
 
    When there is a design record, the file `design-findings.md` in `DOCS_DIR`, read it from the branch that you read the docs from. Before you use it, read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](../run-milestone/SKILL.md#the-owners-answers) of `run-milestone` says. Apply it to a copy of the record in a scratch folder outside the clone. Step 6 commits the change. Then read each finding of the record on code that the request touches, in that copy when you made one.
 
+   **Queue the build of each accepted lesson,** before you list or choose queue issues. A lessons PR is a PR from a branch `retro-<M>`. A lesson of one that needs a build has a line `factory-lesson-build: <title>` in the PR's body. The first command prints `#<PR>: <title>` for each such line of each merged lessons PR. The second prints each `factory-lesson:` line of each issue, open or closed.
+
+   ```bash
+   gh api --paginate "repos/{owner}/{repo}/pulls?state=closed&per_page=100" --jq '.[] | select((.head.ref | test("^retro-[0-9]+$")) and .merged_at != null) | .number as $n | (.body // "") | split("\n")[] | sub("\r$"; "") | select(startswith("factory-lesson-build: ")) | "#\($n): \(sub("^factory-lesson-build: "; ""))"'
+   gh api --paginate "repos/{owner}/{repo}/issues?state=all&per_page=100" --jq '.[] | select(.pull_request | not) | (.body // "") | split("\n")[] | sub("\r$"; "") | select(startswith("factory-lesson: "))'
+   ```
+
+   For each line `#<PR>: <title>` of the first command with no line `factory-lesson: #<PR>: <title>` in the second, create one queue issue:
+
+   ```bash
+   bash ${CLAUDE_SKILL_DIR}/tools/queue.sh new --source owner "<title>" <<'EOF'
+   factory-lesson: #<PR>: <title>
+   EOF
+   ```
+
    Take no queue issue whose title starts with `Onboard:`: it holds a draft of `/onboard`.
 
    Work on the queue issues (`factory:needs-refinement`) that the request names. A queue issue's body is the idea, or a session's working design. Play back the design that the body holds, at step 3. If the request names none, list the queue with `bash ${CLAUDE_SKILL_DIR}/tools/queue.sh list` and take the queue issues that the request matches. Name them in step 3's playback, so the owner can veto the choice.
@@ -37,7 +52,7 @@ The request can be anything from one small change to a whole project or a brain 
 
    A queue issue whose body's last line starts with `factory-counts: decisions milestone` quotes the owner's decisions in one milestone that name no principle. Each time you list the queue, read each such issue. Name the kind of each decision that these issues quote: the principle, the rule or the fix for tooling that would settle it. When a decision or the escalation that it answers names a fault in a tool, such as a script, CI or the environment, the fix for that tool is the decision's kind. A fault in a tool is a crash, an error or a wrong output of the tool itself. The kind of each other decision is a principle or a rule. Decisions from any milestones that one name settles are of one kind. In step 3's playback, list each kind, and below it quote each of its decisions with its URL. Below the quotes of a kind of fix for tooling, the playback proposes that fix to the owner, because a fault of a tool needs no pattern. Below the quotes of a kind of principle or rule with two decisions or more, it proposes that principle or rule to the owner. One decision is not a pattern, so for a kind of principle or rule with one decision, the playback says that the kind waits for a second decision, and proposes nothing for it. For each proposal, ask the owner whether to make it, and wait for their answer. Until they agree, write no doc, issue, skill, script or test for it. When they agree, it is an idea of the request, and step 2 sorts it.
 
-   If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the queue issue. Until step 8, change GitHub only in these ways: that label, the queue issue, and step 6's milestone and branch.
+   If the request affects `factory:ready` issues, remove that label now so no agent starts them, and note them in the queue issue. Until step 8, change GitHub only in these ways: that label, the queue issue, the queue issue of each accepted lesson's build, and step 6's milestone and branch.
 2. **Sort the request** into separate ideas, and propose where each one goes:
    - Into a planned milestone: widen its scope in the roadmap.
    - Into a detailed milestone whose issues haven't started: edit or add issues.
@@ -88,7 +103,7 @@ The request can be anything from one small change to a whole project or a brain 
    EOF
    ```
 
-   End each body that you send with the issue's `factory-source:` line, the last line of its body.
+   Keep the queue issue's `factory-lesson:` line, when it has one, in each body that you send. End each body that you send with the issue's `factory-source:` line, the last line of its body.
 4. **Design with the owner** whatever changes behaviour, from the chain down. Keep the working design in the queue issue's body, below the chain. An idea that step 2 places in a planned milestone, as a line of its scope, needs no design yet: list it as an assumption.
    - **Offer `/onboard`** before the design starts, when the project lacks a part. The index is the docs index that step 1 reads. [The parts](../onboard/SKILL.md#the-parts) of `onboard` says what the template's text of a section is, and when a project has code. A section that has a line that is only `None` lacks nothing. The parts:
      - **Code standards:** the request changes code, and `## Code standards` of the index is missing, empty or the template's text.
@@ -155,7 +170,7 @@ The request can be anything from one small change to a whole project or a brain 
    - **Check the draft criteria in a fresh context.** Write each issue of the draft changeset, with its goal, criteria, out-of-scope lines, `## Docs`, `## Locked tests` and `## Structure`, to a file in a scratch folder outside the clone, such as one from `mktemp -d`. In the same file, under a line `Model lines:`, list each line of the domain model that the design adds or changes. Then invoke the `check-criteria` skill with the file's path and the number of the milestone that step 6 placed the issues in. Issues that step 6 placed in no milestone take no number. It runs in a context of its own, so give it nothing of the design conversation. Wait for its report before you show the changeset. For each finding that it reports, write a fix: a changed or new criterion, an out-of-scope line, a `## Locked tests` entry, or a change to the docs at step 6. Fix each finding of the kind **Structure** yourself, in the draft issues, and ask the owner nothing about it: change their `## Structure` sections, and their criteria, `## Depends on` and `## Touches` where the new structure changes them.
    - **Show the owner one changeset** when each bullet above is done: roadmap edits, the description of any milestone being detailed, and each issue as keep, edit, replace, close or new, with its criteria and their marks, its risk label, its `## Risk` lines, any `factory:no-lock` label, any `factory:light` mark, before and after criteria for each edit, and each confirmed hit in shipped code. For a milestone, give the issues in their order, and name the issue after which a person can use the slice. In a small change, list each term line with the assumptions. Show each finding of `check-criteria` with its fix, so that the owner settles each one. The exception is a finding of the kind **Structure**, which you fixed. When such a fix changes a diagram that the owner agreed to at gate 1, the changeset shows the new diagram, as [Diagrams](#diagrams) says. When a finding gives a measured value, show that value beside the criterion that it measures. Invoke the `ste` skill on it first, strict for the criteria: the owner approves these words, and a builder who saw none of this turns them into tests. Apply each answer of the owner as step 3 says. Change nothing until they agree.
 8. **Apply it.**
-   - Close any GitHub milestone whose branch has merged into the trunk (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
+   - Close each open GitHub milestone whose milestone PR merged, as step 1 of [Each run](../run-milestone/SKILL.md#each-run) of `run-milestone` finds it (`bash ${CLAUDE_SKILL_DIR}/tools/milestone.sh close <M>`).
    - For a milestone being detailed, create the GitHub milestone with the roadmap entry's exact title, unless step 6 already did. Don't create its branch here. Step 6 did if the docs needed it. Otherwise `run-milestone` cuts it from the trunk when building starts, so it's never stale.
 
      ```bash
