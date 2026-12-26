@@ -46,7 +46,7 @@ Read each of these for milestone `<M>`:
 
 - **The issues** of the milestone, each with its comments: `gh api --paginate "repos/{owner}/{repo}/issues?milestone=<M>&state=all&per_page=100"`.
 - **The escalations and the owner's decisions:** the comments on those issues that start with `factory-escalation:` and `factory-decision:`.
-- **The fail verdicts:** the comments that start with a `factory-verdict: fail` line, on the PRs of those issues. The PRs of issue `<N>` come from branches `issue-<N>-...`, and `gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100"` lists them.
+- **The fail verdicts:** the comments on the PRs of those issues that hold a line that starts with `factory-verdict: fail`. The PRs of issue `<N>` come from branches `issue-<N>-...`, and `gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100"` lists them.
 - **The design findings:** each finding of the design record, the file `design-findings.md` in `DOCS_DIR` (see `.factory/config`, `docs` by default), and each finding in the `## Findings` section of a refactor issue of the milestone.
 - **The notes:** each `factory-note:` line of the bodies of those PRs, and each note below the headings `Notes for the owner` and `Old faults` of their verdict comments.
 - **The bugs:** the issues labelled `type:bug`, in the milestone or in none.
