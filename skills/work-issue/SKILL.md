@@ -214,7 +214,7 @@ factory-note: <the problem>: <what you saw, and where>
 
 A structure that differs from the issue's `## Structure`, as step 4 of the [Workflow](#workflow) allows, gets such a line too: it says what differs and why. A code standard that you can't keep gets the line that step 4 gives.
 
-File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work.
+File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work. A `factory-note: code standard:` line, a `factory-note: copy:` line and a finding below the heading `Copies for the fix round` are no notes: the milestone PR doesn't list them, and they go to [the fix round of `run-milestone`](../run-milestone/SKILL.md#the-fix-round).
 
 ## Commits
 
