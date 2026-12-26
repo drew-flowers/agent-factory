@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Add the factory to a git repo with a GitHub remote: config, check stub, the bans rule and its empty list, the rules
 # for comments and file size and the file that they source, test lock hook, the lock and clean-up workflows, the review
-# rubric REVIEW.md, the docs folders, labels.
+# rubric REVIEW.md, the docs folders, labels. The folder of the specs or of the ADRs gets a .gitkeep only when it holds
+# nothing.
 # Safe to rerun: it never overwrites existing files. It adds no file that KEEP_FILES in .factory/config lists.
 #   setup.sh <repo-dir>
 # With --check, it changes nothing, and prints "missing <path>" for each installed file that is missing, "differs
@@ -13,7 +14,9 @@
 # With --replace, it writes one file of the factory again, as in a new project, and prints "replaced <path>". It
 # refuses any other path, and a path that KEEP_FILES lists.
 #   setup.sh --replace <repo-dir> <path>
-# Exit 2: --check or --replace can't run, or an unknown option. The reason is on stderr.
+# <repo-dir> is a folder of a git repo. It can start with a drive, such as C:/.
+# Exit 2: setup.sh can't open the project, --replace can't write the file, or an unknown option. The reason is on
+# stderr.
 set -eu
 unset CDPATH
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
@@ -62,7 +65,9 @@ clear_settings() { unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES; }
 # of them from the environment, because a variable left in a shell mustn't change what setup.sh writes.
 load_config() {
   clear_settings
+  set +e
   [ ! -e .factory/config ] || eval "$(config_text)"
+  set -e
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   KEEP_FILES="${KEEP_FILES:-}"
 }
@@ -149,22 +154,20 @@ replace() {
 
 # open_project <repo-dir>: go to the folder that the path names, in a git repo, and load its config, which a shell
 # must be able to run.
-# The path reaches cd with "./" or "/" in front, and -P: cd reads more than a path, as "-" is $OLDPWD, a bare name can
-# be a variable's (cdable_vars), and ".." after a link leads back to the link's folder. GIT_DIR and GIT_WORK_TREE go,
-# because they make git answer for another repo, so that a folder outside git would count as in one.
+# The path reaches cd with "./", "/" or a drive in front, and -P: cd reads more than a path, as "-" is $OLDPWD, a bare
+# name can be a variable's (cdable_vars), and ".." after a link leads back to the link's folder. GIT_DIR and
+# GIT_WORK_TREE go, because they make git answer for another repo, so that a folder outside git would count as in one.
 open_project() {
   local config dir="$1"
-  case "$dir" in /*) ;; *) dir="./$dir" ;; esac
+  case "$dir" in /* | [A-Za-z]:[/\\]*) ;; *) dir="./$dir" ;; esac
   { [ -n "$1" ] && cd -P -- "$dir" 2>/dev/null; } || die "can't open the folder: '$1'"
   unset GIT_DIR GIT_WORK_TREE
   [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "not in a git repo: $1"
-  if [ -e .factory/config ]; then
+  if [ -e .factory/config ] || [ -L .factory/config ]; then
     config="$(config_text)" || die "can't read .factory/config"
     (clear_settings; eval "$config") >/dev/null || die "a shell can't run .factory/config"
   fi
-  set +e
   load_config >/dev/null
-  set -e
 }
 
 case "${1-}" in
@@ -178,12 +181,12 @@ case "${1-}" in
     replace "$3" ;;
   -*) die "unknown option: $1" ;;
 esac
+[ $# -ge 1 ] || die "usage: setup.sh <repo-dir>"
 for arg in "${@:2}"; do
   case "$arg" in -*) die "unknown option here: $arg" ;; esac
 done
 
-cd "${1:?usage: setup.sh <repo-dir>}"
-git rev-parse --is-inside-work-tree >/dev/null
+open_project "$1"
 mkdir -p .factory/rules .claude/hooks .github/workflows
 
 # put <template> <path>: add the file, unless it exists or KEEP_FILES lists it.
@@ -204,8 +207,15 @@ while IFS= read -r -d '' line; do
     *) put "${line%% *}" "$path" ;;
   esac
 done < <(project_files)
-[ -e "$SPECS_DIR/.gitkeep" ] && echo "kept $SPECS_DIR/.gitkeep" || { : > "$SPECS_DIR/.gitkeep"; echo "added $SPECS_DIR/.gitkeep"; }
-[ -e "$ADRS_DIR/.gitkeep" ] && echo "kept $ADRS_DIR/.gitkeep" || { : > "$ADRS_DIR/.gitkeep"; echo "added $ADRS_DIR/.gitkeep"; }
+
+# keep_folder <folder>: add <folder>/.gitkeep when the folder holds nothing, so that git keeps it.
+keep_folder() {
+  if [ -e "$1/.gitkeep" ]; then echo "kept $1/.gitkeep"
+  elif ! ls -A "$1/" | grep -q ''; then : > "$1/.gitkeep"; echo "added $1/.gitkeep"
+  fi
+}
+keep_folder "$SPECS_DIR"
+keep_folder "$ADRS_DIR"
 if [ -e .claude/settings.json ]; then
   grep -q lock-acceptance .claude/settings.json \
     || echo "WARNING: add the hook from $T/settings.json to .claude/settings.json by hand" >&2
