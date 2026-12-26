@@ -19,10 +19,10 @@ A finding is an old fault when each of these is true:
 
 Each finding that isn't an old fault is the PR's, and counts as the skill that found it says. So a fault that the PR's change causes is the PR's, also on a line that the PR doesn't change. For example, the PR changes a caller, and a line that the PR doesn't change now breaks a criterion. Or the PR adds a rule, and an earlier step that the PR doesn't change now contradicts it.
 
-An old fault is a note for the owner, and doesn't block the PR:
+An old fault doesn't block the PR, and is a note for the owner. A second copy of logic that the PR doesn't add is an old fault too, and it goes to the fix round of the milestone instead:
 
-- **The verifier** lists the fault below the heading `Old faults` in the verdict comment. The fault isn't a finding of the verdict: it has no `factory-cause:` line, and it doesn't make the verdict `fail` or `human`.
-- **The builder** changes no text or code for it. It writes it as a `factory-note:` line in the PR body, as the section "Problems you notice" of `work-issue` says.
+- **The verifier** lists the fault below the heading `Old faults` in the verdict comment. The fault isn't a finding of the verdict: it has no `factory-cause:` line, and it doesn't make the verdict `fail` or `human`. It lists a second copy that the PR doesn't add below the heading `Copies for the fix round`, and not below `Old faults`, as step 7 of `verify-pr` says.
+- **The builder** changes no text or code for it. It writes it as a `factory-note:` line in the PR body, as the section "Problems you notice" of `work-issue` says. For a finding below the heading `Copies for the fix round`, it writes no `factory-note:` line, as step 6 of `work-issue` says.
 
 ## Why
 

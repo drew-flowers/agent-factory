@@ -1,13 +1,13 @@
 ---
 name: model-the-domain
-description: "Principle: give each concept of the domain one place in the code, and model the concept that a chain of special cases stands for. Use when implementing the code that an issue's criteria require, and when the design review reads the source."
+description: "Principle: give each concept of the domain one place in the code, and model the concept that a chain of special cases stands for. Use when implementing the code that an issue's criteria require, when the verifier searches a PR for a second copy of logic, and when the design review reads the source."
 ---
 
 # model-the-domain
 
 ## When
 
-Implementing the code that the criteria require. The design review reading the source.
+Implementing the code that the criteria require. The verifier searching a PR for a second copy of logic. The design review reading the source.
 
 ## Rule
 
@@ -21,7 +21,7 @@ When a concept has copies in many places, a change to it must find each copy, an
 
 ## Who uses it
 
-The builder (`work-issue`) and the design review.
+The builder (`work-issue`), the verifier (`verify-pr`), which uses it to find a second copy, and the design review.
 
 ## How to cite it
 
