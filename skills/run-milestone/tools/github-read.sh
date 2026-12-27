@@ -30,9 +30,9 @@ section_def() {
 # pull_heads: print "<number> <head branch>" for each PR, open or closed. On a failed call, it returns 2.
 pull_heads() { get "repos/{owner}/{repo}/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"'; }
 
-# issue_prs <issue>: from the lines of pull_heads on standard input, print the number of each PR of the issue's
-# branch: a PR from a branch issue-<issue>-<slug>.
-issue_prs() { awk -v b="issue-$1-" 'index($2, b) == 1 {print $1}'; }
+# on_issue_branch <issue>: from lines "<value> <head branch>" on standard input, such as those of pull_heads, print
+# the value of each PR of the issue's branch: a PR from a branch issue-<issue>-<slug>.
+on_issue_branch() { awk -v b="issue-$1-" 'index($2, b) == 1 {print $1}'; }
 
 # fail_verdict_def: print the jq function is_fail_verdict, for the front of a jq program. It reads one line of a
 # comment, without its CR, and says whether it is the line of a fail verdict.

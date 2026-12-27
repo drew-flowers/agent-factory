@@ -17,7 +17,7 @@ R="repos/{owner}/{repo}"
 
 pulls="$(pull_heads)" || exit 2
 fails=0
-for pr in $(issue_prs "$N" <<<"$pulls"); do
+for pr in $(on_issue_branch "$N" <<<"$pulls"); do
   lines="$(get "$R/issues/$pr/comments?per_page=100" "$(fail_verdict_def)"'.[] | (.body // "") | split("\n")[]
     | sub("\r$"; "") | select(is_fail_verdict)')" || exit 2
   fails=$((fails + $(grep -c . <<<"$lines")))

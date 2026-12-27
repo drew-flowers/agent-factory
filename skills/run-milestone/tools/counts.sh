@@ -87,10 +87,9 @@ cited() {
     | sub("^factory-principle:[ \t]*[`*]*"; "") | capture("^(?<n>[A-Za-z0-9._-]+)") | .n; '
 }
 
-# pull_citations: print "<head ref> <name>", tab-separated, for each citation in the body of a PR. On a failed call,
-# it returns 2.
+# pull_citations: print "<name> <head ref>" for each citation in the body of a PR. On a failed call, it returns 2.
 pull_citations() {
-  get "$R/pulls?state=all&per_page=100" "$(cited)"'.[] | .head.ref as $r | .body | cited | "\($r)\t\(.)"'
+  get "$R/pulls?state=all&per_page=100" "$(cited)"'.[] | .head.ref as $r | .body | cited | "\(.) \($r)"'
 }
 
 issues="$(milestone_issues)" || exit 2
@@ -105,7 +104,7 @@ escapes="$(bash "$here/escapes-part.sh")" || exit 2
 # "citation" lines, as issue_facts lists them. On a failed call, it returns 2.
 pr_comment_facts() {
   local n="$1" pr
-  for pr in $(issue_prs "$n" <<<"$pulls"); do
+  for pr in $(on_issue_branch "$n" <<<"$pulls"); do
     get "$R/issues/$pr/comments?per_page=100" "$(cited)$(fail_verdict_def)"'.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
       | ([$l[] | select(is_fail_verdict)] | length) as $f
@@ -133,7 +132,7 @@ pr_comment_facts() {
 issue_facts() {
   local n="$1" out
   pr_comment_facts "$n" || return 2
-  awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "citation\t%s\t%s\n", n, $2}' <<<"$cites"
+  on_issue_branch "$n" <<<"$cites" | awk -v n="$n" '{printf "citation\t%s\t%s\n", n, $1}'
   out="$(get "$R/issues/$n/comments?per_page=100" "$(comment_kind_def)"'def quote($mark): split("\n") | map(sub("\r$"; "") | gsub("\t"; " "))
       | ([(.[0] | ltrimstr($mark)), .[1:][]] | map(gsub("^ +| +$"; "")))
       | if .[0] != "" then .[0] else ([.[1:][] | select(. != "")] | first // "") end;
