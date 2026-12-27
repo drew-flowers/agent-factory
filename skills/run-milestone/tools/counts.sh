@@ -10,6 +10,8 @@
 #   - one column for each cause: the "factory-cause:" lines in fail verdict comments. A cause that isn't criterion,
 #     test, check, code, copy or tooling counts as other.
 # A line counts only from its first byte, and a CR at its end is dropped.
+# counts.sh prints the table. Each later part comes from a script beside it: escalations-part.sh, principles-part.sh,
+# narrowed-part.sh, escapes-part.sh and usage-part.sh.
 # Below the table, a line for each cause other than code, copy or other that two or more issues share. With --file,
 # file-counts.sh, beside this script, files their queue issues, as its header says, and the line names its issue.
 # Then, for each cause other than code, copy or other that a fail verdict names in two or more of the last 3
@@ -68,53 +70,7 @@ CAUSES="criterion test check code copy tooling other"
 SHARED_CAUSES="criterion test check tooling"
 here="$(dirname "${BASH_SOURCE[0]}")"
 source "$here/github-read.sh"
-top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
-
-# principles <skills folder>...: print the name of each principle skill in the folders, one a line, sorted, each
-# once. A name is a run of letters, digits, ".", "_" and "-", as a citation can name it.
-principles() {
-  local dir f name
-  for dir in "$@"; do
-    [ -d "$dir" ] || continue
-    for f in "$dir"/*/SKILL.md; do
-      [ -f "$f" ] || continue
-      name="$(basename "$(dirname "$f")")"
-      [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || continue
-      awk '{ sub(/\r$/, "") }
-        NR == 1 { if ($0 !~ /^---[ \t]*$/) exit; next }
-        /^---[ \t]*$/ { exit }
-        /^description:/ { d = $0; sub(/^description:[ \t]*/, "", d); sub(/^["'\'']/, "", d); p = (index(d, "Principle:") == 1); exit }
-        END { exit !p }' "$f" && echo "$name"
-    done
-  done | LC_ALL=C sort -u
-}
-plugin_skills="$(cd "$(dirname "$0")/../.." && pwd)"
-names="$(principles "$plugin_skills" ${top:+"$top/.claude/skills"})"
-
-# narrowed_lines <issue numbers>: print "<issue>\t<PR number>\t<line number>\t<text>\t<URL>" for each
-# "factory-criterion-narrowed:" line, in the body of a PR of the branch of one of the issues, as the section reads
-# them. The text has its tabs as spaces, and no spaces at its ends. On a failed call, it returns 2.
-narrowed_lines() {
-  local lines
-  lines="$(get "$R/pulls?state=all&per_page=100" '.[] | .number as $p | (.html_url // "#\($p)") as $u
-    | .head.ref as $r | ((.body // "") | split("\n") | map(sub("\r$"; "")) | to_entries[])
-    | select(.value | startswith("factory-criterion-narrowed:"))
-    | "\($r)\t\($p)\t\(.key)\t\(.value | ltrimstr("factory-criterion-narrowed:") | gsub("\t"; " ") | gsub("^ +| +$"; ""))\t\($u)"')" || return 2
-  awk -F '\t' -v nums="$1" 'BEGIN { split(nums, a, " "); for (i in a) want[a[i]] = 1 }
-      match($1, /^issue-[0-9]+-/) { n = substr($1, 7, RLENGTH - 7); if (n in want) printf "%s\t%s\t%s\t%s\t%s\n", n, $2, $3, $4, $5 }' <<<"$lines" \
-    | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n
-}
-
-# escape_lines: print "<bug>\t<line number>\t<PR>\t<verdict>\t<noted>\t<broken issue>\t<URL>" for each escape line of
-# the type:bug issues, as the section reads them, in the order that it lists them. On a failed call, it returns 2.
-escape_lines() {
-  local lines
-  lines="$(get "$R/issues?labels=type:bug&state=all&per_page=100" "$(section_def)"'.[] | select(.pull_request | not)
-    | .number as $n | (.html_url // "#\($n)") as $u | .body | section("escape") | to_entries[] | .key as $k | .value
-    | capture("^factory-escape: #(?<pr>[0-9]+) [0-9a-f]{40} verdict=(?<v>pass|human) noted=(?<noted>yes|no) breaks=#(?<b>[0-9]+)\\s*$")
-    | "\($n)\t\($k)\t\(.pr)\t\(.v)\t\(.noted)\t\(.b)\t\($u)"')" || return 2
-  awk 'NF' <<<"$lines" | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n
-}
+names="$(bash "$here/principles-part.sh" names)"
 
 # milestone_issues: print each issue of the milestone with its criteria, "<issue> <criteria>", tab-separated. The
 # criteria are the checklist lines in the issue's "## Acceptance criteria" sections. On a failed call, it returns 2.
@@ -139,116 +95,73 @@ pull_citations() {
 
 issues="$(milestone_issues)" || exit 2
 issues="$(printf '%s\n' "$issues" | grep -E $'^[0-9]+\t[0-9]+$' | sort -n -u)"
-pulls="$(get "$R/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"')" || exit 2
+pulls="$(pull_heads)" || exit 2
 cites="$(pull_citations)" || exit 2
 tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
   || { echo "counts.sh: git ls-remote --tags origin failed" >&2; exit 2; }
-escapes="$(escape_lines)" || exit 2
+escapes="$(bash "$here/escapes-part.sh")" || exit 2
 
-# pr_comment_facts <issue>: print the facts that the comments of the PRs of the issue's branch give: "F", "C" and "P"
-# lines, as issue_facts lists them. On a failed call, it returns 2.
+# pr_comment_facts <issue>: print the facts that the comments of the PRs of the issue's branch give: "fail", "cause" and
+# "citation" lines, as issue_facts lists them. On a failed call, it returns 2.
 pr_comment_facts() {
   local n="$1" pr
-  for pr in $(awk -v b="issue-$n-" 'index($2, b) == 1 {print $1}' <<<"$pulls"); do
-    get "$R/issues/$pr/comments?per_page=100" "$(cited)"'.[]
+  for pr in $(issue_prs "$n" <<<"$pulls"); do
+    get "$R/issues/$pr/comments?per_page=100" "$(cited)$(fail_verdict_def)"'.[]
       | ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
-      | ([$l[] | select(test("^factory-verdict: fail( |$)"))] | length) as $f
+      | ([$l[] | select(is_fail_verdict)] | length) as $f
       | (.html_url // "#'"$pr"'") as $u
       | (select($f > 0)
-         | "F\t'"$n"'\t\($f)",
+         | "fail\t'"$n"'\t\($f)",
            ($l[] | select(startswith("factory-cause:")) | sub("^factory-cause:"; "") | gsub("^[ \t]+|[ \t]+$"; "")
             | . as $c | (if ("'"$CAUSES"'" | split(" ") | index([$c])) then . else "other" end)
-            | "C\t'"$n"'\t\(.)\t\($u)")),
-        (.body | cited | "P\t'"$n"'\t\(.)")' || return 2
+            | "cause\t'"$n"'\t\(.)\t\($u)")),
+        (.body | cited | "citation\t'"$n"'\t\(.)")' || return 2
   done
 }
 
-# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "V <issue>" for each comment that starts with
-# "factory-usage:", and "U <issue> <line>" for each of its lines, with its tabs as spaces; "F <issue> <fail verdict lines>" for each
-# comment with a fail verdict on a PR of the issue's branch, "C <issue> <cause> <verdict comment's URL>" for each
-# factory-cause line in one, "P <issue> <name>" for each citation in the body or a comment of a PR of the branch,
-# then the facts that decided prints, and "A <issue> <amendments>". It reads pulls, cites, names and tags. On a failed
-# call, it returns 2.
-# Of the issue's comments, it reads each escalation as an "x <comment's URL> <quote>" line, and each decision as a
-# "u <comment's URL> <quote>" line, then a "d <c or -> <line>" line for each of its lines, with its tabs as spaces: c
-# marks a "factory-considered:" line. A comment's quote is the rest of its first line after its mark, or the first
-# line after it that isn't blank when the rest is blank. The quote has its tabs as spaces, and no CR or spaces at its
-# ends.
+# issue_facts <issue>: print the issue's facts, one a line, tab-separated: "usage-comment <issue>" for each comment that
+# starts with "factory-usage:", and "usage <issue> <line>" for each of its lines, with its tabs as spaces; "fail <issue>
+# <fail verdict lines>" for each comment with a fail verdict on a PR of the issue's branch, "cause <issue> <cause>
+# <verdict comment's URL>" for each factory-cause line in one, "citation <issue> <name>" for each citation in the body
+# or a comment of a PR of the branch, then the facts that "escalations-part.sh facts" prints, and "amendments <issue>
+# <amendments>". It reads pulls, cites, names and tags. On a failed call, it returns 2.
+# Of the issue's comments, it gives escalations-part.sh each escalation as an "escalation-comment <comment's URL>
+# <quote>" line, and each decision as a "decision-comment <comment's URL> <quote>" line, then a "decision-text <c or ->
+# <line>" line for each of its lines, with its tabs as spaces: c marks a "factory-considered:" line. A comment's quote
+# is the rest of its first line after its mark, or the first line after it that isn't blank when the rest is blank. The
+# quote has its tabs as spaces, and no CR or spaces at its ends.
 issue_facts() {
   local n="$1" out
   pr_comment_facts "$n" || return 2
-  awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "P\t%s\t%s\n", n, $2}' <<<"$cites"
-  out="$(get "$R/issues/$n/comments?per_page=100" 'def quote($mark): split("\n") | map(sub("\r$"; "") | gsub("\t"; " "))
+  awk -F '\t' -v b="issue-$n-" -v n="$n" 'index($1, b) == 1 && $2 != "" {printf "citation\t%s\t%s\n", n, $2}' <<<"$cites"
+  out="$(get "$R/issues/$n/comments?per_page=100" "$(comment_kind_def)"'def quote($mark): split("\n") | map(sub("\r$"; "") | gsub("\t"; " "))
       | ([(.[0] | ltrimstr($mark)), .[1:][]] | map(gsub("^ +| +$"; "")))
       | if .[0] != "" then .[0] else ([.[1:][] | select(. != "")] | first // "") end;
     .[] | (.body // "") as $b | (.html_url // "") as $u
-    | if ($b | startswith("factory-escalation:")) then "x\t\($u)\t\($b | quote("factory-escalation:"))"
-      elif ($b | startswith("factory-decision:")) then
-        "u\t\($u)\t\($b | quote("factory-decision:"))",
+    | if ($b | is_escalation) then "escalation-comment\t\($u)\t\($b | quote("factory-escalation:"))"
+      elif ($b | is_decision) then
+        "decision-comment\t\($u)\t\($b | quote("factory-decision:"))",
         ($b | sub("[\r\n]+$"; "") | split("\n")[] | sub("\r$"; "") | gsub("\t"; " ")
-         | "d\t\(if startswith("factory-considered:") then "c" else "-" end)\t\(.)")
+         | "decision-text\t\(if startswith("factory-considered:") then "c" else "-" end)\t\(.)")
       elif ($b | startswith("factory-usage:")) then
-        "V",
+        "usage-comment",
         ($b | split("\n") | map(sub("\r$"; "") | gsub("\t"; " ")) | .[0] |= ltrimstr("factory-usage:")
-         | .[] | select(test("[^ ]")) | "U\t\(.)")
+         | .[] | select(test("[^ ]")) | "usage\t\(.)")
       else empty end')" || return 2
-  decided "$n" "$out"
-  awk -F '\t' -v n="$n" '$1 == "V" {print "V\t" n} $1 == "U" {print "U\t" n "\t" $2}' <<<"$out"
-  awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "A\t%s\t%d\n", n, s}' <<<"$tags"
-}
-
-# decided <issue> <lines>: from the issue's comments, as issue_facts reads them, print the facts of its escalations
-# and its decisions. The decision that answers an escalation is the newest decision after it and before the next
-# escalation. The escalation that a decision answers is the newest escalation before it. First "E <issue>
-# <escalations>". Then, for each escalation, "X <issue> <escalation's URL> <its quote> <decision's URL> <decision's
-# quote>", with the last two empty when no decision answers it. A decision names a principle when a line of it, other
-# than a "factory-considered:" line, holds the name of a principle, one of $names, as a whole word: no letter, digit,
-# "_" or "-" joins it at either end. For each decision that names none, "Q <issue> <k> <comment's URL> <its quote>
-# <what it answers>", which is "answers: " and the quote of the escalation that it answers, or "no escalation". Then
-# "L <issue> <k> <line>" for each of its lines, where k counts the issue's decisions from 1. Then "S <issue> 1" if the
-# issue has an escalation and a decision that names a principle.
-decided() {
-  NAMES="$names" awk -F '\t' -v n="$1" '
-    BEGIN { k = split(ENVIRON["NAMES"], w, "\n") }
-    function whole(s, name,   i, at, before, after) {
-      at = 0
-      while ((i = index(substr(s, at + 1), name)) > 0) {
-        at += i
-        before = at > 1 ? substr(s, at - 1, 1) : ""
-        after = substr(s, at + length(name), 1)
-        if (before !~ /[A-Za-z0-9_-]/ && after !~ /[A-Za-z0-9_-]/) return 1
-      }
-      return 0
-    }
-    function principled(s,   j) { for (j = 1; j <= k; j++) if (w[j] != "" && whole(s, w[j])) return 1; return 0 }
-    function flush(   i) {
-      if (!open) return
-      open = 0
-      if (named) { settled = 1; return }
-      printf "Q\t%s\t%d\t%s\t%s\t%s\n", n, q, url, quote, (asked == "" ? "no escalation" : "answers: " asked)
-      for (i = 1; i <= nl; i++) printf "L\t%s\t%d\t%s\n", n, q, line[i]
-    }
-    $1 == "x" { flush(); e++; xurl[e] = $2; xq[e] = $3; asked = $3; next }
-    $1 == "u" { flush(); open = 1; q++; url = $2; quote = $3; named = 0; nl = 0; if (e) { aurl[e] = $2; aq[e] = $3 }
-      next }
-    $1 == "d" { line[++nl] = substr($0, 5); if ($2 != "c" && principled(line[nl])) named = 1 }
-    END {
-      flush()
-      printf "E\t%s\t%d\n", n, e
-      for (i = 1; i <= e; i++) printf "X\t%s\t%s\t%s\t%s\t%s\n", n, xurl[i], xq[i], aurl[i], aq[i]
-      if (e && settled) printf "S\t%s\t1\n", n
-    }' <<<"$2"
+  NAMES="$names" bash "$here/escalations-part.sh" facts "$n" <<<"$out"
+  awk -F '\t' -v n="$n" '$1 == "usage-comment" {print $1 "\t" n} $1 == "usage" {print $1 "\t" n "\t" $2}' <<<"$out"
+  awk -v n="$n" '$2 ~ "^refs/tags/acceptance/" n "\\.[0-9]+$" {s++} END {printf "amendments\t%s\t%d\n", n, s}' <<<"$tags"
 }
 
 # shared_causes: from the facts on stdin, print one line for each cause of $SHARED_CAUSES that two or more
 # issues share: "<cause> <issues>", tab-separated, with the issues as "#12, #13".
 shared_causes() {
-  awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "C" && !seen[$3 FS $2]++ {
+  awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "cause" && !seen[$3 FS $2]++ {
       k[$3]++; list[$3] = list[$3] (k[$3] > 1 ? ", " : "") "#" $2 }
     END { n = split(shared, c, " "); for (i = 1; i <= n; i++) if (k[c[i]] > 1) print c[i] "\t" list[c[i]] }'
 }
 
-# history_facts: print "H <milestone> <cause> <verdict comment's URL>", tab-separated, for each fail verdict cause of
+# history_facts: print "history <milestone> <cause> <verdict comment's URL>", tab-separated, for each fail verdict cause of
 # the last 3 milestones, the current one and the 2 before it, from milestone 1 on, in order of milestone number. The
 # current milestone's come from $facts. On a failed call, it returns 2.
 history_facts() {
@@ -257,12 +170,12 @@ history_facts() {
   while [ "$m" -lt "$M" ]; do
     out="$(get "$R/issues?milestone=$m&state=all&per_page=100" '.[] | select(.pull_request | not) | .number')" || return 2
     for n in $out; do
-      pr_comment_facts "$n" | awk -F '\t' -v m="$m" '$1 == "C" { print "H\t" m "\t" $3 "\t" $4 }'
+      pr_comment_facts "$n" | awk -F '\t' -v m="$m" '$1 == "cause" { print "history\t" m "\t" $3 "\t" $4 }'
       [ "${PIPESTATUS[0]}" = 0 ] || return 2
     done
     m=$((m + 1))
   done
-  awk -F '\t' -v m="$M" '$1 == "C" { print "H\t" m "\t" $3 "\t" $4 }' <<<"$facts"
+  awk -F '\t' -v m="$M" '$1 == "cause" { print "history\t" m "\t" $3 "\t" $4 }' <<<"$facts"
 }
 
 facts=""
@@ -271,16 +184,12 @@ while IFS="$(printf '\t')" read -r n k; do
   [ -n "$n" ] || continue
   numbers="$numbers$n "
   out="$(issue_facts "$n" < /dev/null)" || exit 2
-  facts="${facts}K	$n	$k
+  facts="${facts}criteria	$n	$k
 $out
 "
 done <<<"$issues"
 repeated="$(shared_causes <<<"$facts")"
 history="$(history_facts)" || exit 2
-decisions="$(awk -F '\t' '$1 == "Q" {print "- #" $2 ": " $5 " (" $4 "), " $6}' <<<"$facts")"
-escalations="$(awk -F '\t' '$1 == "X" {
-  print "- #" $2 ": " $4 " (" $3 "), " ($5 == "" ? "no decision" : "answered: " $6 " (" $5 ")") }' <<<"$facts")"
-
 filed=""
 if [ -n "$file" ]; then filed="$(bash "$here/file-counts.sh" "$M" "$repeated" <<<"$facts")" || exit 2; fi
 decisions_queue="$(awk -F '\t' '$1 == "decisions" {print $2}' <<<"$filed")"
@@ -288,8 +197,8 @@ decisions_queue="$(awk -F '\t' '$1 == "decisions" {print $2}' <<<"$filed")"
 echo "## Counts"
 echo
 awk -F '\t' -v causes="$CAUSES" -v issues="$numbers" '
-  $1 == "K" || $1 == "F" || $1 == "A" || $1 == "E" { v[$2, $1] += $3; t[$1] += $3 }
-  $1 == "C" { v[$2, $3]++; t[$3]++ }
+  $1 == "criteria" || $1 == "fail" || $1 == "amendments" || $1 == "escalations" { v[$2, $1] += $3; t[$1] += $3 }
+  $1 == "cause" { v[$2, $3]++; t[$3]++ }
   END {
     nc = split(causes, c, " ")
     ni = split(issues, is, " ")
@@ -300,11 +209,11 @@ awk -F '\t' -v causes="$CAUSES" -v issues="$numbers" '
     printf "\n"
     for (i = 1; i <= ni; i++) {
       n = is[i]
-      printf "| #%s | %d | %d | %d | %d |", n, v[n, "K"], v[n, "F"], v[n, "A"], v[n, "E"]
+      printf "| #%s | %d | %d | %d | %d |", n, v[n, "criteria"], v[n, "fail"], v[n, "amendments"], v[n, "escalations"]
       for (j = 1; j <= nc; j++) printf " %d |", v[n, c[j]]
       printf "\n"
     }
-    printf "| Total | %d | %d | %d | %d |", t["K"], t["F"], t["A"], t["E"]
+    printf "| Total | %d | %d | %d | %d |", t["criteria"], t["fail"], t["amendments"], t["escalations"]
     for (j = 1; j <= nc; j++) printf " %d |", t[c[j]]
     printf "\n"
   }' <<<"$facts"
@@ -315,52 +224,15 @@ if [ -n "$repeated" ]; then
     echo "- \`$cause\` came up in $list${num:+: queue issue $num}."
   done <<<"$repeated"
 fi
-awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "H" {
+awk -F '\t' -v shared="$SHARED_CAUSES" '$1 == "history" {
     if (!(($3, $2) in seen)) { seen[$3, $2] = 1; k[$3]++; ms[$3] = ms[$3] (k[$3] > 1 ? ", " : "") $2 }
     if (!(($3, $4) in linked)) { linked[$3, $4] = 1; urls[$3] = urls[$3] (urls[$3] == "" ? "" : ", ") $4 } }
   END { n = split(shared, c, " ")
     for (i = 1; i <= n; i++) if (k[c[i]] > 1) lines = lines "- " c[i] ": milestones " ms[c[i]] ": " urls[c[i]] "\n"
     if (lines != "") printf "\n%s", lines }' <<<"$history"
-echo
-echo "Escalations: $(grep -c . <<<"$escalations")"
-if [ -n "$escalations" ]; then echo; printf '%s\n' "$escalations"; fi
-echo
-NAMES="$names" awk -F '\t' '
-  BEGIN { k = split(ENVIRON["NAMES"], w, "\n"); for (j = 1; j <= k; j++) if (w[j] != "") known[w[j]] = 1 }
-  $1 == "P" && ($3 in known) { c[$3]++; t++ }
-  $1 == "S" { s++ }
-  END {
-    print "| Principle | Citations |"
-    print "|---|---|"
-    for (j = 1; j <= k; j++) if (w[j] != "") printf "| %s | %d |\n", w[j], c[w[j]]
-    printf "| Total | %d |\n", t
-    print ""
-    printf "Escalations that a principle would have settled: %d\n", s
-  }' <<<"$facts"
-echo
-echo "Decisions that no principle covers: $(grep -c . <<<"$decisions")"
-if [ -n "$decisions" ]; then
-  echo
-  printf '%s\n' "$decisions"
-  if [ -n "$decisions_queue" ]; then echo; echo "Queue issue $decisions_queue quotes them."; fi
-fi
-
-narrowed="$(narrowed_lines "$numbers")" || exit 2
-echo
-echo "Narrowed criteria: $(grep -c . <<<"$narrowed")"
-if [ -n "$narrowed" ]; then
-  echo
-  awk -F '\t' '{ print "- #" $1 ": " $4 " (" $5 ")" }' <<<"$narrowed"
-fi
-
-echo
-awk -F '\t' 'NF { n[$4]++; if ($5 == "no") missed[$4]++ }
-  END { printf "Verifier escapes: %d (pass: %d, %d not noted. human: %d, %d not noted)\n",
-    n["pass"] + n["human"], n["pass"], missed["pass"], n["human"], missed["human"] }' <<<"$escapes"
-if [ -n "$escapes" ]; then
-  echo
-  awk -F '\t' '{ print "- #" $1 ": PR #" $3 ", verdict " $4 ", " ($5 == "no" ? "not noted" : "noted") ", breaks #" $6 " (" $7 ")" }' \
-    <<<"$escapes"
-fi
-
+bash "$here/escalations-part.sh" list <<<"$facts"
+NAMES="$names" bash "$here/principles-part.sh" table <<<"$facts"
+bash "$here/escalations-part.sh" uncovered "$decisions_queue" <<<"$facts"
+bash "$here/narrowed-part.sh" "$numbers" || exit 2
+printf '%s\n' "$escapes"
 bash "$here/usage-part.sh" "$numbers" <<<"$facts"

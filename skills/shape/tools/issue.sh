@@ -31,7 +31,8 @@ usage: issue.sh new [--milestone <number>] --risk <low|high> [--type bug] [--no-
 EOF
   exit 1
 }
-source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/check-input.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/github-write.sh"
 start_checks
 
 # check_risk <risk>: refuse unless it is low or high.

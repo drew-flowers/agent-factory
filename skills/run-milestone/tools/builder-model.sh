@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # builder-model.sh <N>: print one line, the model of the next builder of issue <N> that run-milestone starts.
-# The fail verdicts of issue <N> are the lines that start with "factory-verdict: fail " in the comments of its PRs,
+# The fail verdicts of issue <N> are the "factory-verdict: fail" lines in the comments of its PRs,
 # open or closed: the PRs from a branch issue-<N>-<slug>.
 #   - Fewer than two fail verdicts: FACTORY_BUILDER_MODEL as it is, or sonnet when that is unset or empty.
 #   - Two fail verdicts or more: session. run-milestone then gives the builder no model of its own, so it runs on the
@@ -15,11 +15,11 @@ N="${1:-}"
 [ $# = 1 ] && [[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "usage: builder-model.sh <issue number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 
-prs="$(get "$R/pulls?state=all&per_page=100" ".[] | select(.head.ref | startswith(\"issue-$N-\")) | .number")" || exit 2
+pulls="$(pull_heads)" || exit 2
 fails=0
-for pr in $prs; do
-  lines="$(get "$R/issues/$pr/comments?per_page=100" '.[].body // ""')" || exit 2
-  k="$(printf '%s\n' "$lines" | tr -d '\r' | grep -c '^factory-verdict: fail ')"
-  fails=$((fails + k))
+for pr in $(issue_prs "$N" <<<"$pulls"); do
+  lines="$(get "$R/issues/$pr/comments?per_page=100" "$(fail_verdict_def)"'.[] | (.body // "") | split("\n")[]
+    | sub("\r$"; "") | select(is_fail_verdict)')" || exit 2
+  fails=$((fails + $(grep -c . <<<"$lines")))
 done
 if [ "$fails" -ge 2 ]; then echo session; else echo "${FACTORY_BUILDER_MODEL:-sonnet}"; fi

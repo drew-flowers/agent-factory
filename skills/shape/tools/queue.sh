@@ -22,15 +22,16 @@
 # Runs on macOS's bash 3.2.
 set -u
 usage() {
-  cat >&2 <<'EOF'
-usage: queue.sh new --source <run|probe|reading|owner> [--] <title>   (the body on standard input)
+  cat >&2 <<EOF
+usage: queue.sh new --source <$QUEUE_SOURCES> [--] <title>   (the body on standard input)
        queue.sh list
        queue.sh update <issue number>   (the body on standard input)
        queue.sh close <issue number>
 EOF
   exit 1
 }
-source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/check-input.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/github-write.sh"
 start_checks
 
 # require_queue <N>: refuse unless issue N is open and has the queue's label, and isn't a PR.
@@ -56,13 +57,11 @@ case "$cmd" in
     done
     args+=("$@")
     [ "${#args[@]}" = 1 ] || usage
-    case "$src" in run | probe | reading | owner) ;; *) refuse "--source must be run, probe, reading or owner" ;; esac
+    [[ "$src" =~ ^($QUEUE_SOURCES)$ ]] || refuse "--source must be run, probe, reading or owner"
     check_title "${args[0]}"
     read_body
-    if [ -s "$TMP/body" ] && [ "$(tail -c 1 "$TMP/body" | od -An -tx1 | tr -d ' ')" != 0a ]; then echo >> "$TMP/body"; fi
-    echo "factory-source: $src" >> "$TMP/body"
     ensure_label "$QUEUE_LABEL"
-    post_queue_issue "${args[0]}" < "$TMP/body" || exit 2
+    post_queue_issue "${args[0]}" "$src" < "$TMP/body" || exit 2
     ;;
   list)
     [ $# = 0 ] || usage
@@ -70,7 +69,7 @@ case "$cmd" in
       | select((.pull_request | not) and any(.labels[]?; .name == "'"$QUEUE_LABEL"'"))
       | ((.body // "") | split("\n") | map(sub("\r$"; "")) | map(select(startswith("factory-source: "))) | last // ""
          | sub("^factory-source: "; "")) as $s
-      | "\(.number)\t\(.title | gsub("[[:cntrl:]]"; " "))\t\(if $s | test("^(run|probe|reading|owner)$") then $s else "unknown" end)"' \
+      | "\(.number)\t\(.title | gsub("[[:cntrl:]]"; " "))\t\(if $s | test("^('"$QUEUE_SOURCES"')$") then $s else "unknown" end)"' \
       || exit 2
     ;;
   update | close)

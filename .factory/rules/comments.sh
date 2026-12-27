@@ -22,6 +22,8 @@ files=(
   .github/workflows/factory-lock.yml
   .github/workflows/plugin-version.yml
   skills/audit/tools/audit.sh
+  skills/audit/tools/changed_text.py
+  skills/audit/tools/reading.py
   skills/check-criteria/tools/build-branch.sh
   skills/lab/templates/gitignore
   skills/lab/tools/check-model.sh
@@ -30,12 +32,17 @@ files=(
   skills/lab/tools/setup.sh
   skills/run-milestone/tools/builder-model.sh
   skills/run-milestone/tools/counts.sh
+  skills/run-milestone/tools/escalations-part.sh
+  skills/run-milestone/tools/escapes-part.sh
   skills/run-milestone/tools/file-counts.sh
   skills/run-milestone/tools/github-read.sh
+  skills/run-milestone/tools/narrowed-part.sh
   skills/run-milestone/tools/pick-batch.sh
+  skills/run-milestone/tools/principles-part.sh
   skills/run-milestone/tools/usage-part.sh
   skills/run-milestone/tools/usage.sh
-  skills/shape/tools/gh-lib.sh
+  skills/shape/tools/check-input.sh
+  skills/shape/tools/github-write.sh
   skills/shape/tools/issue.sh
   skills/shape/tools/labels.sh
   skills/shape/tools/milestone.sh
@@ -52,6 +59,7 @@ files=(
   skills/shape/templates/source-files.sh
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
+  skills/verify-pr/tools/base-check.sh
   skills/verify-pr/tools/review.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh

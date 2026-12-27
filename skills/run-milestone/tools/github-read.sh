@@ -1,6 +1,7 @@
 # shellcheck shell=bash
-# How a script reads from GitHub. counts.sh, pick-batch.sh, builder-model.sh and ../../shape/tools/gh-lib.sh source
-# this file. It sets SELF, the name of the script that sources it, for that script's messages. Runs on macOS's bash 3.2.
+# How a script reads from GitHub. counts.sh and its parts, pick-batch.sh, builder-model.sh,
+# ../../work-issue/tools/decision.sh and ../../shape/tools/github-write.sh source this file. It sets SELF, the name of
+# the script that sources it, for that script's messages. Runs on macOS's bash 3.2.
 SELF="$(basename "$0")"
 
 # get <path> <jq>: every page of GET <path>, through <jq>. On failure, it names the call, and returns 2.
@@ -24,4 +25,22 @@ section_def() {
       elif .in then .out += [$l]
       else . end)
   | .out; '
+}
+
+# pull_heads: print "<number> <head branch>" for each PR, open or closed. On a failed call, it returns 2.
+pull_heads() { get "repos/{owner}/{repo}/pulls?state=all&per_page=100" '.[] | "\(.number) \(.head.ref)"'; }
+
+# issue_prs <issue>: from the lines of pull_heads on standard input, print the number of each PR of the issue's
+# branch: a PR from a branch issue-<issue>-<slug>.
+issue_prs() { awk -v b="issue-$1-" 'index($2, b) == 1 {print $1}'; }
+
+# fail_verdict_def: print the jq function is_fail_verdict, for the front of a jq program. It reads one line of a
+# comment, without its CR, and says whether it is the line of a fail verdict.
+fail_verdict_def() { printf '%s' 'def is_fail_verdict: test("^factory-verdict: fail( |$)"); '; }
+
+# comment_kind_def: print the jq functions is_escalation and is_decision, for the front of a jq program. Each reads a
+# comment's body, or null, and says whether the comment is one. The mark must be its first bytes.
+comment_kind_def() {
+  printf '%s' 'def is_escalation: (. // "") | startswith("factory-escalation:");
+    def is_decision: (. // "") | startswith("factory-decision:"); '
 }

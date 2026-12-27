@@ -2,6 +2,8 @@
 # Show that a bug was real: run the tests of a PR's issue on the commit of <base> that the PR started from. Run it
 # in a checkout of the PR's head.
 # The issue's tests are the test files that the PR adds or changes, as origin's newest lock of the issue holds them.
+# Only a lock tag on origin counts. With no such test file, it runs no check, because the check would then run every
+# test, or none.
 # Each other file in ACCEPTANCE_DIR that the PR or that lock adds or changes, such as a helper, is taken from the
 # lock too. Every other file is the base's. The run uses the check of the checkout that the script runs in, with
 # FACTORY_ONLY_TESTS naming those tests, so a check that doesn't read it runs every test. The checkout stays as it
@@ -39,8 +41,6 @@ heads="$(git ls-remote --heads origin)" || refuse "can't read origin"
   || refuse "the base '$base' isn't a branch on origin"
 git fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" || refuse "can't read origin's branch $base"
 
-# Only a lock tag on origin counts, so read origin's tags into refs of our own. The fetch replaces what an earlier
-# fetch left there.
 locks=refs/factory/locks
 git fetch -q --no-tags --prune --refmap= origin "+refs/tags/acceptance/*:$locks/acceptance/*" \
   || refuse "can't read origin's lock tags"
@@ -78,7 +78,6 @@ while IFS= read -r -d '' f; do
   fi
   tests="$tests$f"$'\n'
 done < <(acceptance_files "$start" HEAD)
-# With no test to name, the check would run every test, or none.
 [ -n "$tests" ] || refuse "the PR adds or changes no test file that $lock holds"
 while IFS= read -r -d '' f; do
   ! in_lock "$f" || files+=(":(literal)$f")

@@ -94,7 +94,7 @@ for _ in 1 2 3 4 5; do
   [ "$(git rev-parse "refs/factory/pr-$PR")" = "$head" ] && break
   sleep "${FACTORY_GATE_RETRY_WAIT:-3}"; fetch_head
 done
-fail=(); human=(); nolock=""; refactor=""; owner_only=""
+fail=(); human=(); kind=locked; held=""; owner_only=""
 add_refusal() { fail+=("$1"); }
 add_owner_reason() { human+=("$1"); }
 n=""; [[ "$branch" =~ ^issue-([0-9]+) ]] && n="${BASH_REMATCH[1]}"
@@ -148,39 +148,24 @@ issue_body() { gh api "$R/issues/$n" --jq '.body // ""' || { echo "can't read th
 # in_acceptance <path>: whether the path is in ACCEPTANCE_DIR.
 in_acceptance() { case "$1" in "${ACCEPTANCE_DIR%/}"/*) ;; *) return 1 ;; esac; }
 
-# refactor_tests: judge what the PR of a refactor does to ACCEPTANCE_DIR. Each file there that it adds, changes or
-# removes, and each path that it moves a file from or to, must be a named test of the issue, or the gate refuses. A
-# change to a named test goes to the owner, into a milestone branch too.
-refactor_tests() {
-  local body named=() line status from to path p hit changed=""
-  body="$(issue_body)" || exit 1
-  while IFS= read -r line; do named+=("$line"); done < <(named_tests <<<"$body")
-  while IFS= read -r -d '' status && IFS= read -r -d '' from; do
-    to="$from"
-    case "$status" in R*) IFS= read -r -d '' to ;; esac
-    in_acceptance "$from" || in_acceptance "$to" || continue
-    for path in "$from" "$to"; do
-      [ "$path" = "$from" ] || in_acceptance "$path" || continue
-      hit=""
-      for p in ${named[@]+"${named[@]}"}; do [ "$p" != "$path" ] || hit=1; done
-      if [ -z "$hit" ]; then
-        add_refusal "issue #$n is a refactor, and its ## Locked tests doesn't name a file that its PR changes in ACCEPTANCE_DIR or moves there: $path"
-      elif [[ " $changed" != *" $path "* ]]; then
-        changed="$changed$path "
-      fi
-      [ "$from" != "$to" ] || break
-    done
-  done < <(git diff -M --name-status -z "origin/$base...$head")
-  [ -z "$changed" ] \
-    || { add_owner_reason "issue #$n is a refactor that changes a locked test: ${changed% }"; owner_only=1; }
-}
-
-# without_lock: for an issue with no lock tag on origin, set nolock or refactor, as its labels say. Reads $labels.
+# without_lock: for an issue with no lock tag on origin, set kind, the kind of the issue, as its labels say: prose or
+# refactor. Without such a label, it stays locked. Reads $labels.
 without_lock() {
-  if grep -qx 'factory:no-lock' <<<"$labels"; then nolock=1
-  elif grep -qx 'factory:refactor' <<<"$labels"; then refactor=1
+  if grep -qx 'factory:no-lock' <<<"$labels"; then kind=prose
+  elif grep -qx 'factory:refactor' <<<"$labels"; then kind=refactor
   fi
 }
+
+# owner_reason_<kind>: the reason that an issue of the kind sends its PR to the owner, when the kind gives one.
+owner_reason_locked() { :; }
+owner_reason_prose() { add_owner_reason "issue #$n has no locked tests"; }
+owner_reason_refactor() { add_owner_reason "issue #$n is a refactor with no lock of its own"; }
+
+# tests_due_<kind>: whether the check's results must hold a pass for each test in $held, the kind's list. Reads
+# $passed and $results. A refactor's tests must pass also when the check failed or wrote no results.
+tests_due_locked() { [ -n "$passed" ] && [ -s "$results" ]; }
+tests_due_prose() { return 1; }
+tests_due_refactor() { return 0; }
 
 # owner_rules: ask for each rule that sends a PR to the owner, or into a milestone branch flags it. Reads $labels.
 # A risk:high issue: a reason for each line of its "## Risk" section, or one that says it names no reason. It gets no
@@ -191,7 +176,7 @@ without_lock() {
 # tool. An empty SUPPRESSIONS turns the rule off.
 # Markdown outside DOCS_DIR and EVALS_DIR: .md files that the PR adds, so a file it moves counts under its new path.
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
-# An issue with no lock: reads $nolock. A refactor with no lock of its own: reads $refactor.
+# The kind of the issue: owner_reason_<kind> gives its reason. Reads $kind.
 # A regex setting that grep -E can't read: PROTECTED or SUPPRESSIONS, when it isn't empty.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f s rc body reasons line
@@ -212,8 +197,7 @@ owner_rules() {
     else
       grep -qx 'risk:low' <<<"$labels" || add_owner_reason "issue #$n isn't risk:low"
     fi
-    [ -z "$nolock" ] || add_owner_reason "issue #$n has no locked tests"
-    [ -z "$refactor" ] || add_owner_reason "issue #$n is a refactor with no lock of its own"
+    "owner_reason_$kind"
   fi
   DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
   while IFS= read -r -d '' f; do
@@ -338,7 +322,7 @@ judge_shape() {
 # read_locks: read origin's lock tags of issue $n. Sets locks, the prefix of the gate's refs for them, which the exit
 # of the script deletes; tag, the first lock's name; base_lock, its ref, or nothing; amends, the amendments' names,
 # oldest first; newest, the name of the newest lock, or "none"; and known, each name that a verdict can give, or
-# nothing for an issue with no lock. For an issue with no lock tag, it sets nolock or refactor, as without_lock does.
+# nothing for an issue with no lock. For an issue with no lock tag, it sets kind, as without_lock does.
 read_locks() {
   local run
   run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
@@ -354,35 +338,24 @@ read_locks() {
   known="none"$'\n'"$tag"$'\n'"$amends"
   if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null; then
     without_lock
-    [ -z "$nolock$refactor" ] || { newest=none; known=""; }
+    [ "$kind" = locked ] || { newest=none; known=""; }
   fi
 }
 
-# judge_lock: judge the PR against the lock of issue $n, as read_locks sets it, or against the rules of an issue with
-# no lock. Sets held, the files of locked tests that the check must pass.
+# judge_lock: judge the PR against the lock of issue $n, as read_locks sets it, or against the rules of its kind.
 judge_lock() {
-  notcommit=""
+  local t notcommit=""
   for t in $tag $amends; do
     if git rev-parse -q --verify "$locks/$t" >/dev/null && ! git rev-parse -q --verify "$locks/$t^{commit}" >/dev/null 2>&1
     then add_refusal "lock tag $t on origin isn't a commit"; notcommit=1
     fi
   done
-  if [ -n "$notcommit" ]; then :
-  elif [ -n "$nolock" ]; then
-    accept=""; other=""
-    while IFS= read -r -d '' f; do
-      if in_acceptance "$f"; then accept="$accept$f "
-      else case "$f" in *.md | "${EVALS_DIR%/}"/*) ;; *) other="$other$f " ;; esac
-      fi
-    done < <(git diff --no-renames --name-only -z "origin/$base...$head")
-    [ -z "$accept" ] \
-      || add_refusal "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
-    [ -z "$other" ] \
-      || add_refusal "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
-  elif [ -n "$refactor" ]; then
-    refactor_tests
-    held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | LC_ALL=C tr '\000' '\n')"
-  elif [ -z "$base_lock" ]; then
+  [ -n "$notcommit" ] || "judge_$kind"
+}
+
+# judge_locked: judge the PR against the lock. Sets held, the files of locked tests that the check must pass.
+judge_locked() {
+  if [ -z "$base_lock" ]; then
     add_refusal "no acceptance tests locked ($tag is missing)"
   else
     refs="$base_lock"; for a in $amends; do refs="$refs $(lockref "$a")"; done
@@ -411,6 +384,49 @@ judge_lock() {
       [ -z "$f" ] || grep -qxF "$f" <<<"$locked" || add_refusal "changes an acceptance test it doesn't own: $f"
     done <<<"$(git -c core.quotePath=false diff --name-only "origin/$base...$head" -- "$ACCEPTANCE_DIR")"
   fi
+}
+
+# judge_prose: judge the PR of an issue with no lock, which changes only prose. It has no test that must pass.
+judge_prose() {
+  local f accept="" other=""
+  while IFS= read -r -d '' f; do
+    if in_acceptance "$f"; then accept="$accept$f "
+    else case "$f" in *.md | "${EVALS_DIR%/}"/*) ;; *) other="$other$f " ;; esac
+    fi
+  done < <(git diff --no-renames --name-only -z "origin/$base...$head")
+  [ -z "$accept" ] \
+    || add_refusal "issue #$n has no locked tests, so its PR can't change files in ACCEPTANCE_DIR ($ACCEPTANCE_DIR): ${accept% }"
+  [ -z "$other" ] \
+    || add_refusal "issue #$n needs locked tests: its PR changes files that aren't Markdown or in EVALS_DIR ($EVALS_DIR): ${other% }"
+}
+
+# judge_refactor: judge what the PR of a refactor does to ACCEPTANCE_DIR. Each file there that it adds, changes or
+# removes, and each path that it moves a file from or to, must be a named test of the issue, or the gate refuses. A
+# change to a named test goes to the owner, into a milestone branch too. Sets held, each file in ACCEPTANCE_DIR at the
+# head, which the check must pass.
+judge_refactor() {
+  local body named=() line status from to path p hit changed=""
+  body="$(issue_body)" || exit 1
+  while IFS= read -r line; do named+=("$line"); done < <(named_tests <<<"$body")
+  while IFS= read -r -d '' status && IFS= read -r -d '' from; do
+    to="$from"
+    case "$status" in R*) IFS= read -r -d '' to ;; esac
+    in_acceptance "$from" || in_acceptance "$to" || continue
+    for path in "$from" "$to"; do
+      [ "$path" = "$from" ] || in_acceptance "$path" || continue
+      hit=""
+      for p in ${named[@]+"${named[@]}"}; do [ "$p" != "$path" ] || hit=1; done
+      if [ -z "$hit" ]; then
+        add_refusal "issue #$n is a refactor, and its ## Locked tests doesn't name a file that its PR changes in ACCEPTANCE_DIR or moves there: $path"
+      elif [[ " $changed" != *" $path "* ]]; then
+        changed="$changed$path "
+      fi
+      [ "$from" != "$to" ] || break
+    done
+  done < <(git diff -M --name-status -z "origin/$base...$head")
+  [ -z "$changed" ] \
+    || { add_owner_reason "issue #$n is a refactor that changes a locked test: ${changed% }"; owner_only=1; }
+  held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | LC_ALL=C tr '\000' '\n')"
 }
 
 # judge_verdict: judge the verdict on the PR's head, against the locks that read_locks found.
@@ -512,7 +528,7 @@ if [ ${#fail[@]} -eq 0 ]; then
   else
     add_refusal "check failed on a clean checkout"; tail -12 "$script.log"; passed=""
   fi
-  if [ -n "$refactor" ] || { [ -n "$passed" ] && [ -s "$results" ]; }; then
+  if "tests_due_$kind"; then
     [ -e "$results" ] || : > "$results"
     LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
     while IFS= read -r f; do
@@ -523,7 +539,7 @@ if [ ${#fail[@]} -eq 0 ]; then
       if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then add_refusal "locked test didn't pass: $f"
       elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then add_refusal "locked test didn't run: $f"
       fi
-    done <<<"${held:-}"
+    done <<<"$held"
   fi
   git worktree remove --force "$tmp"; rm -rf "$script" "$script.log" "$rdir"
 fi
