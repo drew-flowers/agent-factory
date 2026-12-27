@@ -89,7 +89,7 @@ for n in $(awk -F '\t' '$1 == "I" && $3 == 1 {print $2}' <<<"$facts"); do
   s="$(status "$n")" || exit 2
   if [ "$s" = decided ]; then
     e="$(get "$R/issues/$n/comments?per_page=100" \
-      '.[] | select((.body // "") | startswith("factory-escalation:")) | .id')" || exit 2
+      "$(comment_kind_def)"'.[] | select(.body | is_escalation) | .id')" || exit 2
     e="${e##*$'\n'}"
     pr="$(get "$R/pulls?head={owner}:decision-$n-$e&base=milestone-$M&state=all&per_page=100" \
       '.[] | "\(.number) \(if .merged_at != null then "merged" elif .state == "open" then "open" else "closed" end)"')" \

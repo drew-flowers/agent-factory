@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The factory's labels on GitHub. setup.sh and gh-lib.sh source this file. Runs on macOS's bash 3.2.
+# The factory's labels on GitHub. setup.sh and github-write.sh source this file. Runs on macOS's bash 3.2.
 
 # setup_labels: print the name of each label that setup.sh creates, one a line. It leaves out factory:light, which
 # issue.sh creates on its first use.
@@ -26,4 +26,11 @@ label_style() {
     risk:high) echo "B60205 Always needs the owner" ;;
     *) return 1 ;;
   esac
+}
+
+# create_label <name>: create the label on GitHub, with its colour and description. Returns gh's exit status.
+create_label() {
+  local color description
+  read -r color description <<<"$(label_style "$1")"
+  gh api -X POST "repos/{owner}/{repo}/labels" -f name="$1" -f color="$color" -f description="$description"
 }

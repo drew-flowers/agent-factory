@@ -10,14 +10,15 @@
 #   exit 2  it couldn't read the issue's comments or an author's permission from GitHub
 # Run it in the repo's clone.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../run-milestone/tools/github-read.sh"
 N="${1:?usage: decision.sh <issue>}"
 [[ "$N" =~ ^[0-9]+$ ]] || { echo "decision.sh: not an issue number: $N" >&2; exit 2; }
 R="repos/{owner}/{repo}"
 err="$(mktemp)" || exit 2
 trap 'rm -f "$err"' EXIT
-marks="$(gh api --paginate "$R/issues/$N/comments?per_page=100" --jq '.[]
-  | if (.body // "") | startswith("factory-escalation:") then "e"
-    elif (.body // "") | startswith("factory-decision:") then "d \(.id) \(.user.login // "")"
+marks="$(gh api --paginate "$R/issues/$N/comments?per_page=100" --jq "$(comment_kind_def)"'.[]
+  | if .body | is_escalation then "e"
+    elif .body | is_decision then "d \(.id) \(.user.login // "")"
     else empty end')" || { echo "decision.sh: can't read the comments on #$N" >&2; exit 2; }
 after="$(awk '$1 == "e" {seen = 1; n = 0; next} seen && $1 == "d" {d[++n] = $2 " " $3}
   END {for (i = n; i >= 1; i--) print d[i]}' <<<"$marks")"

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # usage-part.sh <issue numbers>: print the part "### Usage" of counts.sh's section, after a blank line, from the facts
 # on standard input, as counts.sh collects them. <issue numbers> is the milestone's, lowest first, with a space after
-# each. The dollars are at the list prices in ../prices, beside this script. With no "V" fact, which marks a
+# each. The dollars are at the list prices in ../prices, beside this script. With no "usage-comment" fact, which marks a
 # "factory-usage:" comment, it prints nothing. counts.sh's header says what the part holds. Runs on macOS's bash 3.2.
 set -u
 numbers="$1"
 list="$(cd "$(dirname "$0")/.." && pwd)/prices"
 facts="$(cat)"
-grep -q '^V' <<<"$facts" || exit 0
+grep -q '^usage-comment' <<<"$facts" || exit 0
 prices=""
 if [ -r "$list" ]; then
   prices="$(awk '{ sub(/\r$/, ""); n = split($0, f, " ") }
-    n == 2 && f[1] == "date:" && f[2] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ { print "D\t" f[2] }
+    n == 2 && f[1] == "date:" && f[2] ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ { print "price-date\t" f[2] }
     n == 5 && f[2] ~ /^input=[0-9]+(\.[0-9]+)?$/ && f[3] ~ /^cache_write=[0-9]+(\.[0-9]+)?$/ \
       && f[4] ~ /^cache_read=[0-9]+(\.[0-9]+)?$/ && f[5] ~ /^output=[0-9]+(\.[0-9]+)?$/ {
-        print "M\t" f[1] "\t" substr(f[2], 7) "\t" substr(f[3], 13) "\t" substr(f[4], 12) "\t" substr(f[5], 8) }' \
+        print "price\t" f[1] "\t" substr(f[2], 7) "\t" substr(f[3], 13) "\t" substr(f[4], 12) "\t" substr(f[5], 8) }' \
     "$list")"
 fi
 echo
@@ -44,10 +44,10 @@ awk -F '\t' -v issues="$numbers" '
     return out
   }
   function dollars() { return (unlisted ? "at least " : "") sprintf("$%.2f", sum) }
-  $1 == "D" { date = $2 }
-  $1 == "M" { pin[$2] = $3; pcw[$2] = $4; pcr[$2] = $5; pout[$2] = $6 }
-  $1 == "F" { fails[$2] += $3; tf += $3 }
-  $1 == "U" {
+  $1 == "price-date" { date = $2 }
+  $1 == "price" { pin[$2] = $3; pcw[$2] = $4; pcr[$2] = $5; pout[$2] = $6 }
+  $1 == "fail" { fails[$2] += $3; tf += $3 }
+  $1 == "usage" {
     n = split($3, f, " ")
     if (n == 3 && f[2] == "usage:" && f[3] == "unknown") { if (f[1] != "coordination") partial[$2]++; next }
     if (n != 6 || f[1] !~ /^[A-Za-z][A-Za-z0-9_-]*$/ || f[3] !~ /^input=/ || f[4] !~ /^cache_write=/ \
