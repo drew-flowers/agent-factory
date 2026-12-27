@@ -53,7 +53,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
      ```
 
      Move each such issue `<N>` to this milestone with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <M>`. Its PR is the newest PR from a branch `issue-<N>-...`. Set the base of an open PR to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`. Then `git fetch origin`, and `git merge-tree --write-tree origin/milestone-<M> origin/<head branch>` exits 1 when the PR conflicts with its new base. When the PR is closed or conflicts, close the PR and the issue with no merge, with the commands of [A refactor issue that waits](#a-refactor-issue-that-waits). Each of its findings keeps its state in [the design record](#the-design-record).
-   - **The owner's answers.** Before this run uses [the design record](#the-design-record), read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](#the-owners-answers) says. Then close each waiting issue whose findings are all left on purpose, as [A refactor issue that waits](#a-refactor-issue-that-waits) says.
+   - **The owner's answers.** Before this run uses [the design record](#the-design-record), read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](#the-owners-answers) says. Then close each waiting issue whose findings are all left on purpose, as [A refactor issue that waits](#a-refactor-issue-that-waits) says. Then take each finding that is left on purpose out of the issues that no builder started, as [An issue that no builder started](#an-issue-that-no-builder-started) says.
    - **A round that isn't complete.** When the line `last-review:` of [the design record](#the-design-record) on `origin/milestone-<M>` ends with `round not complete`, an earlier run stopped before it created every issue of the round. Create the others as [The fix round](#the-fix-round) says, and start no review. When this creates an issue, post the usage as step 4 says, and end the run.
 
 2. **Pick the batch.** Run `bash ${CLAUDE_SKILL_DIR}/tools/pick-batch.sh <M>` in the clone. It prints one line for each open issue of the milestone, and the line says what this run does with the issue. When it exits 0 and writes a line on standard error, tell the owner what the line says.
@@ -175,7 +175,7 @@ last-answer: 2026-01-31T09:00:00Z
 - `last-answer:` gives the time of the newest of [the owner's answers](#the-owners-answers) that a skill applied. A record with no such line has had no answer applied.
 - Each finding has a heading with its number. A finding with several places gives each one. A finding that no round left unfixed has `- Not fixed:` with nothing after it.
 
-**Change the record** on `milestone-<M>`: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then edit the file, commit it and push. When the merge conflicts, abort it, notify the owner and end the loop. Create the file when there is none, with `next-number: 1`. Commit and push each change of the record.
+**Change the record** on `milestone-<M>`: `git switch milestone-<M> && git pull && git merge origin/<trunk>`, then edit the file, commit it and push. When the merge conflicts, abort it, notify the owner and end the loop. Create the file when there is none, with `next-number: 1`. Commit and push each change of the record. The changes after a design review, items 1 to 3 of [The design review](#the-design-review), are one change, with one commit and one push.
 
 **Add a finding** as open. Two entries for one fault are one finding: when the record holds the fault, add no second entry. A fault that the code of `milestone-<M>` no longer holds is fixed, so add none for it. These are the sources of a finding, besides the report of the design review:
 
@@ -215,7 +215,7 @@ The design review is due when all of these hold:
 
 Merge the trunk into the branch and push, as **Change the record** says, so that the review reads the newest record. Then start a fresh subagent, with no model of its own, so it runs on the session's model. Its brief tells it to invoke `review-design <M>` and to report the output of the skill unchanged. A report starts with a line `design-review: <number of findings>`. When the subagent gives no report, do this once more with a new subagent.
 
-Then change the record, before you create any issue:
+Then change the record, before you create any issue. Items 1 to 3 are one commit and one push, so the record never holds the findings of a review without the `last-review:` line of that review:
 
 1. **With a report:**
    - Add each finding of the report that has no `Record:` line. Give the new findings their numbers in the order of the report.
@@ -279,6 +279,13 @@ The design review chose these changes. The owner approved none of them.
 When each issue is created, or there is none to create, take `, round not complete` off the line `last-review:`.
 
 After a review, when the round has no issue, go on to [Finish the milestone](#finish-the-milestone) at once, in this run. When it has an issue, post the usage as step 4 of [Each run](#each-run) says, and end the run without finishing the milestone. The next run builds the issues as any other issue.
+
+### An issue that no builder started
+
+A builder started an issue when the issue has the label `factory:in-progress` or `factory:review`, or when `git branch -r --list 'origin/issue-<N>-*'` prints a branch. After you apply [the owner's answers](#the-owners-answers), and before you give an issue of a fix round to a builder, read each open issue of a fix round in this milestone that no builder started. When its `## Findings` section numbers a finding that is left on purpose in the record, ask the owner nothing, and act on the one case that holds:
+
+- **Other findings stay.** Remove the finding and its criterion from the issue's body. `## Locked tests` and `## Docs` then name what the findings that stay need, as [The fix round](#the-fix-round) says. Write the whole body to a file, and replace the issue's body with it: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh edit <N> --risk high < <file>`.
+- **No finding stays.** Close the issue with no merge: `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed -f state_reason=not_planned`.
 
 ### A refactor issue that waits
 
