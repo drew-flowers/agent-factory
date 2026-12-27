@@ -69,6 +69,7 @@ See [ADR 0098](../adrs/0098-bugs-in-one-milestone.md).
 ### The docs
 
 - `docs/specs` holds one spec for each area of the product, as it will be once the open milestone merges. A change edits the spec in place. A spec can have a model beside it, in a `.tla` and a `.cfg` file. See [model checks](model-checks.md).
+- Each rule is in one spec. Another spec links that place, and states no part of the rule. See [ADR 0106](../adrs/0106-state-each-rule-in-one-place.md).
 - `docs/adrs` holds one ADR for each decision. After an ADR merges, only its status changes.
 - `docs/README.md` indexes the specs, the ADRs and the domain models, and defines [the terms](design.md#terms). Readers read the index, then only the files the work needs.
 - `docs/roadmap.md` holds the milestones already placed, in order.

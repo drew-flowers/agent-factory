@@ -126,6 +126,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0103. Check the structure in a fresh context before the build](adrs/0103-check-the-structure-before-the-build.md).
 - [0104. Plan the fix of a known design fault first](adrs/0104-plan-the-fix-of-a-known-fault-first.md).
 - [0105. Look back at the end of each milestone, and propose lessons](adrs/0105-a-retro-in-each-milestone.md).
+- [0106. State each rule in one place, and link it from the others](adrs/0106-state-each-rule-in-one-place.md).
 
 ## Code standards
 
