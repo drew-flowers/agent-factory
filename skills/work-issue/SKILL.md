@@ -21,7 +21,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:ready"
    ```
 
-   Before you write a test or code, run the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on the criteria of your issue. When a finding is one that no change within the issue fixes, such as a criterion that contradicts a spec, an ADR or another criterion, go to step 7 at once, and build nothing. Fix each other finding within the issue, as the issue's criteria allow.
+   Before you write a test or code, run the probes "Conflicting criteria", "Criteria against specs" and "Run the example" of `check-criteria` on the criteria of your issue. When a finding is one that no change within the issue fixes, such as a criterion that contradicts a spec, an ADR or another criterion, go to step 7 at once, and build nothing. Fix each other finding within the issue, as the issue's criteria allow. In [a refactor of the fix round](#a-refactor), a criterion that contradicts a spec, an ADR or another criterion doesn't send you to step 7. Leave out its design finding, as that section says, and give in its `factory-left-out:` line what the criterion contradicts, and where.
 
    An issue labelled `factory:no-lock` changes only prose, and has no locked tests: steps 2 to 4 don't apply. Follow [An issue with no lock](#an-issue-with-no-lock) instead.
 
@@ -39,7 +39,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
 
    For a `type:bug` issue, the tests must reproduce the reported symptom, using only what already exists on the base branch: no new functions, types or files the fix will add. The verifier runs them against the base branch, and a test that passes there, or doesn't build there, hasn't reproduced the bug.
 3. **Lock them:** `bash ${CLAUDE_SKILL_DIR}/tools/lock-tests.sh`. It locks the tests with the lock tag `acceptance/<N>`, which the factory-lock workflow creates. `lock-tests.sh` runs the check with the tests of the lock, and refuses while anything else fails, such as a linter. When the script refuses, it prints the refusal and exits 1. When the refusal names a fix and says to run `lock-tests.sh` again, make that fix and run it again. Each other refusal stops the work: go to step 7. If it warns that no tag came in time, run it again. If that run warns too, go to step 7. From here the issue's criteria can't change, so a locked test changes only by an amendment that item 1 of step 7 allows. When the code and a locked test disagree, and the test does what its criterion says, change the code.
-4. **Implement** what the criteria require, with the design that you would want to maintain. Before you write code, read each ADR that `## Code standards` of the docs index links. Follow the issue's `## Structure`. Both hold for a refactor too. When the code shows that another structure is better, build that one, within the criteria, and write a `factory-note:` line that says what differs and why (see [Problems you notice](#problems-you-notice)). The domain model is `## Domain model` of a spec. When the code shows that a line of the model is wrong, go to step 7, as for each line of a spec. When the code shows a thing that the model lacks, and no line of the model is wrong, write a `factory-note:` line that names the thing. For the code that you add or change, follow the principle skills `from-first-principles`, `solid-design`, `names-say-the-job`, `model-the-domain` and `domain-patterns`, in a refactor too. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Each test that you write here follows `name-the-mistake`, and asserts that its scene holds what the criterion names, as step 2 says. Commit as you go.
+4. **Implement** what the criteria require, with the design that you would want to maintain. Before you write code, read each ADR that `## Code standards` of the docs index links. Follow the issue's `## Structure`. Both hold for a refactor too. **The verifier fails a PR that adds a second copy of logic: the source has the first copy already, or the PR adds both.** Before you write code that works something out, search the source for code that already does, and use what you find. Step 7 of [`verify-pr`](../verify-pr/SKILL.md#workflow) says what a second copy is. When the code shows that another structure is better, build that one, within the criteria, and write a `factory-note:` line that says what differs and why (see [Problems you notice](#problems-you-notice)). The domain model is `## Domain model` of a spec. When the code shows that a line of the model is wrong, go to step 7, as for each line of a spec. When the code shows a thing that the model lacks, and no line of the model is wrong, write a `factory-note:` line that names the thing. For the code that you add or change, follow the principle skills `from-first-principles`, `solid-design`, `names-say-the-job`, `model-the-domain` and `domain-patterns`, in a refactor too. When the issue names a class, or its criteria give examples of one, build the class. Write one rule that covers each member, used in each place that takes a member of the class, such as each command that takes the value, and no branch for each example. The locked tests check the examples, but the user asked for the class. A later change also extends one rule more easily than a list of cases. The class is part of the issue. Build nothing that the issue and its class don't need. Outside `ACCEPTANCE_DIR`, add a lower-level test for each member of the class that the locked tests don't check. Each test that you write here follows `name-the-mistake`, and asserts that its scene holds what the criterion names, as step 2 says. Commit as you go. When the code is done, and before step 5, read your own diff once against each ADR that `## Code standards` of the docs index links, and fix each place in your diff that breaks one. Do this in a refactor too. When the section links no ADR, read nothing for this. For a standard that you can't keep within the issue, write one line in the PR body: `factory-note: code standard: <file>:<line>: "<quoted words of the standard>" (<path of the ADR>): <why it can't keep it>`.
 5. **Rebase, then run the whole check.** Rebase the branch first, so that it's current: `git fetch origin`, then `git rebase origin/<base>`. Then run `.factory/check.sh .`. After a failure, fix it, run the failed tests alone until they pass, and then run the whole check again. Go on only when the whole check passes.
 6. **Open and verify.** Before you push a fix for a fail verdict, a CI failure or a refusal of the gate, do step 5 again. Push, then open the PR:
 
@@ -49,7 +49,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/factory:in-progress"
    ```
 
-   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, and the `factory-note:` lines that [Problems you notice](#problems-you-notice) gives. Write no plan and no account of how you built it, so the verifier judges the result alone.
+   Keep the body to that line plus any notes for the owner, the `factory-principle:` lines from [Principles](#principles), the `factory-choice:` lines from step 7, the `factory-left-out:` lines from [A refactor](#a-refactor), the `factory-note:` lines that [Problems you notice](#problems-you-notice) gives, and the `factory-reuse:` line. A PR that adds logic, which is code of the source that works something out, has one line `factory-reuse: <what you reused, with its file>`, or `factory-reuse: the search found nothing`. It reports the search that step 4 asks for. A PR that adds no logic has no such line. Write no plan and no account of how you built it, so the verifier judges the result alone.
 
    Then wait for CI: `bash ${CLAUDE_SKILL_DIR}/tools/ci-wait.sh <PR>`.
    - **Exit 0:** CI passed, or there is none. Go on.
@@ -70,9 +70,9 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
    - `LAND: REFUSED`: read the reasons above it. Fix each reason that a change within the issue fixes. For each other reason, go to step 7.
 
-   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a `factory-note:` line, as [Problems you notice](#problems-you-notice) says.
+   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a `factory-note:` line, as [Problems you notice](#problems-you-notice) says. Write no `factory-note:` line for a finding below the heading `Copies for the fix round`.
 
-   **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. Push, wait for CI as above, and verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
+   **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. When you disagree with a finding of the cause `copy`, write the line `factory-note: copy: <both places>: <a change of a rule that would reach only one of them>` in the PR body, in place of a fix. The next verifier judges the line. Push, wait for CI as above, and verify again. When such lines are your whole answer to the verdict, there is nothing to push: verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
    - a finding comes back after you attacked its premise,
    - the fix needs a behaviour that a criterion's words don't give, as step 7 says, or
    - four rounds have failed, whatever the reason.
@@ -153,14 +153,21 @@ Then go on from step 5.
 
 ## A refactor
 
-A refactor is an issue labelled `factory:refactor` with no lock tag on origin (`git ls-remote origin "refs/tags/acceptance/<N>" "refs/tags/acceptance/<N>.*"` prints nothing). An issue with that label and a lock tag follows the rules of the lock. The criteria of a refactor are named changes. A named test is a path in backticks in the `## Locked tests` section of the issue's body.
+A refactor is an issue labelled `factory:refactor` with no lock tag on origin (`git ls-remote origin "refs/tags/acceptance/<N>" "refs/tags/acceptance/<N>.*"` prints nothing). An issue with that label and a lock tag follows the rules of the lock. The criteria of a refactor are named changes. A named test is a path in backticks in the `## Locked tests` section of the issue's body. A refactor of the fix round is a refactor whose body has a line that starts with `factory-design-review:`. Its criteria fix design findings, which its `## Findings` section numbers.
 
 - Make each change that a criterion names.
 - Make no lock: don't run `lock-tests.sh`. Steps 2 and 3 of the [Workflow](#workflow) don't apply, and step 4 does.
 - Change no behaviour. The locked tests of other issues prove that nothing broke.
 - Change no file in `ACCEPTANCE_DIR` except a named test. In a named test, change only names, types and setup, and no value that an assertion expects.
 - You can change the lower-level tests of the project, outside `ACCEPTANCE_DIR`. Each test that you write follows `name-the-mistake`, and asserts that its scene holds what the criterion names, as step 2 of the [Workflow](#workflow) says.
-- When a change needs more than these lines allow, such as another file in `ACCEPTANCE_DIR` or another expected value, go to step 7.
+- When a change needs more than the lines above allow, such as another file in `ACCEPTANCE_DIR` or another expected value, go to step 7. In a refactor of the fix round, leave out the design finding that the change fixes instead: remove each part of that fix from the diff, and write one line in the PR body for each such finding:
+
+  ```
+  factory-left-out: <number>: <the limit that the fix breaks, and where>
+  ```
+
+  `<number>` is the number that the issue's `## Findings` section gives the finding.
+- When you leave out every design finding of a refactor of the fix round, open no PR, and go to step 7.
 
 Then go on from step 4.
 
@@ -205,9 +212,9 @@ Write each problem that you notice outside the issue's criteria as one line of t
 factory-note: <the problem>: <what you saw, and where>
 ```
 
-A structure that differs from the issue's `## Structure`, as step 4 of the [Workflow](#workflow) allows, gets such a line too: it says what differs and why.
+A structure that differs from the issue's `## Structure`, as step 4 of the [Workflow](#workflow) allows, gets such a line too: it says what differs and why. A code standard that you can't keep gets the line that step 4 gives.
 
-File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work.
+File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work. A `factory-note: code standard:` line, a `factory-note: copy:` line and a finding below the heading `Copies for the fix round` are no notes: the milestone PR doesn't list them, and they go to [the fix round of `run-milestone`](../run-milestone/SKILL.md#the-fix-round).
 
 ## Commits
 

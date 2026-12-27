@@ -4,6 +4,8 @@ A Claude Code plugin: skills in `skills/<name>/SKILL.md`, with their scripts in 
 
 To run the product, run its scripts against a throwaway git repo. `merge-gate.sh`, `lock-tests.sh` and `setup.sh` also call `gh`, so tests use a fake `gh` on `PATH` instead of GitHub. Tests are files named `*.test.sh` under `test/`. `.factory/check.sh .` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest.
 
+A command or a filter in a skill's text is also a part of the product, and most of them have no test. Before you commit one, run it exactly as the text gives it. Then use its output for the next step of the text, as the reader must. When it only reads GitHub, run it with the real `gh` on this repo. Do the same for each script that you change and that only reads GitHub. When it writes, run it against a throwaway repo and the fake `gh`. Words that say what to select, such as "the comments that start with a mark", are a filter too. Apply them to real data that holds such a case, and see that they find it. A fake accepts input that the real tool refuses, and a reader can't see that a selection finds nothing.
+
 This repo builds itself with its own factory. Run `merge-gate.sh` from the trunk's copy (today, `master`), never from the PR under review, so a PR can't change the gate that judges it.
 
 ## Factory

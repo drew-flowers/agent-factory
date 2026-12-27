@@ -15,7 +15,8 @@ usage: milestone.sh new <title> <description>
 EOF
   exit 1
 }
-source "$(dirname "${BASH_SOURCE[0]}")/gh-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/check-input.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/github-write.sh"
 start_checks
 
 [ $# -ge 1 ] || usage

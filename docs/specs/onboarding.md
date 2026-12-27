@@ -59,6 +59,8 @@ See [ADR 0091](../adrs/0091-onboard-does-the-project-wide-work.md).
 ### Installed files
 
 - An upgrade of the plugin changes no file in a project.
+- `setup.sh` opens the folder that its path names in one way, with each option and with none. The path can start with a drive, such as `C:/`. A path such as `link/..`, or a `GIT_DIR` in the environment, never leads it to another folder.
+- `setup.sh` adds a `.gitkeep` to the folder of the specs or of the ADRs only when that folder holds nothing.
 - `setup.sh --check <repo>` compares the project with the templates, and changes nothing. It prints a line for each of these:
   - A file that `setup.sh` installs, other than a `.gitkeep`, and that is missing.
   - A file of the factory that differs from its template. These files are the test-lock hook, the two workflows, the three rules and `source-files.sh`. A difference only in line endings doesn't count.
