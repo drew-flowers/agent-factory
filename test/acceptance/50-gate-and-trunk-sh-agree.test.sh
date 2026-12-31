@@ -14,8 +14,7 @@ fx_repo master on
 fx_branch develop master
 for b in master develop; do
   fx_on "$b"
-  mkdir -p "$WORK/skills/work-issue/tools"
-  cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
+  fx_copy_skills "$WORK"
   fx_commit "$b" "Add the gate's scripts"
 done
 fx_pr 5 9 master

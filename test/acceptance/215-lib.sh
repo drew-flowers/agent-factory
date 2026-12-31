@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034 # STATUS is read by expect_status, from test/lib/factory.sh, and the tests read TEMPLATE.
 # For the #215 tests. Source it after test/lib/factory.sh.
-# "That command" is skills/verify-pr/tools/review.sh <base>, run in a clone. "The base branch's REVIEW.md" is the
-# file REVIEW.md at the root of the branch <base> on origin, which plays GitHub's copy.
+# "That command" is skills/verify-pr/tools/print-rubric.sh <base>, run in a clone. "The base branch's REVIEW.md" is
+# the file REVIEW.md at the root of the branch <base> on origin, which plays GitHub's copy.
 
-REVIEW_SH="$ROOT/skills/verify-pr/tools/review.sh"
+REVIEW_SH="$ROOT/skills/verify-pr/tools/print-rubric.sh"
 TEMPLATE="$ROOT/skills/shape/templates/REVIEW.md"
 
 # review_bytes <file> <words>: write a REVIEW.md to <file> that holds <words>, with bytes that a careless reader

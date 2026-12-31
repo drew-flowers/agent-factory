@@ -21,9 +21,8 @@ done
 fx_restore empty
 fx_repo main off
 fx_pr 5 9
-LAND_DIR="$FX/land"
-mkdir -p "$LAND_DIR"
-cp "$LAND_TOOLS/land.sh" "$LAND_TOOLS/ci-wait.sh" "$LAND_TOOLS/trunk.sh" "$LAND_TOOLS/merge-gate.sh" "$LAND_DIR/"
+fx_copy_skills "$FX/land"
+LAND_DIR="$FX/land/skills/work-issue/tools"
 STATUS=0
 (cd "$WORK" && FACTORY_CI_WAIT=abc bash "$LAND_DIR/land.sh" 9) > "$OUT" 2>&1 || STATUS=$?
 expect_status 1

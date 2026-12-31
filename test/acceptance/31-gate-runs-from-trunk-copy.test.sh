@@ -75,8 +75,7 @@ GATE="$REAL_GATE"
 fx_restore empty
 fx_develop_repo
 fx_on develop
-mkdir -p "$WORK/skills/work-issue/tools"
-cp "$ROOT/skills/work-issue/tools/merge-gate.sh" "$ROOT/skills/work-issue/tools/trunk.sh" "$WORK/skills/work-issue/tools/"
+fx_copy_skills "$WORK"
 fx_commit develop "Add the gate's scripts"
 fx_pr 5 9 develop
 fx_save develop
@@ -93,7 +92,7 @@ GATE="$(fx_gate_copy decoy)"
 printf '#!/usr/bin/env bash\ntouch "%s"\necho decoy\n' "$FX/ran" > "$(dirname "$GATE")/trunk.sh"
 fx_branch decoy develop
 fx_on decoy
-cp "$(dirname "$GATE")/merge-gate.sh" "$(dirname "$GATE")/trunk.sh" "$WORK/skills/work-issue/tools/"
+cp -R "$FX/decoy/skills/." "$WORK/skills/"
 fx_commit decoy "A gate that names decoy"
 : > "$FAKE_GH_LOG"
 fx_gate 9
