@@ -16,16 +16,12 @@ fx_gate_copy differs >/dev/null
 mkdir -p "$FX/differs/$own/parts"
 git -C "$ORIGIN" show "main:$own/merge-gate.sh" > "$FX/differs/$own/merge-gate.sh" || fail "setup: the trunk's gate"
 printf 'split_part() { :; }\n' > "$FX/differs/$own/parts/part.sh"
-GATE="$FX/differs/$own/merge-gate.sh"
-fx_gate 9
-expect_status 1
+! (cd "$WORK" && bash "$FX/differs/$own/merge-gate.sh" 9) > "$OUT" 2>&1 || fail "the gate didn't refuse"
 expect_output "$own/parts/part.sh isn't main's copy"
 
 fx_gate_copy land >/dev/null
 printf '#!/usr/bin/env bash\nexit 0\n' > "$FX/land/$own/ci-wait.sh"
-STATUS=0
-(cd "$WORK" && bash "$FX/land/$own/land.sh" 9) > "$OUT" 2>&1 || STATUS=$?
-expect_status 0
+(cd "$WORK" && bash "$FX/land/$own/land.sh" 9) > "$OUT" 2>&1 || fail "land.sh failed"
 expect_line "PART RAN"
 state_is '.pulls["9"].merged == true'
 exit 0
