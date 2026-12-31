@@ -42,7 +42,7 @@ A rule in text that agents load changes what every later agent does. So the owne
 
 ### What counts
 
-An unrequested rule is a change of text that agents load, that changes what a reader does, and that no criterion of the issue names. Agents load the skills with their references and templates, the specs, the ADRs, and each `CLAUDE.md` and `REVIEW.md`.
+An unrequested rule is a change of text that agents load, that changes what a reader does, and that no criterion of the issue names. The text is that of the Markdown files that agents load: the skills with their references and templates, the specs, the ADRs, and each `CLAUDE.md` and `REVIEW.md`.
 
 - A change that adds, changes or removes a rule, a step, a condition, an exception, a limit or an item of a list counts.
 - When a criterion asks for a rule and the PR gives a wider or a narrower one, the difference counts. An example is a limit that a criterion names, with an exception that no criterion names.
@@ -65,7 +65,7 @@ An unrequested rule is a change of text that agents load, that changes what a re
 
 ### The milestone PR
 
-- The milestone PR lists the rules that the gate flagged, in a section `## Rules nobody asked for`, above `## Flags`. They aren't also in `## Flags`. The section has no cap. Each line has a number, the place, the words, what a reader now does differently, and the issue.
+- The milestone PR lists the rules that the gate flagged, in a section `## Unrequested rules`, above `## Flags`. They aren't also in `## Flags`. The section has no cap. Each line has a number, the place, the words, what a reader now does differently, and the issue.
 - The section says that a model made the list and can have missed a rule. It names each merged PR whose verdict comment has no `factory-unrequested-rule:` line.
 - Each time `run-milestone` writes the body, it keeps the number of each rule that the body holds, and gives each new rule the next number. So a rule that the gate posted as a comment gets its number with the next write of the body.
 - A removed rule keeps its line. The line says that the rule is removed only after the PR that undoes it merged.
@@ -73,7 +73,7 @@ An unrequested rule is a change of text that agents load, that changes what a re
 ### Removing a rule
 
 - The owner comments `factory-rules: remove 2, 5` on the milestone PR. The owner can also say so in a conversation, and name a rule that has no number yet by its words. The session then writes the body again if the rule has no number, and posts the comment with the owner's words.
-- `run-milestone` reads each such comment, not only the newest one. It creates one issue in the milestone for the named rules that no earlier issue undoes. Then it comments `factory-rules: filed`, with each number and its issue. The issue undoes each change: it takes out the words that a PR added, and puts back the words that a PR removed. It goes through the verifier and the gate as each other issue does.
+- `run-milestone` reads each such comment, not only the newest one. It applies only a comment whose author has write access to the repo. It creates one issue in the milestone for the named rules that no earlier issue undoes. Then it comments `factory-rules: filed`, with each number and its issue. The issue undoes each change: it takes out the words that a PR added, and puts back the words that a PR removed. It gets no other approval, because the owner's comment approves it. It goes through the verifier and the gate as each other issue does.
 - When the owner merged first, the next run of any milestone reads the comments on each merged milestone PR. It compares each named rule that the PR doesn't show as removed with the text on the trunk. It creates one queue issue for each such milestone PR, with the changes that are still there, and comments `factory-rules: filed`.
 
 See [ADR 0107](../adrs/0107-show-the-owner-each-unrequested-rule.md) and [ADR 0108](../adrs/0108-post-a-rule-on-the-open-milestone-pr-first.md).
@@ -83,4 +83,5 @@ See [ADR 0107](../adrs/0107-show-the-owner-each-unrequested-rule.md) and [ADR 01
 - Behaviour of the product that no criterion asks for. A search of this repo's verdicts found none in code.
 - A rule that was on the trunk before the PR.
 - A proof that a new rule works. See [ADR 0039](../adrs/0039-prove-a-skill-change-by-reading-the-diff.md).
+- A rule in a file that isn't Markdown, such as a script or a template of the config. Locked tests and code review cover it.
 - Rules in Claude's memory files, which no PR changes.

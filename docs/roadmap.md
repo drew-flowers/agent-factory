@@ -220,7 +220,7 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - A retro in each milestone, which proposes lessons for the next one. See [ADR 0105](adrs/0105-a-retro-in-each-milestone.md).
     - `setup.sh` opens a project's folder in one way, and adds a `.gitkeep` only to an empty folder. (#658, #680)
     Not: a fail verdict for any other code standard. A script that finds copies.
-23. **Nothing you didn't ask for**: done when each rule that an agent added and nobody asked for is on the milestone PR, and one comment removes it. To try it, run a milestone that changes a skill. Then read `## Rules nobody asked for` in its PR, and comment `factory-rules: remove` with a number.
+23. **Nothing you didn't ask for**: done when each rule that an agent added and nobody asked for is on the milestone PR, and one comment removes it. To try it, run a milestone that changes a skill. Then read `## Unrequested rules` in its PR, and comment `factory-rules: remove` with a number.
     Scope: [Unrequested rules](specs/unrequested-rules.md).
     - The verifier reports each unrequested rule, and the gate and the milestone PR carry it to the owner. See [ADR 0107](adrs/0107-show-the-owner-each-unrequested-rule.md) and [ADR 0108](adrs/0108-post-a-rule-on-the-open-milestone-pr-first.md). (#711)
     - Tests and `land.sh` copy whole folders, so a script can be split without a change to a locked test. (#714)

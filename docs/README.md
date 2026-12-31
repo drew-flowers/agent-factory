@@ -159,7 +159,8 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
 - **Whole check:** a run of the check with every test. Not: a run in which `FACTORY_ONLY_TESTS` names the tests.
-- **Rule:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
+- **Rule:** a statement in a spec, a skill or another doc that says what must hold or what a reader must do. In [the rules of the check](specs/rules.md), it is a rule of the check.
+- **Rule of the check:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
 - **Trunk:** the branch the factory merges work into. Its spec is in the list above.
 - **Milestone branch:** `milestone-<M>`, where a milestone's issue PRs merge before the owner reviews it.
