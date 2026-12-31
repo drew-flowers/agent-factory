@@ -74,7 +74,7 @@ An issue that changes only prose has no locked tests. Its criteria are named cha
 - The gate never waits. The builder waits with `ci-wait.sh`, then runs the gate again.
 - `ci-wait.sh <pr>` waits while CI runs on the PR's head, then says how it ended. It exits 0 when every run ended success, neutral or skipped. It also exits 0 when the repo has no active workflow and the head has no runs. It exits 1 when a run ended any other way. It names each such run with its link, so the builder can open it or run it again. It exits 2 when runs were still going after `FACTORY_CI_WAIT` seconds. It exits 3 when a setting isn't a whole number of seconds.
 - `ci-wait.sh` reports no pass while it waits for runs to start. When no run starts within `FACTORY_CI_START` seconds and an earlier head of the PR had runs, it says that CI didn't start and exits 1.
-- `land.sh <pr>` takes a PR from CI to the merge. It waits with `ci-wait.sh`, runs the trunk's copy of the gate, and runs both again while the gate says "CI still running". Its last line names the result and the builder's next step. The results are: merged, refused, CI failed, CI still running, needs the owner, behind its base, and needs a verdict. It never pushes, rebases or verifies.
+- `land.sh <pr>` takes a PR from CI to the merge. It waits with `ci-wait.sh`, runs the trunk's copy of the gate, and runs both again while the gate says "CI still running". Its last line names the result and the builder's next step. The results are: merged, refused, CI failed, CI still running, needs the owner, behind its base, and needs a verdict. It never pushes, rebases or verifies. For the trunk's copy of the gate, it takes the whole `skills/work-issue/tools` folder of the trunk, so a gate that is split into several files still runs.
 
 ### A refactor
 
@@ -100,6 +100,8 @@ Into the trunk, these rules send a PR to the owner. Into a milestone branch, the
 - `PROTECTED` or `SUPPRESSIONS` in `.factory/config` isn't a regex that `grep -E` can read.
 
 Into a milestone branch, the gate also flags each line of the PR body that starts with `factory-choice:`, and the flag quotes the line. Into the trunk, such a line sends nothing to the owner. See [ADR 0050](../adrs/0050-the-three-tests-settle-a-decision.md).
+
+The gate also takes each unrequested rule to the owner. See [unrequested rules](unrequested-rules.md#the-gate).
 
 ### After the merge
 

@@ -220,7 +220,14 @@ The milestones already placed, in the order they're built. Ideas not yet placed 
     - A retro in each milestone, which proposes lessons for the next one. See [ADR 0105](adrs/0105-a-retro-in-each-milestone.md).
     - `setup.sh` opens a project's folder in one way, and adds a `.gitkeep` only to an empty folder. (#658, #680)
     Not: a fail verdict for any other code standard. A script that finds copies.
-23. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
+23. **Nothing you didn't ask for**: done when each rule that an agent added and nobody asked for is on the milestone PR, and one comment removes it. To try it, run a milestone that changes a skill. Then read `## Rules nobody asked for` in its PR, and comment `factory-rules: remove` with a number.
+    Scope: [Unrequested rules](specs/unrequested-rules.md).
+    - The verifier reports each unrequested rule, and the gate and the milestone PR carry it to the owner. See [ADR 0107](adrs/0107-show-the-owner-each-unrequested-rule.md) and [ADR 0108](adrs/0108-post-a-rule-on-the-open-milestone-pr-first.md). (#711)
+    - Tests and `land.sh` copy whole folders, so a script can be split without a change to a locked test. (#714)
+    - The design findings that milestone 22 left open are fixed. See [the design record](design-findings.md).
+    - Each rule is in one place, and the places that disagree today agree. See [ADR 0106](adrs/0106-state-each-rule-in-one-place.md). (#715)
+    Not: product behaviour that nobody asked for. A proof that a new rule works.
+24. **Runs on a schedule**: done when jobs run on a set cadence or every N issues in a repo. They stay within a time and cost limit. They report only through the doors in [Scheduled jobs](specs/scheduled-jobs.md).
     Scope: the time and cost limit first. Then these jobs:
     - **Resume:** start `/run-milestone` again when the owner's decision is on an escalated issue.
     - **Trunk health:** run the check on the trunk when nothing changed, to find drift and flaky tests.
