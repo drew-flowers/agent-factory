@@ -61,11 +61,16 @@ files=(
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/base-check.sh
   skills/verify-pr/tools/print-rubric.sh
+  skills/work-issue/tools/acceptance-tests.sh
+  skills/work-issue/tools/ci-runs.sh
   skills/work-issue/tools/ci-wait.sh
+  skills/work-issue/tools/config.sh
   skills/work-issue/tools/decision.sh
+  skills/work-issue/tools/issue-locks.sh
   skills/work-issue/tools/land.sh
   skills/work-issue/tools/lock-tests.sh
   skills/work-issue/tools/merge-gate.sh
+  skills/work-issue/tools/seconds.sh
   skills/work-issue/tools/trunk.sh
 )
 

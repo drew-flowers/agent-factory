@@ -17,12 +17,13 @@
 set -u
 PR="${1:?usage: ci-wait.sh <pr>}"
 WAIT="${FACTORY_CI_WAIT:-1800}"; POLL="${FACTORY_CI_POLL:-20}"; START="${FACTORY_CI_START:-120}"
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$tools/ci-runs.sh"
+. "$tools/seconds.sh"
 for v in "FACTORY_CI_WAIT=$WAIT" "FACTORY_CI_POLL=$POLL" "FACTORY_CI_START=$START"; do
-  [[ "${v#*=}" =~ ^[0-9]+$ ]] || { echo "${v%%=*} must be a whole number of seconds, not: ${v#*=}" >&2; exit 3; }
+  whole_seconds "${v#*=}" >/dev/null || { echo "${v%%=*} must be a whole number of seconds, not: ${v#*=}" >&2; exit 3; }
 done
-# secs <digits>: the number of seconds that <digits> names, in base 10, 999999999 at most.
-secs() { local d="${1#"${1%%[!0]*}"}"; [ "${#d}" -le 9 ] || d=999999999; echo $((10#${d:-0})); }
-WAIT="$(secs "$WAIT")"; POLL="$(secs "$POLL")"; START="$(secs "$START")"
+WAIT="$(whole_seconds "$WAIT")"; POLL="$(whole_seconds "$POLL")"; START="$(whole_seconds "$START")"
 [ "$POLL" -gt 0 ] || POLL=1
 R="repos/{owner}/{repo}"
 start=$SECONDS
@@ -30,17 +31,15 @@ has_ci=""
 while :; do
   pr="$(gh api "$R/pulls/$PR" --jq '"\(.head.sha) \(.head.ref)"')" || { echo "ci-wait: can't read PR #$PR" >&2; exit 1; }
   head="${pr%% *}"; branch="${pr#* }"
-  runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
-    --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.details_url // "")\u001f\(.name)"')" \
-    || { echo "ci-wait: can't read the CI runs of $head" >&2; exit 1; }
+  runs="$(check_runs "$head")" || { echo "ci-wait: can't read the CI runs of $head" >&2; exit 1; }
   going=(); failed=(); any=""
-  while IFS=$'\037' read -r st con url name; do
-    [ -n "$st" ] || continue
+  while IFS=$'\037' read -r state con url name; do
+    [ -n "$state" ] || continue
     any=1
-    if [ "$st" != completed ]; then going+=("$name")
-    else
-      case "$con" in success | neutral | skipped) ;; *) failed+=("$name ($con)${url:+ $url}") ;; esac
-    fi
+    case "$state" in
+      going) going+=("$name") ;;
+      failed) failed+=("$name ($con)${url:+ $url}") ;;
+    esac
   done <<<"$runs"
   if [ ${#failed[@]} -gt 0 ]; then
     printf 'CI failed: %s\n' "${failed[@]}"
@@ -58,9 +57,8 @@ while :; do
       exit 0
     fi
     if [ $((SECONDS - start)) -ge "$START" ]; then
-      shas="$(gh api -X GET --paginate "$R/actions/runs" -f branch="$branch" -f per_page=100 \
-        --jq '.workflow_runs[].head_sha')" || { echo "ci-wait: can't read the workflow runs of $branch" >&2; exit 1; }
-      earlier="$(grep -vxF -e "$head" -e "" <<<"$shas" | head -n 1)"
+      earlier="$(earlier_head "$head" "$branch")" \
+        || { echo "ci-wait: can't read the workflow runs of $branch" >&2; exit 1; }
       if [ -n "$earlier" ]; then
         echo "CI didn't start: no run on $head within FACTORY_CI_START (${START}s), though the earlier head" \
           "$earlier had CI: push again"

@@ -13,6 +13,11 @@
 #   base-check.sh <base> <N>
 set -u
 
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools" && pwd)"
+. "$tools/config.sh"
+. "$tools/issue-locks.sh"
+. "$tools/acceptance-tests.sh"
+
 # refuse <reason>: say why no check ran, and exit 2.
 refuse() { printf 'base-check.sh: %s\n' "$1" >&2; exit 2; }
 
@@ -33,7 +38,7 @@ cd "$root" || refuse "can't enter $root"
 [ -f .factory/check.sh ] || refuse "the checkout has no .factory/check.sh"
 [ -f .factory/config ] || refuse "the checkout has no .factory/config"
 unset ACCEPTANCE_DIR ACCEPTANCE_TESTS
-eval "$(sed $'s/\r$//' .factory/config)"
+eval "$(config_text .factory/config)"
 [ -n "${ACCEPTANCE_DIR:-}" ] || refuse ".factory/config sets no ACCEPTANCE_DIR"
 
 heads="$(git ls-remote --heads origin)" || refuse "can't read origin"
@@ -42,16 +47,10 @@ heads="$(git ls-remote --heads origin)" || refuse "can't read origin"
 git fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" || refuse "can't read origin's branch $base"
 
 locks=refs/factory/locks
-git fetch -q --no-tags --prune --refmap= origin "+refs/tags/acceptance/*:$locks/acceptance/*" \
-  || refuse "can't read origin's lock tags"
-lock=""
-amendment="$(git for-each-ref --format='%(refname:lstrip=3)' "$locks/acceptance/$n.*" \
-  | sed -n "s#^acceptance/$n\.\([0-9][0-9]*\)\$#\1#p" | sort -n | tail -n 1)"
-if [ -n "$amendment" ]; then
-  lock="acceptance/$n.$amendment"
-elif git rev-parse -q --verify "$locks/acceptance/$n" >/dev/null; then
-  lock="acceptance/$n"
-fi
+newest_lock=""
+fetch_lock_tags "$locks" --prune || refuse "can't read origin's lock tags"
+read_issue_locks "$n" <<<"$(fetched_lock_names "$locks")"
+lock="$newest_lock"
 [ -n "$lock" ] || refuse "issue #$n has no lock on origin"
 locked="$(git rev-parse -q --verify "$locks/$lock^{commit}")" || refuse "the lock $lock doesn't lead to a commit"
 
@@ -72,10 +71,7 @@ tests=""
 while IFS= read -r -d '' f; do
   in_lock "$f" || continue
   files+=(":(literal)$f")
-  if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
-    s=0; printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS" || s=$?
-    [ "$s" != 1 ] || continue
-  fi
+  is_acceptance_test "$f" || continue
   tests="$tests$f"$'\n'
 done < <(acceptance_files "$start" HEAD)
 [ -n "$tests" ] || refuse "the PR adds or changes no test file that $lock holds"

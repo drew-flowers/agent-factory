@@ -18,8 +18,6 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# lf: stdin with no CR at the end of a line.
-lf() { sed $'s/\r$//'; }
 own="skills/work-issue/tools"
 default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
 notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
@@ -27,7 +25,7 @@ notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
 git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
 trunk="$default"
 if dconfig="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
-  set="$(set +u; eval "$(printf '%s\n' "$dconfig" | lf)" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
+  set="$(set +u; eval "$(printf '%s\n' "$dconfig" | sed $'s/\r$//')" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
   [ -z "$set" ] || trunk="$set"
 fi
 if [ "$trunk" != "$default" ]; then
@@ -88,9 +86,13 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
     fi
   done < <(git ls-tree -r -z --name-only "origin/$trunk" -- "$own/")
 fi
+. "$tools/config.sh"
+. "$tools/ci-runs.sh"
+. "$tools/issue-locks.sh"
+. "$tools/acceptance-tests.sh"
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS EVALS_DIR
-eval "$(printf '%s\n' "$config" | lf)"
+eval "$(printf '%s\n' "$config" | config_text)"
 EVALS_DIR="${EVALS_DIR:-evals}"
 
 for _ in 1 2 3 4 5; do
@@ -203,7 +205,7 @@ owner_rules() {
     fi
     "owner_reason_$kind"
   fi
-  DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+  docs_dir_defaults
   while IFS= read -r -d '' f; do
     ! grep -qE -- "$PROTECTED" <<<"$f" || hit="$hit$f "
     case "$f" in
@@ -328,19 +330,18 @@ judge_shape() {
 # oldest first; newest, the name of the newest lock, or "none"; and known, each name that a verdict can give, or
 # nothing for an issue with no lock. For an issue with no lock tag, it sets kind, as without_lock does.
 read_locks() {
-  local run
+  local run amendments="" newest_lock=""
   run="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
   [[ "$run" =~ ^[0-9a-f]{32}$ ]] || { echo "can't name the refs for the lock tags of PR $PR" >&2; exit 1; }
   locks="refs/factory/locks/$run"
   trap 'git for-each-ref --format="delete %(refname)" "$locks/" | git update-ref --no-deref --stdin' EXIT
-  git fetch -q --no-tags --refmap= origin "refs/tags/acceptance/*:$locks/acceptance/*" \
-    || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
+  fetch_lock_tags "$locks" || { echo "can't fetch the lock tags of PR $PR" >&2; exit 1; }
+  read_issue_locks "$n" <<<"$(fetched_lock_names "$locks")"
   tag="acceptance/$n"; base_lock="$(lockref "$tag")"
-  amends="$(git for-each-ref --format='%(refname)' "$locks/$tag.*" \
-    | sed "s#^$locks/##" | grep -E "^$tag\.[0-9]+$" | sort -t. -k2 -n)"
-  newest="$(tail -n 1 <<<"$amends")"; newest="${newest:-$tag}"
+  amends="$amendments"
+  newest="${newest_lock:-$tag}"
   known="none"$'\n'"$tag"$'\n'"$amends"
-  if [ -z "$amends" ] && ! git rev-parse -q --verify "$locks/$tag" >/dev/null; then
+  if [ -z "$newest_lock" ]; then
     without_lock
     [ "$kind" = locked ] || { newest=none; known=""; }
   fi
@@ -471,9 +472,10 @@ if [ "$(pr_field .merged)" = true ]; then
   if [ -n "$n" ]; then
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
     if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
-      tags="$(git ls-remote --tags origin 'refs/tags/acceptance/*')" \
-        || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
-      awk '{ print $2 }' <<<"$tags" | grep -qE "^refs/tags/acceptance/$n(\.[0-9]+)?(\^\{\})?\$" || without_lock
+      newest_lock=""
+      tags="$(origin_tags)" || { echo "can't read the lock tags of issue #$n" >&2; exit 1; }
+      read_issue_locks "$n" <<<"$(tag_names <<<"$tags")"
+      [ -n "$newest_lock" ] || without_lock
     fi
     owner_rules
     milestone_flags
@@ -497,22 +499,19 @@ else
   judge_verdict
 fi
 
-if runs="$(gh api --paginate "$R/commits/$head/check-runs?per_page=100" \
-     --jq '.check_runs[] | "\(.status)\u001f\(.conclusion // "")\u001f\(.name)"')"; then
+if runs="$(check_runs "$head")"; then
   if [ -z "$runs" ]; then
-    if ! shas="$(gh api -X GET --paginate "$R/actions/runs" -f branch="$branch" -f per_page=100 \
-         --jq '.workflow_runs[].head_sha')"; then
+    if ! earlier="$(earlier_head "$head" "$branch")"; then
       add_refusal "can't read the workflow runs of $branch"
-    elif earlier="$(grep -vxF -e "$head" -e "" <<<"$shas" | head -n 1)" && [ -n "$earlier" ]; then
+    elif [ -n "$earlier" ]; then
       add_refusal "no CI ran on the head $head, though the earlier head $earlier had CI: push again"
     fi
   fi
-  while IFS=$'\037' read -r st con name; do
-    [ -n "$st" ] || continue
-    if [ "$st" != completed ]; then add_refusal "CI still running: $name"
-    else
-      case "$con" in success | neutral | skipped) ;; *) add_refusal "CI failed: $name ($con)" ;; esac
-    fi
+  while IFS=$'\037' read -r state con _ name; do
+    case "$state" in
+      going) add_refusal "CI still running: $name" ;;
+      failed) add_refusal "CI failed: $name ($con)" ;;
+    esac
   done <<<"$runs"
 else
   add_refusal "can't read the CI runs of $head"
@@ -537,9 +536,7 @@ if [ ${#fail[@]} -eq 0 ]; then
     LC_ALL=C tr -d '\r' < "$results" > "$rdir/clean"
     while IFS= read -r f; do
       [ -n "$f" ] || continue
-      if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
-        printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS"; [ $? -eq 1 ] && continue
-      fi
+      is_acceptance_test "$f" || continue
       if LC_ALL=C grep -aqxF -- "fail $f" "$rdir/clean"; then add_refusal "locked test didn't pass: $f"
       elif ! LC_ALL=C grep -aqxF -- "pass $f" "$rdir/clean"; then add_refusal "locked test didn't run: $f"
       fi

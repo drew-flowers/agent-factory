@@ -45,6 +45,7 @@ TLC_READERS='
 '
 
 die() { printf 'check-model: %s\n' "$*" >&2; exit 2; }
+. "$here/../../work-issue/tools/seconds.sh"
 
 work="" java_pid="" timer_pid=""
 
@@ -74,11 +75,9 @@ for f in "$model" "$config"; do
   [ -f "$f" ] && [ -r "$f" ] || die "there's no file $f that can be read"
 done
 
-limit="${FACTORY_MODEL_SECONDS:-60}"
-[[ "$limit" =~ ^0*([1-9][0-9]*)$ ]] \
-  || die "FACTORY_MODEL_SECONDS must be a whole number of seconds above 0, not: '$limit'"
-limit="${BASH_REMATCH[1]}"
-[ "${#limit}" -le 9 ] || limit=999999999
+given="${FACTORY_MODEL_SECONDS:-60}"
+limit="$(whole_seconds "$given" above-0)" \
+  || die "FACTORY_MODEL_SECONDS must be a whole number of seconds above 0, not: '$given'"
 unit=seconds
 [ "$limit" != 1 ] || unit=second
 

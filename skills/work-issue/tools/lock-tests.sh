@@ -17,28 +17,28 @@
 #   lock-tests.sh                    lock the tests, or relock them after an amendment
 #   lock-tests.sh --amend "<reason>" unlock tests that are wrong, so they can be fixed and relocked
 set -eu
-WAIT="${FACTORY_LOCK_WAIT:-180}"
-[[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $WAIT" >&2; exit 1; }
-WAIT="${WAIT#"${WAIT%%[!0]*}"}"; [ "${#WAIT}" -le 9 ] || WAIT=999999999; WAIT=$((10#${WAIT:-0}))
-MAX_AMENDMENTS=2
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$tools/config.sh"
+. "$tools/issue-locks.sh"
+. "$tools/acceptance-tests.sh"
+. "$tools/seconds.sh"
+given="${FACTORY_LOCK_WAIT:-180}"
+WAIT="$(whole_seconds "$given")" || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $given" >&2; exit 1; }
+MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
 unset ACCEPTANCE_TESTS
-eval "$(sed $'s/\r$//' .factory/config)"
+eval "$(config_text .factory/config)"
 branch="$(git branch --show-current)"
 [[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
 n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
 lock_subject="Add acceptance tests for #$n"; amend_subject="Amend acceptance tests for #$n"
 marker="$(git rev-parse --git-path "factory-amend-$n")"
 
-# issue_locks: read ref names on stdin, and print each one that is a lock tag of issue $n, without "refs/tags/" and
-# without "^{}".
-issue_locks() { sed -E 's#^refs/tags/##; s#\^\{\}$##' | grep -E "^acceptance/$n(\.[0-9]+)?$"; }
-
-remote="$(git ls-remote --tags origin)" || { echo "can't read origin's tags" >&2; exit 1; }
-locks="$(awk '{print $2}' <<<"$remote" | issue_locks | sort -u || true)"
-locked=""; grep -qxF "$lock" <<<"$locks" && locked=1
-amends="$(grep -c "^acceptance/$n\." <<<"$locks" || true)"
+remote="$(origin_tags)" || { echo "can't read origin's tags" >&2; exit 1; }
+first_lock=""; amendments=""
+read_issue_locks "$n" <<<"$(tag_names <<<"$remote")"
+locked="$first_lock"
+amends="$(grep -c . <<<"$amendments" || true)"
 
 # push_lock <tag> [reason]: push the issue branch, set it to track itself on origin, comment "factory-lock: <HEAD>"
 # on the issue, with the reason on the lines after it, and wait for the workflow to create <tag>. Exits. If an
@@ -115,14 +115,11 @@ is_new() {
 # exist, one a line. A test file is a file in ACCEPTANCE_DIR that ACCEPTANCE_TESTS matches, as the gate matches it,
 # or each file there when ACCEPTANCE_TESTS is unset.
 find_lock_tests() {
-  local f s
+  local f
   lock_tests=""
   while IFS= read -r -d '' f; do
     [ -e "$f" ] || continue
-    if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
-      s=0; printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS" || s=$?
-      [ "$s" != 1 ] || continue
-    fi
+    is_acceptance_test "$f" || continue
     lock_tests="$lock_tests$f"$'\n'
   done < <(git diff --no-renames --diff-filter=d --name-only -z "$@" -- "$ACCEPTANCE_DIR")
 }
@@ -312,7 +309,7 @@ git add -- "$ACCEPTANCE_DIR"
 if git diff --cached --quiet -- "$ACCEPTANCE_DIR"; then
   subject="$(git log -1 --format=%s)"
   head_tagged=""
-  awk -v h="$(git rev-parse HEAD)" '$1 == h {print $2}' <<<"$remote" | issue_locks | grep -q . && head_tagged=1
+  awk -v h="$(git rev-parse HEAD)" '$1 == h' <<<"$remote" | tag_names | lock_names "$n" | grep -q . && head_tagged=1
   if [ -z "$head_tagged" ] && [ "$subject" = "$amend_subject" ] && [ -n "$locked" ]; then
     check_commit "$(git rev-parse HEAD)" undo_head
     push_lock "$lock.$((amends + 1))" "$(git log -1 --format=%b)"
