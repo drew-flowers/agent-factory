@@ -60,7 +60,7 @@ files=(
   skills/shape/templates/settings.json
   skills/shape/tools/setup.sh
   skills/verify-pr/tools/base-check.sh
-  skills/verify-pr/tools/review.sh
+  skills/verify-pr/tools/print-rubric.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/decision.sh
   skills/work-issue/tools/land.sh

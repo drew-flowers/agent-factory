@@ -40,9 +40,8 @@ fx_restore empty
 fx_repo main on
 fx_trunk_holds_gate
 fx_pr 5 9
-LAND_DIR="$FX/real"
-mkdir -p "$LAND_DIR"
-cp "$LAND_TOOLS"/*.sh "$LAND_DIR/"
+fx_copy_skills "$FX/real"
+LAND_DIR="$FX/real/skills/work-issue/tools"
 printf '\n# a change that the trunk lacks\n' >> "$LAND_DIR/merge-gate.sh"
 STATUS=0
 (cd "$WORK" && bash "$LAND_DIR/merge-gate.sh" 9) > "$OUT" 2>&1 || STATUS=$?
