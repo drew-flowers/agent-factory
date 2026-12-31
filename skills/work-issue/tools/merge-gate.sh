@@ -5,6 +5,7 @@
 # the milestone review instead, and so is each line of the PR body that starts with "factory-choice:". The one
 # exception is a refactor that changes a file in ACCEPTANCE_DIR: only the owner merges it.
 #   merge-gate.sh <pr> [--dry-run]
+# When the trunk holds the gate, each file in its skills/work-issue/tools must be in this gate's folder too, the same.
 # FACTORY_GATE_RETRY_WAIT: the seconds between tries while GitHub's head of the PR differs from the fetched one.
 # Default 3.
 # A head with no check runs passes the CI rule only when no earlier head of the PR had a workflow run, which it reads
@@ -17,6 +18,8 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 PR="${1:?usage: merge-gate.sh <pr> [--dry-run]}"; DRY="${2:-}"
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# lf: stdin with no CR at the end of a line.
+lf() { sed $'s/\r$//'; }
 own="skills/work-issue/tools"
 default="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" {sub("^refs/heads/", "", $2); print $2}')"
 notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
@@ -24,7 +27,7 @@ notrunk() { echo "GATE: NOT READY"; echo "- can't find the trunk: $1"; exit 1; }
 git fetch -q --no-tags origin "+refs/heads/$default:refs/remotes/origin/$default" 2>/dev/null || notrunk "can't fetch $default"
 trunk="$default"
 if dconfig="$(git show "refs/remotes/origin/$default:.factory/config" 2>/dev/null)"; then
-  set="$(set +u; eval "$(printf '%s\n' "$dconfig" | sed $'s/\r$//')" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
+  set="$(set +u; eval "$(printf '%s\n' "$dconfig" | lf)" >/dev/null 2>&1; printf '%s' "${BASE_BRANCH-}")"
   [ -z "$set" ] || trunk="$set"
 fi
 if [ "$trunk" != "$default" ]; then
@@ -75,18 +78,19 @@ same() {
   rm -f "$want"; return "$r"
 }
 if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
-  for f in merge-gate.sh trunk.sh; do
+  while IFS= read -r -d '' f; do
+    f="${f#"$own/"}"
     mine="$tools/$f"; [ "$f" = merge-gate.sh ] && mine="$tools/$(basename "${BASH_SOURCE[0]}")"
     if ! same "$mine" "origin/$trunk:$own/$f"; then
       echo "GATE: NOT READY"
       echo "- this gate's $own/$f isn't $trunk's copy: run the gate from a worktree of origin/$trunk"
       exit 1
     fi
-  done
+  done < <(git ls-tree -r -z --name-only "origin/$trunk" -- "$own/")
 fi
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS EVALS_DIR
-eval "$config"
+eval "$(printf '%s\n' "$config" | lf)"
 EVALS_DIR="${EVALS_DIR:-evals}"
 
 for _ in 1 2 3 4 5; do
