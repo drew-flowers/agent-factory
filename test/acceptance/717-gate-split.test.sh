@@ -67,6 +67,9 @@ state_is '.pulls["9"].merged == false'
 # Criterion 4.
 fx_restore repo
 fx_trunk_holds_gate
+fx_on main
+find "$WORK/$own" -type f ! -name merge-gate.sh ! -name trunk.sh -delete
+fx_commit main "Keep only merge-gate.sh and trunk.sh"
 fx_pr 5 9
 [ "$(git -C "$ORIGIN" ls-tree --name-only "main:$own" | tr '\n' ' ')" = "merge-gate.sh trunk.sh " ] \
   || fail "setup: the trunk holds other files"
