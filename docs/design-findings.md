@@ -6,7 +6,7 @@ last-review: milestone 22
 ## 1
 - Place: `skills/shape/tools/setup.sh:57`, `skills/shape/tools/setup.sh:71`, `skills/work-issue/tools/merge-gate.sh:89`, `skills/work-issue/tools/merge-gate.sh:218`, `skills/work-issue/tools/lock-tests.sh:27`, `skills/verify-pr/tools/base-check.sh:34`, `skills/run-milestone/tools/pick-batch.sh:45`
 - Standard: "Give each concept of the domain one place in the code." (skills/model-the-domain/SKILL.md:14)
-- Fix: a new `skills/shape/tools/config.sh` reads the text of `.factory/config` and gives the defaults of `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`, and these scripts source it. Today `setup.sh` and the gate each hold the three defaults, and the scripts read the file in different ways. The gate checks that its copy of `config.sh` is the trunk's, and `land.sh` copies it with the gate.
+- Fix: a new `skills/work-issue/tools/config.sh` reads the text of `.factory/config` and gives the defaults of `DOCS_DIR`, `SPECS_DIR` and `ADRS_DIR`, and these scripts source it. Today `setup.sh` and the gate each hold the three defaults, and the scripts read the file in different ways. The gate checks that its copy of `config.sh` is the trunk's, and `land.sh` copies it with the gate.
 - Changes ACCEPTANCE_DIR: yes: test/acceptance/31-gate-runs-from-trunk-copy.test.sh, test/acceptance/50-gate-and-trunk-sh-agree.test.sh
 - State: open
 - Not fixed: the fix changes a locked test or a file that locked tests use.
