@@ -1,7 +1,7 @@
 # Design findings
 
 next-number: 27
-last-review: milestone 23, round not complete
+last-review: milestone 23
 
 ## 1
 - Place: `skills/run-milestone/tools/pick-batch.sh:45`, `skills/work-issue/tools/trunk.sh:18`, `.factory/rules/comments.sh:81`
