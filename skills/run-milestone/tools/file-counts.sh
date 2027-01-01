@@ -21,6 +21,7 @@ M="$1"
 repeated="$2"
 facts="$(cat)"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shape/tools/github-write.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shape/tools/queue-issue.sh"
 export SELF=counts.sh
 
 uncovered=""

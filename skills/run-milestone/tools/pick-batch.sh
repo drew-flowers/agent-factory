@@ -33,12 +33,12 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/github-read.sh"
 M="${1:-}"
-[ $# = 1 ] && [[ "$M" =~ ^[1-9][0-9]*$ ]] || { echo "usage: pick-batch.sh <milestone number>" >&2; exit 1; }
+[ $# = 1 ] && whole_number "$M" above-0 no-leading-zeros >/dev/null || { echo "usage: pick-batch.sh <milestone number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 DECISION="$(cd "$(dirname "$0")/../../work-issue/tools" && pwd)/decision.sh"
 
 # whole <value>: the value is a whole number of 1 or more.
-whole() { [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" =~ [1-9] ]]; }
+whole() { whole_number "$1" above-0 >/dev/null; }
 
 config=""
 if [ -f .factory/config ]; then

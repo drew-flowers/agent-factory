@@ -10,6 +10,7 @@
 set -u
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$here/../../work-issue/tools/whole-number.sh" || exit 1
 
 if ! heads="$(git ls-remote --heads origin)"; then
   echo "build-branch.sh: git ls-remote can't reach origin" >&2
@@ -34,13 +35,11 @@ if [ "$#" = 0 ]; then
 fi
 
 arg="$1"
-case "$arg" in
-  "" | *[!0123456789]*)
-    if on_origin "$arg"; then printf '%s\n' "$arg"; exit 0; fi
-    printf 'build-branch.sh: origin has no branch %s\n' "$arg" >&2
-    exit 1 ;;
-esac
+if ! m="$(whole_number "$arg")"; then
+  if on_origin "$arg"; then printf '%s\n' "$arg"; exit 0; fi
+  printf 'build-branch.sh: origin has no branch %s\n' "$arg" >&2
+  exit 1
+fi
 
-m="${arg#"${arg%%[!0]*}"}"
-milestone="milestone-${m:-0}"
+milestone="milestone-$m"
 if on_origin "$milestone"; then printf '%s\n' "$milestone"; else trunk; fi

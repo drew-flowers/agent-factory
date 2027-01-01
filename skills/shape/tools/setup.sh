@@ -233,10 +233,8 @@ fi
 
 # label <name>: create the label, or update it if it exists, with the colour and the description of labels.sh.
 label() {
-  local color description
   if create_label "$1" >/dev/null 2>&1; then return 0; fi
-  read -r color description <<<"$(label_style "$1")"
-  gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$color" -f description="$description" >/dev/null
+  update_label "$1" >/dev/null
 }
 for name in $(setup_labels); do
   label "$name"
