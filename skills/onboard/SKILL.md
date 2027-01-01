@@ -123,7 +123,7 @@ List each place where the code breaks the corrected model, with the file, the li
 
 The verifier reads the docs too, so a doc of this PR can change what judges an issue that a builder has started.
 
-1. List those issues: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | select(any(.labels[].name; . == "factory:in-progress" or . == "factory:review")) | {number, title, body}'`. Compare your docs with each one. Tell the owner each conflict, and wait for the answer. A started issue changes only as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) says.
+1. List the open issues: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, labels: [.labels[].name], body}'`. Take each one that has started, as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) of `shape` says, and compare your docs with it. Tell the owner each conflict, and wait for the answer. A started issue changes only as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) says.
 2. Commit each file that `setup.sh` added and each file that you changed. Push the branch. Never push to the trunk.
 3. When `git log origin/<trunk>..<branch>` prints no commit, the project has each part: tell the owner, and open no PR. Otherwise open one PR into the trunk, or, when the branch has an open PR, keep that one:
 

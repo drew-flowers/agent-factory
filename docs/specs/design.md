@@ -93,7 +93,7 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 | Named change | `<file>`: <the change>. | No locked test. The verifier reads the diff for it. |
 | Human check | The owner <does something> and sees <result>. | No locked test. The verifier lists it for the owner. |
 
-A criterion about prose names a file and the change in it, or is a human check. See [skill changes](skill-changes.md#criteria).
+For a criterion about prose, see [Criteria](skill-changes.md#criteria) of skill changes.
 
 ### Promises
 
@@ -109,20 +109,20 @@ An example names each input that its result depends on, such as the air around a
 
 ### Model checks
 
-When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. Each confirmed bad path becomes a criterion, or an out-of-scope line when the owner accepts it. See [model checks](model-checks.md).
+[In `/shape`](model-checks.md#in-shape) of model checks says when `/shape` offers a model check, and what it does with each bad path.
 
 ### Structure and code standards
 
-For a request that changes code, `/shape` shows the structure as diagrams at gate 1, and `check-criteria` checks it before gate 2. `/shape` also plans the fix of a known design fault first, when the design changes the code that has it. See [code design](code-design.md#the-structure). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
+[The structure](code-design.md#the-structure) of code design says when `/shape` shows the structure of a design, and how it is checked. [Known faults in a plan](code-design.md#known-faults-in-a-plan) says when `/shape` plans the fix of a design fault. Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
 
 ### Issues
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. A refactor is the one exception. The owner asks for it, or it fixes an open [design finding](code-design.md#known-faults-in-a-plan). See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md) and [ADR 0076](../adrs/0076-a-refactor-has-no-lock-of-its-own.md).
 - The issues of a milestone are in an order that lets a person use its slice from start to finish as early as possible. See [choosing tests](choosing-tests.md#use-before-scale).
 - The builder implements what the criteria require, with the design that it would want to maintain.
-- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code, except a refactor.
+- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. [Criteria](skill-changes.md#criteria) of skill changes says what its criteria are. An issue that changes code and prose keeps locked tests for the code, except a refactor.
 - Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027). A refactor is the exception. An issue with the label `factory:refactor` has no lock of its own. Its builder may change the files that its `## Locked tests` names. When the PR changes a file in `ACCEPTANCE_DIR`, only the owner merges it (ADR 0076).
-- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. The owner settles each finding at gate 2, with the measured value beside each number. `/shape` settles a finding about the structure itself ([ADR 0103](../adrs/0103-check-the-structure-before-the-build.md)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
+- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. For a finding about the structure, see [The structure](code-design.md#the-structure). The owner settles each other finding at gate 2, with the measured value beside each number. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
 - Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.

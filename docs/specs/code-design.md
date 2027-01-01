@@ -49,7 +49,6 @@ A finding grew when the same place breaks the same standard in a way that the re
 
 - The docs index has a section `## Code standards`. It links each ADR of the project about code: the layout of the source, what is data, comments, and the size of a file.
 - [`/onboard`](onboarding.md) drafts these ADRs when a project has none. `/shape` changes one when a design needs it.
-- A small change that skips the design conversation gets no diagram.
 - After the builder writes the code, it reads its own diff once against each ADR that the section links. It fixes each place that breaks one. It writes a `factory-note:` line for a standard that it can't keep. This step fails no PR.
 - The builder and the design review read each ADR that the section links. See [ADR 0073](../adrs/0073-shape-drafts-a-projects-code-standards.md) and [ADR 0091](../adrs/0091-onboard-does-the-project-wide-work.md).
 
@@ -63,6 +62,7 @@ A finding grew when the same place breaks the same standard in a way that the re
 ### The structure
 
 - At gate 1, `/shape` shows the structure of a design that adds, removes or changes a main class. It shows diagrams, not a list of classes. See [ADR 0074](../adrs/0074-show-the-structure-as-diagrams.md).
+- A small change that skips the design conversation gets no diagram.
 - The diagram groups the main classes by folder. Each box holds a name and its one job. An arrow says which class uses which. The data files are in the diagram, with the class that reads each one.
 - Each keeper of a rule in [the domain model](design.md#the-domain-model) is a main class. The diagram gives its job in plain words, and no name of a pattern.
 - A design that changes an existing structure gets two diagrams: before and after.
@@ -82,7 +82,7 @@ A finding grew when the same place breaks the same standard in a way that the re
 
 - The verifier fails a PR that adds a second copy of logic. The source has the first copy already, or the PR adds both. See [ADR 0100](../adrs/0100-a-second-copy-of-logic-fails-a-pr.md).
 - The finding names both places, each with its file and its lines. It also names a change of a rule that would have to reach both. Two places that look alike and answer different questions are no finding.
-- The verifier searches the source of the PR's head and of its base. A test is no source. An old copy that the PR doesn't add fails nothing, and goes to [the fix round](#the-fix-round).
+- The verifier searches the source of the PR's head and of its base. A test is no source. For an old copy that the PR doesn't add, see [the fix round](#the-fix-round).
 - The builder knows this before it writes code. It searches the source for code that already works out what it needs. The body of a PR that adds logic has a line `factory-reuse:` that names what the builder reused, or says that the search found nothing.
 - A builder that disagrees with such a finding writes a `factory-note:` line. The line names a change of a rule that would reach only one of the two places. The next verifier judges the line. When that verifier still finds a copy, the finding goes to the fix round, and fails the PR no more. So a dispute costs one more round at most, and never reaches the owner.
 - The fail verdict gives the cause `copy`, so the counts of the milestone show these fails by themselves.
@@ -98,7 +98,7 @@ A finding grew when the same place breaks the same standard in a way that the re
 ### The fix round
 
 - After the review, `run-milestone` fixes each open finding, with no word from the owner. It puts at most 10 findings in one refactor issue, and builds the issues one after the other. See [ADR 0101](../adrs/0101-fix-each-design-finding-by-default.md).
-- The round also takes each old copy and each disputed copy that a verdict names, and each standard that a builder's note says it couldn't keep. They aren't in the `## Notes` section of the milestone PR.
+- The round also takes each old copy and each disputed copy that a verdict names, and each standard that a builder's note says it couldn't keep. An old copy is a second copy that a PR doesn't add. It fails no PR, and the round takes it also when only a builder's `factory-note: code standard:` line names it and no verdict does. They aren't in the `## Notes` section of the milestone PR.
 - The issues get no `check-criteria` and no approval at gate 2, because they change no behaviour. Findings in files that the milestone changed come first.
 - The round takes no finding that is already in a refactor that waits for the owner's merge.
 - The findings whose fix changes a locked test get one issue of their own, with at most 10 findings, which comes last. The others stay open. At most one such issue waits at a time, so a round creates none while an earlier one waits. Its `## Locked tests` names each such test. Its PR waits for the owner's merge, because only the owner's merge changes a locked test (ADR 0076).
@@ -124,7 +124,7 @@ A finding grew when the same place breaks the same standard in a way that the re
 
 ### Rules
 
-- Two [rules](rules.md) judge source files: `comments.sh` and `file-size.sh`. A project turns each one on. See [ADR 0077](../adrs/0077-rules-for-comments-and-file-size.md).
+- For the rules that judge source files, see [Comments and file size](rules.md#comments-and-file-size).
 
 ## Out of scope
 

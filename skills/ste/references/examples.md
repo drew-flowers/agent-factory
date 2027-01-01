@@ -18,9 +18,9 @@ Worked examples on the factory's own kinds of text. The "before" texts break the
 
 **After:**
 
-> - [ ] Given a job with two failed attempts, when its third attempt fails, then the product moves the job to the dead-letter queue. The product doesn't run the job again.
-> - [ ] Given a job in the dead-letter queue, when the user opens the job page, then the page shows the failure.
-> - [ ] Given a cancelled job, when the user opens the job page, then the page shows no failure.
+> - [ ] Example: given a job with two failed attempts, when its third attempt fails, then the product moves the job to the dead-letter queue. The product doesn't run the job again.
+> - [ ] Example: given a job in the dead-letter queue, when the user opens the job page, then the page shows the failure.
+> - [ ] Example: given a cancelled job, when the user opens the job page, then the page shows no failure.
 >
 > `?` Does a cancelled job still move to the dead-letter queue after its third failure? The source reads both ways.
 
@@ -78,18 +78,20 @@ The rewrite is longer than the source. It names what "option B" was, puts the as
 
 **After:**
 
-> **Decision needed on #14: what is the largest file that the import accepts?**
+> factory-escalation: What is the largest file that the import accepts?
 >
-> Criterion 2 says that the import rejects files that are too large. It gives no size. The spec gives no size.
+> Recommended: option 1. You can import a file of up to 10 MB, and the product refuses a larger one.
 >
-> I chose 10 MB because it seemed reasonable. The locked tests use that number.
+> The import is the step that reads your file into the product.
 >
-> The verifier reported 10 MB as a limit that I invented.
+> Criterion 2 says that the import rejects files that are too large. It gives no size. The spec gives no size. I chose 10 MB because it seemed reasonable. The locked tests use that number. The verifier reported 10 MB as a limit that I invented.
 >
 > Your options:
 >
-> 1. Keep 10 MB.
-> 2. Give a different size.
+> 1. Keep 10 MB. No criterion of this issue is false under this option.
+> 2. Give a different size. No criterion of this issue is false under this option.
+>
+> factory-considered: downstream-from-intent: the options differ in intent, because each size lets the user import different files.
 
 The owner can answer from the first line. Each later sentence holds one fact, and the agent's guess is named as a guess.
 

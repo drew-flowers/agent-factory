@@ -70,7 +70,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
    - `LAND: NEEDS OWNER`: report the gate's reasons. The owner decides.
    - `LAND: REFUSED`: read the reasons above it. Fix each reason that a change within the issue fixes. For each other reason, go to step 7.
 
-   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a `factory-note:` line, as [Problems you notice](#problems-you-notice) says. Write no `factory-note:` line for a finding below the heading `Copies for the fix round`. Write no `factory-note:` line for an unrequested rule, which is a `factory-unrequested-rule:` line of the verdict, because the gate takes it to the owner.
+   Between a verdict and `land.sh`, push only where an item of the list above says to: a new commit changes the verified patch, and the verdict no longer counts. Sort each non-blocking finding as `findings-are-about-the-diff` says. Put each of the PR's non-blocking findings in the PR body as a `factory-note:` line, as [Problems you notice](#problems-you-notice) says. [`findings-are-about-the-diff`](../findings-are-about-the-diff/SKILL.md) says what the builder writes for an old second copy. Write no `factory-note:` line for an unrequested rule, which is a `factory-unrequested-rule:` line of the verdict, because the gate takes it to the owner.
 
    **On a fail**, sort each finding as `findings-are-about-the-diff` says. For each of the PR's findings that came in an earlier round too, or that your fix for it didn't resolve, first invoke the `attack-the-premise` skill, and do what it says, before you change anything for that finding or go to step 7 for it. Then fix each of the PR's findings. When you disagree with a finding of the cause `copy`, write the line `factory-note: copy: <both places>: <a change of a rule that would reach only one of them>` in the PR body, in place of a fix. The next verifier judges the line. Push, wait for CI as above, and verify again. When such lines are your whole answer to the verdict, there is nothing to push: verify again. Repeat this until the verdict is a pass or `human`, or until a condition below sends you to step 7. Go to step 7 when:
    - a finding comes back after you attacked its premise,
@@ -94,7 +94,7 @@ Stay inside the issue. Anything else you notice goes in a note in the PR body, n
 
       When the option gives the issue's own criterion a behaviour that the criterion's words don't give, amend the lock for that case with items 1 and 2 of [Wrong tests](#wrong-tests), with the choice as the reason: add assertions for the case, and remove or weaken none. For an issue with no lock, the `factory-choice:` line below names the case.
 
-      For each option that you take, write a line in the PR body: `factory-choice: <what stopped the work>: <the option taken>: <why it is the best on the three tests>`. The line also names the other options. The verifier judges the line against each condition above, and fails the PR when the choice breaks one. Then carry on from the step that sent you here.
+      For each option that you take, write a line in the PR body: `factory-choice: <what stopped the work>: <the option taken>: <why it is the best on the three tests>`. The line also names the other options. [Choices](../verify-pr/SKILL.md#choices) of `verify-pr` says how the verifier judges the line. Then carry on from the step that sent you here.
    4. Escalate in each other case:
       - The options differ in intent.
       - No option is the best on all three tests.
@@ -145,9 +145,9 @@ A principle skill is a skill whose description starts with `Principle:`: one of 
 
 ## An issue with no lock
 
-An issue labelled `factory:no-lock` changes only prose, such as a skill's text. Its criteria are human checks, and criteria that each name a file and the change in it. It has no locked tests. A human check says what the owner does and what they must see. The verifier lists it for the owner.
+An issue labelled `factory:no-lock` changes only prose, such as a skill's text. [Acceptance criteria](../shape/SKILL.md#acceptance-criteria) of `shape` says what its criteria are. It has no locked tests.
 
-1. **Change the prose.** Make each change that a criterion names. Rewrite in place each step and each line whose behaviour the change touches, so that it states what the criteria say, as the principle skill `from-first-principles` says. Before you change a skill's text, read the whole file that holds it, so that the new lines agree with the rest of it. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
+1. **Change the prose.** Make each change that a criterion names. Rewrite in place each step and each line whose behaviour the change touches, so that it states what the criteria say, as the principle skill `from-first-principles` says. Before you change a skill's text, read the whole file that holds it, so that the new lines agree with the rest of it. Make no lock: don't run `lock-tests.sh`, and write nothing in `ACCEPTANCE_DIR`. Change only Markdown files and files in `EVALS_DIR`, a setting in `.factory/config`, `evals` by default. If a criterion needs a change to any other file, the issue needs locked tests: go to step 7.
 
 Then go on from step 5.
 
@@ -214,7 +214,7 @@ factory-note: <the problem>: <what you saw, and where>
 
 A structure that differs from the issue's `## Structure`, as step 4 of the [Workflow](#workflow) allows, gets such a line too: it says what differs and why. A code standard that you can't keep gets the line that step 4 gives.
 
-File no issue for it, and don't fix it in this issue. The milestone PR lists each note, and the owner decides which ones become work. A `factory-note: code standard:` line, a `factory-note: copy:` line and a finding below the heading `Copies for the fix round` are no notes: the milestone PR doesn't list them, and they go to [the fix round of `run-milestone`](../run-milestone/SKILL.md#the-fix-round).
+File no issue for it, and don't fix it in this issue. [The notes pass](../run-milestone/SKILL.md#the-notes-pass) of `run-milestone` says which of these lines are notes, and what the milestone PR does with them. [`findings-are-about-the-diff`](../findings-are-about-the-diff/SKILL.md) says where an old second copy goes.
 
 ## Commits
 

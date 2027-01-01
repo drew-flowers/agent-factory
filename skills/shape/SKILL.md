@@ -117,12 +117,12 @@ The request can be anything from one small change to a whole project or a brain 
    - **Play it back** as a short walkthrough, or as diagrams when the work has more than a couple of states, branches or actors. Mark everything you invented.
    - **Sort each open decision.** For intent, ask as step 3 says. Decide each other open decision as step 3 says, and list it as an assumption that the owner can veto. Before you ask the owner a question, look for its answer in the repo: the docs, the code, the config and the history.
    - **Step through it.** Trace real scenarios with the owner, failure paths included, stopping at each mark. Revise in place, and apply each answer as step 3 says, until no marks remain.
-   - **Check the promises of several paths with a model.** A model check tries every order of a design's paths, and shows each path that breaks a promise of the design. The guide of the `lab` skill, `${CLAUDE_SKILL_DIR}/../lab/references/model-checks.md`, says what a path, an actor and a promise are, how to write and run a model, and how to sort and show a hit. A question about promises that several paths must keep gets a model check. When the design has a domain model, the model check takes its promises from the rules of the domain model, and its paths from the changes.
+   - **Check the promises of several paths with a model.** The guide of the `lab` skill, `${CLAUDE_SKILL_DIR}/../lab/references/model-checks.md`, says what a model check, a path, an actor and a promise are, how to write and run a model, and how to sort and show a hit. A question about promises that several paths must keep gets a model check. When the design has a domain model, the model check takes its promises from the rules of the domain model, and its paths from the changes.
      - When the design adds a path, an actor or a promise to an area where several of them must hold together, and the area's spec names no model, ask the owner whether to run a model check, and wait for their answer. On a yes, run it in this conversation, as the guide says. The owner's yes takes the place of an experiment card.
      - When the design changes a spec that names a model, or changes after a model ran, change the model with the design, and run it again, without an offer.
      - Write and run the model in a scratch folder outside the clone, such as one from `mktemp -d`. Copy a model that a spec names into that folder before you change it. Step 6 puts the model beside its spec.
      - Sort each hit as the guide says, before you show it to the owner. A hit is confirmed when the sorting shows that it isn't a fault of the model. The owner settles each hit in the design. Record each confirmed hit, with what the owner decided, in the queue issue's body.
-     - When the runner exits 2 because the machine has no Java or can't download TLC, tell the owner that no model check ran, and continue the design.
+     - For each exit status of the runner, and a machine with no Java, see [Run it](../lab/references/model-checks.md#run-it) in the guide.
    - **For a question of feel, or of quantities over time,** first settle when it goes to `/lab`. A question whose answer decides the design goes at once. A question of the balance of the built product, such as an average or a share over many runs, waits until a person can use the slice from start to finish, as **Order the issues of a milestone** of step 7 says. Then it goes to `/lab`, and never to a locked test. To send a question to `/lab`, ask the owner whether to run `/lab <topic>` for it, and wait for their answer. When the owner chooses a lab, end the design there and invoke the `lab` skill with the topic. Its last step offers `/shape` with the topic's handoff. When the owner doesn't want a lab, the design's one issue is a small `risk:high` prototype, and the owner runs `/shape` again after trying it.
 5. **Agree the design (gate 1).**
    - Ask: "Every criterion passes and you're still disappointed. Why?" Apply each answer as step 3 says. When an answer changes the design, return to step 4.
@@ -160,7 +160,7 @@ The request can be anything from one small change to a whole project or a brain 
      The body of the new refactor gives the number of each finding that it fixes. The issues that change the same code depend on that refactor. The issue that turns on a rule of the code standards comes after such a refactor. The changeset names the finding of each such refactor, so that the owner can cut it. Plan no fix of a finding that is left on purpose, or of a finding on code that the design doesn't change.
    - **Turn on the rules of the code standards.** When a code standard gives a limit on the size of a file, or refuses comments, an issue turns on that rule in `.factory/config`: `file-size.sh` with `SOURCE_FILES` and `MAX_FILE_LINES`, or `comments.sh` with `SOURCE_FILES` and `COMMENT_LINE`. When the source breaks the standard, that issue is the one that makes the source keep to it. When the source already keeps to it, that issue is the first one, after each refactor for an open design finding. When `KEEP_FILES` in `.factory/config` lists the rule's file, the issue that turns on the rule first removes the file from that list. When the repo has no file for the rule in `.factory/rules/`, that issue then runs the `tools/setup.sh` of this skill, which adds it.
    - Give each issue a `## Docs` section that names the specs and ADRs it builds on. The builder and the verifier read the docs that the section names, and `## Terms` of the docs index. The builder also reads each ADR that `## Code standards` of the docs index links.
-   - Give the label `factory:no-lock` to each issue whose design changes only Markdown files and files in `EVALS_DIR`, such as a change to a skill's text. Its criteria are human checks, and criteria that each name a file and the change in it, as [Acceptance criteria](#acceptance-criteria) says. Its builder makes no lock. An issue whose design also changes code or a script gets no such label. It keeps locked tests, except a refactor, which has no lock of its own.
+   - Give the label `factory:no-lock` to each issue whose design changes only Markdown files and files in `EVALS_DIR`, such as a change to a skill's text. [Acceptance criteria](#acceptance-criteria) says what its criteria are. Its builder makes no lock. An issue whose design also changes code or a script gets no such label. It keeps locked tests, except a refactor, which has no lock of its own.
    - Mark `factory:light` each issue with the label `factory:no-lock` whose change doesn't change what a reader of a skill does, such as a change of wording, a move of text or a fix of a typo. A change that adds or removes a rule, a step or a condition of a skill, changes what one of them asks the reader to do, or changes the order of the steps, changes what a reader does: such an issue gets no mark. The owner approves or removes each mark at gate 2, with the changeset. Write its criteria as [Acceptance criteria](#acceptance-criteria) says for a light issue.
    - **In a small change,** draft the term lines now, as the **Propose the terms** bullet of step 4 says.
    - **Draft each issue's goal** as `criteria-fit-the-purpose` says, and its criteria as [Acceptance criteria](#acceptance-criteria) says.
@@ -186,7 +186,7 @@ The request can be anything from one small change to a whole project or a brain 
 
 ## Roadmap
 
-`docs/roadmap.md` holds the milestones already placed, as an ordered list. Milestones are built one at a time, and those of the list in its order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge. The roadmap changes only on a milestone branch, through the milestone PR. Ideas not yet placed wait in the queue, as `factory:needs-refinement` issues, until the owner sets goals.
+`docs/roadmap.md` holds the milestones already placed, as an ordered list. [Milestone order](../run-milestone/SKILL.md#milestone-order) of `run-milestone` says when a milestone is built, and which milestones the list holds. The roadmap changes only on a milestone branch, through the milestone PR. Ideas not yet placed wait in the queue, as `factory:needs-refinement` issues, until the owner sets goals.
 
 ```markdown
 ## Roadmap
@@ -199,7 +199,14 @@ An entry is linked to its GitHub milestone by its exact title. Its status comes 
 
 ## Changing existing issues
 
-Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started if it's `factory:in-progress` or `factory:review`, has an open PR, or has a lock tag (`git ls-remote origin "refs/tags/acceptance/<N>"`). `factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
+Change the design first, then compare it with the open issues. A milestone that hasn't been detailed is just roadmap text, so change it freely. An issue has started when one of these holds:
+
+- It has the label `factory:in-progress` or `factory:review`.
+- It has an open PR.
+- Origin has a branch `issue-<N>-*`: `git ls-remote origin "refs/heads/issue-<N>-*"` prints a line.
+- It has a lock tag: `git ls-remote origin "refs/tags/acceptance/<N>"` prints a line.
+
+`factory:needs-human` alone doesn't tell you: the merge gate adds it to finished PRs too.
 
 - **Not started:** edit it in place. Keeping the number keeps `Depends on` links working.
 - **Not started, but split, merged or dropped:** create any replacements first, close it with `bash ${CLAUDE_SKILL_DIR}/tools/issue.sh replace <N> <M>`, and fix the issues that depend on it.

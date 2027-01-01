@@ -17,7 +17,7 @@ The factory's own tests prove that each way around the gate stays closed. They a
 
 ## Behaviour
 
-- Tests are files named `*.test.sh` under `test/`. `.factory/check.sh` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest.
+- Tests are files named `*.test.sh` under `test/`. `.factory/check.sh` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest. It doesn't run the linter on the text.
 - Tests run the scripts against throwaway git repos, with a fake `gh` on `PATH` instead of GitHub.
 - A test builds one fixture for a rule, and runs each case of the rule against it. A rule that is a pure decision, such as which paths a setting matches, is a table test of the decision, with no git repo.
 - No test sleeps for real. A test of a wait sets a short poll, or puts a fake `sleep` on `PATH`. A test of the check replaces the check's slow steps with stubs, unless the step is what it tests.
@@ -32,7 +32,8 @@ The factory's own tests prove that each way around the gate stays closed. They a
 - `FACTORY_ONLY_TESTS` makes the check run only the tests that it names. It holds paths relative to the checkout root, one a line. The steps that aren't tests still run. A named test that doesn't exist fails. When the setting is unset or empty, the check runs every test. With `FACTORY_CHECK_TESTS=off`, the check runs no test. With `FACTORY_CHECK_SHARD`, the check runs its share of the named tests. See [ADR 0097](../adrs/0097-name-the-only-tests-to-run.md).
 - The check runs this repo's [rules](rules.md):
   - `bans.sh`, with these bans in all shell scripts, tests included: `mapfile`, `tac`, `source <(...)`, `sed` with `\r`, and `sed` with `\n` in the replacement. Each ban names what to use instead.
-  - `comments.sh`, which allows only interface comments and lines that name an ADR in the factory's scripts, templates, hooks and workflows. See [ADR 0025](../adrs/0025-three-kinds-of-comment.md).
+  - `comments.sh`, which allows only interface comments and lines that name an ADR in the factory's scripts, templates, hooks and workflows. See [ADR 0025](../adrs/0025-three-kinds-of-comment.md). It is another script than the `comments.sh` that the plugin installs.
+  - `shipped.sh`, which checks what a shipped file names. See [What ships](factory.md#what-ships).
 
 ## Out of scope
 
