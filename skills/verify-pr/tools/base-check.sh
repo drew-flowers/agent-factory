@@ -14,9 +14,9 @@
 set -u
 
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools" && pwd)"
-. "$tools/config.sh"
-. "$tools/issue-locks.sh"
-. "$tools/acceptance-tests.sh"
+for part in config.sh issue-locks.sh acceptance-tests.sh check-settings.sh; do
+  . "$tools/$part" || { echo "base-check.sh: no check ran: can't read $tools/$part" >&2; exit 2; }
+done
 
 # refuse <reason>: say why no check ran, and exit 2.
 refuse() { printf 'base-check.sh: %s\n' "$1" >&2; exit 2; }
@@ -58,26 +58,21 @@ start="$(git merge-base "refs/remotes/origin/$base" HEAD)" || refuse "the checko
 lock_start="$(git merge-base "refs/remotes/origin/$base" "$locked")" \
   || refuse "the lock $lock and $base have no commit in common"
 
-# acceptance_files <from> <to>: print each file in ACCEPTANCE_DIR that <to> adds or changes, each one ended by a NUL.
-acceptance_files() {
-  git diff --no-renames --diff-filter=d --name-only -z "$1" "$2" -- ":(literal)$ACCEPTANCE_DIR"
-}
-
 # in_lock <path>: the lock holds the file.
 in_lock() { git cat-file -e "$locked:$1" 2>/dev/null; }
 
 files=()
 tests=""
 while IFS= read -r -d '' f; do
-  in_lock "$f" || continue
-  files+=(":(literal)$f")
-  is_acceptance_test "$f" || continue
-  tests="$tests$f"$'\n'
-done < <(acceptance_files "$start" HEAD)
+  ! in_lock "$f" || files+=(":(literal)$f")
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$start" HEAD)
+while IFS= read -r -d '' f; do
+  ! in_lock "$f" || tests="$tests$f"$'\n'
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$start" HEAD | pick_acceptance_tests)
 [ -n "$tests" ] || refuse "the PR adds or changes no test file that $lock holds"
 while IFS= read -r -d '' f; do
   ! in_lock "$f" || files+=(":(literal)$f")
-done < <(acceptance_files "$lock_start" "$locked")
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$lock_start" "$locked")
 
 tmp="$(mktemp -d)" || refuse "can't make a temporary folder"
 wt="$tmp/base"
@@ -86,6 +81,7 @@ trap 'exit 2' INT TERM
 git worktree add -q --detach "$wt" "$start" || refuse "can't check out $start"
 git -C "$wt" checkout -q "$locked" -- "${files[@]}" || refuse "can't check out the tests of $lock"
 
-unset FACTORY_RESULTS FACTORY_CHECK_TESTS FACTORY_CHECK_SHARD
+unset FACTORY_RESULTS
+unset_check_settings
 FACTORY_ONLY_TESTS="${tests%$'\n'}" bash "$root/.factory/check.sh" "$wt" && exit 0
 exit 1

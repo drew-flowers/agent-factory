@@ -2,6 +2,10 @@
 # The lock tags of an issue on origin: acceptance/<N> and each amendment, acceptance/<N>.<k>. Source it, and run its
 # functions in the clone. Runs on macOS's bash 3.2.
 
+# The most amendments that an issue's lock may have.
+MAX_AMENDMENTS=2
+: "${MAX_AMENDMENTS-}"
+
 # origin_tags: print origin's tags as git ls-remote does. Exit with git's status.
 origin_tags() { git ls-remote --tags origin; }
 
