@@ -4,6 +4,8 @@
 # A PR for an issue in a milestone targets milestone-<M>. There, anything that would need the owner is a flag for
 # the milestone review instead, and so is each line of the PR body that starts with "factory-choice:". The one
 # exception is a refactor that changes a file in ACCEPTANCE_DIR: only the owner merges it.
+# Each "factory-unrequested-rule:" line of the verdict's comment goes to the owner in the same way. Before a PR with
+# one merges into a milestone branch, the gate posts the rules on the open milestone PR, if there is one.
 #   merge-gate.sh <pr> [--dry-run]
 # When the trunk holds the gate, each file in its skills/work-issue/tools must be in this gate's folder too, the same.
 # FACTORY_GATE_RETRY_WAIT: the seconds between tries while GitHub's head of the PR differs from the fetched one.
@@ -173,6 +175,49 @@ tests_due_locked() { [ -n "$passed" ] && [ -s "$results" ]; }
 tests_due_prose() { return 1; }
 tests_due_refactor() { return 0; }
 
+# marked_lines: the jq filter for the comments of the PR: a line "comment" for each comment, then each of its lines
+# that starts with a mark of the verifier, "factory-verdict: " or "factory-unrequested-rule:", with no CR.
+marked_lines='.[] | "comment", (.body | gsub("\r"; "") | split("\n")[]
+  | select(startswith("factory-verdict: ") or startswith("factory-unrequested-rule:")))'
+
+# verdict_lines: each line on stdin that is a verdict.
+verdict_lines() { grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$'; }
+
+# read_unrequested_rules <commit>: set rules to the unrequested rules of the newest comment that holds a verdict for
+# <commit>: the text of each "factory-unrequested-rule:" line of it, without white space at either end. A
+# line with no text, or with only "none", is no rule. Reads the output of marked_lines on stdin.
+read_unrequested_rules() {
+  local rule
+  rules=()
+  while IFS= read -r rule; do
+    rules+=("$rule")
+  done < <(LC_ALL=C awk -v verdict="^factory-verdict: [a-z]+ $1([[:space:]]|$)" '
+    function close_comment() { if (holds) found = here; holds = 0; here = "" }
+    $0 == "comment" { close_comment(); next }
+    $0 ~ verdict { holds = 1 }
+    sub(/^factory-unrequested-rule:/, "") {
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+      if ($0 != "" && $0 != "none") here = here $0 "\n"
+    }
+    END { close_comment(); printf "%s", found }')
+}
+
+# post_unrequested_rules: when the milestone PR of $base is open, post the rules on it, unless a comment there
+# already says the same. Exits 1, with the gate's refusal, when a call fails.
+post_unrequested_rules() {
+  local mpr posted body
+  refuse_merge() { echo "GATE: NOT READY"; echo "- not merged, because $1"; exit 1; }
+  mpr="$(gh api "$R/pulls?head={owner}:$base&base=$trunk&state=open" --jq '.[].number')" \
+    || refuse_merge "the gate can't look for the open milestone PR of $base, to post the unrequested rules on it"
+  [ -n "$mpr" ] || return 0
+  body="factory-unrequested-rules: PR #$PR"$'\n'"$(printf -- '- %s\n' "${rules[@]}")"
+  posted="$(list "$R/issues/$mpr/comments" '.[] | .body | gsub("\r"; "") | gsub("\n"; "\u001f")')" \
+    || refuse_merge "the gate can't read the comments of the milestone PR of $base, PR $mpr"
+  ! LC_ALL=C grep -aqxF -- "${body//$'\n'/$'\037'}" <<<"$posted" || return 0
+  gh api -X POST "$R/issues/$mpr/comments" -f body="$body" >/dev/null \
+    || refuse_merge "the gate can't post the unrequested rules on PR $mpr, the milestone PR of $base"
+}
+
 # owner_rules: ask for each rule that sends a PR to the owner, or into a milestone branch flags it. Reads $labels.
 # A risk:high issue: a reason for each line of its "## Risk" section, or one that says it names no reason. It gets no
 # reason that it isn't risk:low.
@@ -184,6 +229,7 @@ tests_due_refactor() { return 0; }
 # A changed file doesn't count, and nor does one that already has a reason as a protected path or one of the docs.
 # The kind of the issue: owner_reason_<kind> gives its reason. Reads $kind.
 # A regex setting that grep -E can't read: PROTECTED or SUPPRESSIONS, when it isn't empty.
+# Unrequested rules: a reason for each one in $rules, with each ";" as ",", as in a factory-choice: flag.
 owner_rules() {
   local hit="" docs="" sups="" mds="" f s rc body reasons line
   for s in "PROTECTED=${PROTECTED:-}" "SUPPRESSIONS=${SUPPRESSIONS:-}"; do
@@ -225,6 +271,7 @@ owner_rules() {
   done < <(git diff --no-renames --diff-filter=A --name-only -z "origin/$base...$head")
   [ -z "$mds" ] \
     || add_owner_reason "adds Markdown files outside DOCS_DIR ($DOCS_DIR) and EVALS_DIR ($EVALS_DIR): ${mds% }"
+  for line in ${rules[@]+"${rules[@]}"}; do add_owner_reason "unrequested rule: ${line//;/,}"; done
 }
 
 # milestone_flags: set flags to the flags for the milestone review, and empty $human. Into a milestone branch, they
@@ -434,11 +481,12 @@ judge_refactor() {
   held="$(git ls-tree -r -z --name-only "$head" -- "$ACCEPTANCE_DIR" | LC_ALL=C tr '\000' '\n')"
 }
 
-# judge_verdict: judge the verdict on the PR's head, against the locks that read_locks found.
+# judge_verdict: judge the verdict on the PR's head, against the locks that read_locks found. Sets rules, the
+# unrequested rules of the verdict that it uses.
 judge_verdict() {
-  local verdicts verdict judged now got v sha lock
-  verdicts="$(list "$R/issues/$PR/comments" '.[].body' | tr -d '\r' \
-    | grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$')"
+  local comments verdicts verdict judged now got v sha lock used="$head"
+  comments="$(list "$R/issues/$PR/comments" "$marked_lines")"
+  verdicts="$(verdict_lines <<<"$comments")"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
     now="$(patch_id "$head")"; got=$?
@@ -448,7 +496,8 @@ judge_verdict() {
       while read -r _ v sha lock; do
         git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q --no-tags origin "$sha" 2>/dev/null || continue
         [ "$(patch_id "$sha")" = "$now" ] || continue
-        [ "$lock" != "$newest" ] || { verdict="$v"; judged="$lock"; echo "verdict carried from $sha: same patch"; }
+        [ "$lock" != "$newest" ] \
+          || { verdict="$v"; judged="$lock"; used="$sha"; echo "verdict carried from $sha: same patch"; }
         break
       done < <(awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' <<<"$verdicts")
     fi
@@ -466,10 +515,15 @@ judge_verdict() {
   else
     add_refusal "the verdict judged $judged, which isn't a lock of issue #$n on origin: run verify-pr"
   fi
+  [ -z "$verdict" ] || read_unrequested_rules "$used" <<<"$comments"
 }
 
+rules=()
 if [ "$(pr_field .merged)" = true ]; then
   if [ -n "$n" ]; then
+    comments="$(list "$R/issues/$PR/comments" "$marked_lines")" || { echo "can't read the comments of PR $PR" >&2; exit 1; }
+    read -r _ _ judged _ <<<"$(verdict_lines <<<"$comments" | tail -n 1)"
+    [ -z "$judged" ] || read_unrequested_rules "$judged" <<<"$comments"
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
     if grep -qxE 'factory:(no-lock|refactor)' <<<"$labels"; then
       newest_lock=""
@@ -559,6 +613,7 @@ if [ ${#human[@]} -gt 0 ]; then
 fi
 [ ${#flags[@]} -eq 0 ] || { echo "flags for the milestone review:"; printf -- '- %s\n' "${flags[@]}"; }
 if [ "$DRY" = --dry-run ]; then echo "GATE: WOULD MERGE into $base"; exit 0; fi
+[ ${#rules[@]} -eq 0 ] || [ "$base" = "$trunk" ] || post_unrequested_rules
 gh api -X PUT "$R/pulls/$PR/merge" -f merge_method=squash -f sha="$head" >/dev/null || { echo "merge failed" >&2; exit 1; }
 gh api -X DELETE "$R/git/refs/heads/$branch" >/dev/null || echo "merged, but couldn't delete branch $branch" >&2
 finish || exit 1
