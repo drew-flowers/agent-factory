@@ -19,6 +19,7 @@ The factory's own tests prove that each way around the gate stays closed. They a
 
 - Tests are files named `*.test.sh` under `test/`. `.factory/check.sh` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest. It doesn't run the linter on the text.
 - Tests run the scripts against throwaway git repos, with a fake `gh` on `PATH` instead of GitHub.
+- The fake `gh` refuses what the real `gh` refuses, and gives back what GitHub gives back. For example, a comment that a script posts comes back with the footer that a session's tools add to it. When a run with the real `gh` shows another difference, the fix of that fault changes the fake in `test/lib/`, and not only the setup of one test. Each test that uses the fake then meets the difference, also a test of a script that nobody wrote yet. A fake that is kinder than GitHub lets a locked test pass while the product fails.
 - A test builds one fixture for a rule, and runs each case of the rule against it. A rule that is a pure decision, such as which paths a setting matches, is a table test of the decision, with no git repo.
 - No test sleeps for real. A test of a wait sets a short poll, or puts a fake `sleep` on `PATH`. A test of the check replaces the check's slow steps with stubs, unless the step is what it tests.
 - No test is a probe, a duplicate of another test, or a test of a migration that is done. A probe is an input that no real run produced.
