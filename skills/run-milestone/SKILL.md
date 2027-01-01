@@ -36,7 +36,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 
    - If the milestone is missing or has no issues, end the loop, and ask the owner whether to run `/shape`. On a yes, invoke the `shape` skill.
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
-   - **A lessons PR of an earlier milestone.** A milestone PR of `<K>` merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number. This prints each lessons PR, a PR of [the retro](#the-retro):
+   - **A lessons PR of an earlier milestone.** [Milestone order](#milestone-order) says how to tell whether the milestone PR of `<K>` merged. This prints each lessons PR, a PR of [the retro](#the-retro):
 
      ```bash
      gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100" --jq '.[] | select(.head.ref | test("^retro-[0-9]+$")) | "\(.number) \(.head.ref) \(.base.ref) \(.state) \(.merged_at) \(.merge_commit_sha)"'
@@ -45,7 +45,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
      Take each lessons PR from a branch `retro-<K>`, for another milestone `<K>` whose milestone PR merged:
      - **It is open:** set its base to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`.
      - **It merged,** and `git merge-base --is-ancestor <merge commit> origin/<branch>` fails for both `<trunk>` and `milestone-<M>`: merge that commit into `milestone-<M>`: `git fetch origin <merge commit> && git switch milestone-<M> && git pull && git merge <merge commit> && git push`. When the merge conflicts, abort it, notify the owner with the link of the lessons PR, and go on with the run.
-   - Milestones are built one at a time, those of the roadmap in roadmap order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge. If another `milestone-*` branch isn't merged into the trunk (`git merge-base --is-ancestor origin/<branch> origin/<trunk>` fails), and its milestone PR didn't merge, tell the owner which, and end the loop.
+   - When the branch of another milestone waits for its merge, as [Milestone order](#milestone-order) says, tell the owner which, and end the loop.
    - **A refactor of an earlier round.** Look for an open issue of [a fix round](#the-fix-round) that is in an earlier milestone `<K>`, whose milestone PR merged. This prints each open refactor of a round with its milestone:
 
      ```bash
@@ -74,6 +74,17 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
 4. **Post the usage.** Do this at the end of the run, also when an issue is escalated or fails. A run that reaches item 4 of [Finish the milestone](#finish-the-milestone) does it there, before the counts. A run posts its usage once. Each builder and each lander is a subagent with an agent id, which the agent tool gives when the subagent starts or reports. During step 3, write down the agent id of each builder and each lander, with its issue. Name each one's role `builder-<N>` or `lander-<N>`, for issue `<N>`. Several builders of one issue have the same role. Each subagent of [The design review](#the-design-review) has the role `review-<N>`, for the first issue `<N>` of the round. When the round has no issue, give `usage.sh` no role for it, so its usage counts as coordination. Give no role to a subagent of [the retro](#the-retro), so its usage counts as coordination too. Then run `bash ${CLAUDE_SKILL_DIR}/tools/usage.sh --since <start> <role>=<agent id>...`, once, with each role and agent id of the run. Its lines for the roles that end with `-<N>` are the usage of issue `<N>`. It always prints the `coordination` line, the run's own usage. Post one comment on each issue of the batch: `gh api "repos/{owner}/{repo}/issues/<N>/comments" -F body=@<file>`. The comment starts with `factory-usage:`, then holds those lines, as the script printed them. The comment on the first issue of the batch also holds the `coordination` line. Post no comment on an issue of the milestone that is not in the batch, unless the run ran the design review or the retro. A run that ran the design review also posts a comment on the first issue `<N>` of the round, with the lines of `review-<N>`. When the batch of a run that ran the design review or the retro is empty, the comment with the `coordination` line goes on the first issue of the round that this run created. When this run created no issue of a round, it goes on the issue of the milestone with the lowest number. When `usage.sh` exits 1, an argument is wrong: fix it, and run the script again.
 5. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
+
+## Milestone order
+
+Milestones are built one at a time, those of the roadmap in roadmap order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge.
+
+The branch `milestone-<K>` of another milestone waits for its merge when both of these hold:
+
+- The branch isn't merged into the trunk: after `git fetch origin`, `git merge-base --is-ancestor origin/milestone-<K> origin/<trunk>` fails.
+- The milestone PR of `<K>` didn't merge. It merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number.
+
+`git branch -r --list 'origin/milestone-*'` prints the branches.
 
 ## Building a batch
 
@@ -283,7 +294,7 @@ After a review, when the round has no issue, go on to [Finish the milestone](#fi
 
 ### An issue that no builder started
 
-A builder started an issue when the issue has the label `factory:in-progress` or `factory:review`, or when `git branch -r --list 'origin/issue-<N>-*'` prints a branch. After you apply [the owner's answers](#the-owners-answers), and before you give an issue of a fix round to a builder, read each open issue of a fix round in this milestone that no builder started. When its `## Findings` section numbers a finding that is left on purpose in the record, ask the owner nothing, and act on the one case that holds:
+[Changing existing issues](../shape/SKILL.md#changing-existing-issues) of `shape` says when an issue has started. A builder started each such issue. After you apply [the owner's answers](#the-owners-answers), and before you give an issue of a fix round to a builder, read each open issue of a fix round in this milestone that no builder started. When its `## Findings` section numbers a finding that is left on purpose in the record, ask the owner nothing, and act on the one case that holds:
 
 - **Other findings stay.** Remove the finding and its criterion from the issue's body. `## Locked tests` and `## Docs` then name what the findings that stay need, as [The fix round](#the-fix-round) says. Write the whole body to a file, and replace the issue's body with it: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh edit <N> --risk high < <file>`.
 - **No finding stays.** Close the issue with no merge: `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed -f state_reason=not_planned`.
@@ -465,7 +476,7 @@ Below it, give each `factory:` line of the retro's report, without its mark: it 
 
 ## The notes pass
 
-The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. A finding of the design review is no note: it goes in the `## Design` section, not in `## Notes`. A finding below the heading `Copies for the fix round`, a `factory-note: copy:` line and a `factory-note: code standard:` line are no notes either: they go to [the fix round](#the-fix-round). Write it each time you write the PR's body:
+The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. A finding of the design review is no note: it goes in the `## Design` section, not in `## Notes`. A finding below the heading `Copies for the fix round`, a `factory-note: copy:` line and a `factory-note: code standard:` line are no notes either. For the ones that the fix round takes, see [the design record](#the-design-record) and [`findings-are-about-the-diff`](../findings-are-about-the-diff/SKILL.md). Write it each time you write the PR's body:
 
 1. **Collect.** Take each `factory-note:` line of the bodies of the PRs of the milestone's issues, except the lines that start with `factory-note: copy:` or `factory-note: code standard:`. Take each note below the headings `Notes for the owner` and `Old faults` of their verdict comments, and each note that this skill wrote.
 2. **Merge.** Two notes that name the same fault in the same file are one note. The note names each issue that it came from.

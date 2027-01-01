@@ -14,7 +14,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 - A PR can't change the rules that judge it.
 - A run of only some tests never proves a merge.
 - No PR merges round the lock. Only a lock on origin counts, the tests come before the code, and the verdict covers the tests and the patch that merge.
-- While CI runs, the builder watches it through to the merge, rather than treating "CI still running" as a fault.
+- While CI runs, the PR is watched through to the merge. "CI still running" isn't a fault.
 
 ## Behaviour
 
@@ -29,7 +29,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 
 - The gate refuses a PR that isn't open, or is a draft.
 - It refuses when the head that it fetched isn't GitHub's head of the PR. It tries again for a short time first, because GitHub's API can lag just after a push.
-- It refuses when the branch is behind its base. The builder rebases.
+- It refuses when the branch is behind its base. The branch must then be rebased.
 - It refuses a branch that isn't named `issue-<N>-...`, and a PR whose body doesn't close issue #N. It refuses a PR whose base isn't the issue's branch: `milestone-<M>` for an issue in milestone M, or else the trunk.
 
 ### Proof of a pass
@@ -51,7 +51,7 @@ The gate merges a PR only on a pass that something proved. Every locked test ran
 
 ### An issue with no lock
 
-An issue that changes only prose has no locked tests. Its criteria are named changes and human checks. See [skill changes](skill-changes.md).
+An issue that changes only prose has no locked tests. [Criteria](skill-changes.md#criteria) of skill changes says what its criteria are.
 
 - The gate accepts a PR with no lock for prose only when its issue has the label `factory:no-lock`, and origin has no lock tag of the issue. If the issue has a lock tag, the rules of the lock apply, whatever its labels.
 - Every file that the PR changes, adds or removes must be a Markdown file or a file in `EVALS_DIR`. The gate reads `EVALS_DIR` from the trunk's `.factory/config`, as it reads the other settings. No file may be in `ACCEPTANCE_DIR`. Any other file makes the gate refuse, and the reason names the file and says that the issue needs locked tests. `EVALS_DIR` is a setting in `.factory/config`, `evals` by default.
@@ -70,11 +70,11 @@ An issue that changes only prose has no locked tests. Its criteria are named cha
 ### CI
 
 - The gate reads the check runs on the head commit. A run that ended any way but success, neutral or skipped makes it refuse. A run still queued or in progress makes it refuse with "CI still running". See [ADR 0009](../adrs/0009-builder-waits-for-ci.md).
-- A head with no runs passes this rule only when no earlier head of the PR had runs, as in a repo with no CI. If an earlier head had runs, the gate refuses with "no CI ran on the head", and the builder pushes again.
-- The gate never waits. The builder waits with `ci-wait.sh`, then runs the gate again.
-- `ci-wait.sh <pr>` waits while CI runs on the PR's head, then says how it ended. It exits 0 when every run ended success, neutral or skipped. It also exits 0 when the repo has no active workflow and the head has no runs. It exits 1 when a run ended any other way. It names each such run with its link, so the builder can open it or run it again. It exits 2 when runs were still going after `FACTORY_CI_WAIT` seconds. It exits 3 when a setting isn't a whole number of seconds.
+- A head with no runs passes this rule only when no earlier head of the PR had runs, as in a repo with no CI. If an earlier head had runs, the gate refuses with "no CI ran on the head", and the branch needs a new push.
+- The gate never waits. After "CI still running", the next step is to wait with `ci-wait.sh`, then run the gate again. [Roles](factory.md#roles) of the factory says who waits for CI and who rebases.
+- `ci-wait.sh <pr>` waits while CI runs on the PR's head, then says how it ended. It exits 0 when every run ended success, neutral or skipped. It also exits 0 when the repo has no active workflow and the head has no runs. It exits 1 when a run ended any other way. It names each such run with its link, so that it can be opened or run again. It exits 2 when runs were still going after `FACTORY_CI_WAIT` seconds. It exits 3 when a setting isn't a whole number of seconds.
 - `ci-wait.sh` reports no pass while it waits for runs to start. When no run starts within `FACTORY_CI_START` seconds and an earlier head of the PR had runs, it says that CI didn't start and exits 1.
-- `land.sh <pr>` takes a PR from CI to the merge. It waits with `ci-wait.sh`, runs the trunk's copy of the gate, and runs both again while the gate says "CI still running". Its last line names the result and the builder's next step. The results are: merged, refused, CI failed, CI still running, needs the owner, behind its base, and needs a verdict. It never pushes, rebases or verifies. For the trunk's copy of the gate, it takes the whole `skills/work-issue/tools` folder of the trunk, so a gate that is split into several files still runs.
+- `land.sh <pr>` takes a PR from CI to the merge. It waits with `ci-wait.sh`, runs the trunk's copy of the gate, and runs both again while the gate says "CI still running". Its last line names the result and the next step. The results are: merged, refused, CI failed, CI still running, needs the owner, behind its base, and needs a verdict. It never pushes, rebases or verifies. For the trunk's copy of the gate, it takes the whole `skills/work-issue/tools` folder of the trunk, so a gate that is split into several files still runs.
 
 ### A refactor
 
@@ -112,6 +112,6 @@ The gate also takes each unrequested rule to the owner. See [unrequested rules](
 ## Out of scope
 
 - Telling the verifier's verdict from one that someone else posted.
-- Waiting for CI. The builder does that.
+- Waiting for CI in the gate.
 - Code that a builder wrote before the tests but didn't commit. The gate reads only the history.
 - A builder that sets out to beat the gate. An example is a change to the gate's clone, or to the check's results file, while the gate runs. The factory spends effort on a guard in proportion to the evidence of the fault, as [the factory](factory.md) says. See [ADR 0019](../adrs/0019-guard-against-mistakes-not-attacks.md).

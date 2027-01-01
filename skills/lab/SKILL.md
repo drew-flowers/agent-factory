@@ -98,7 +98,7 @@ Write the handoff in the journal, and invoke the `ste` skill on it, because `/sh
 - **Decision:** the owner's call.
 ```
 
-A **model check** is a type of experiment. It tries every order of a design's paths, and shows each path that breaks a promise. `${CLAUDE_SKILL_DIR}/references/model-checks.md` says when it fits and how to run it. Read it before you agree the card. The card has these lines in place of the Model and Variants lines:
+A **model check** is a type of experiment. `${CLAUDE_SKILL_DIR}/references/model-checks.md` says what a model check is, when it fits and how to run it. Read it before you agree the card. The card has these lines in place of the Model and Variants lines:
 
 - **Promises:** each rule that holds after every path, in the owner's words.
 - **Paths:** each way in which the state changes.

@@ -58,7 +58,7 @@ A criterion of an issue that changes only prose names a file and the change in i
 ### The builder
 
 - Before the builder changes a skill's text, it reads the whole file that holds the text. Then the new lines agree with the rest of it.
-- It writes to the standards for editing skills, and runs `.factory/check.sh`, which runs the `ste` linter.
+- It writes to the standards for editing skills, and runs `.factory/check.sh`. [Tests of the factory](tests-of-the-factory.md#behaviour) says what the check runs.
 
 ### The verifier
 
@@ -66,7 +66,7 @@ A criterion of an issue that changes only prose names a file and the change in i
 - It reads the changed words once against the standards for editing skills. Each place that breaks a standard is a note for the owner. A note doesn't change the verdict.
 - It reports each change of what a reader does that no criterion names, as [unrequested rules](unrequested-rules.md#the-verifiers-report) says. Each other change that no criterion names is a note for the owner.
 
-An issue that changes only prose has the label `factory:no-lock`. Its PR may change only Markdown files. See [the gate](merge-gate.md#an-issue-with-no-lock).
+An issue that changes only prose has the label `factory:no-lock`. [The gate](merge-gate.md#an-issue-with-no-lock) says which files its PR may change.
 
 ### A light change
 
