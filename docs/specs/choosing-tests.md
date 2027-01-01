@@ -35,9 +35,9 @@ An agent that understands a rule can say how the rule would break. It tests that
 ### Drawn inputs
 
 - Drawn inputs are inputs that a generator picks, such as random values or random sessions of the product.
-- A builder and a verifier draw no inputs, except those that a criterion asks for. No reason of their own allows it.
+- A builder and a verifier draw no inputs, except those that a criterion asks for. No reason of their own allows it. They test and probe with chosen scenes.
 - A property criterion asks for them with a line `Drawn:`. The line gives the number of inputs, the seed and the states that they must reach. It also says why no chosen scene does the job. The owner sees the line at gate 2, and keeps it or cuts it. The test asserts that the drawn inputs reached each of those states.
-- A property criterion with no such line is tested with a chosen scene for each edge and each state that it names.
+- A property criterion is tested with a chosen scene for each edge and each state that it names, also when it has a `Drawn:` line.
 - An experiment of `/lab` can draw inputs, because the owner agrees its card first.
 - When a verifier suspects a fault that only drawn inputs would show, it doesn't run them. The verdict is `human`, as for each suspicion, and says what the verifier suspects.
 

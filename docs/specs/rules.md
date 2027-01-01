@@ -53,8 +53,8 @@ A rule that the owner wants kept is a check that fails and names the fix. A rule
 
 ### What goes to the owner
 
-- `.factory/` is in `PROTECTED`. So a PR that adds, changes or removes a rule or a ban goes to the owner. In a milestone, the gate flags it.
-- `SUPPRESSIONS` is a regex in `.factory/config` for a line that silences a tool, such as `shellcheck disable`. The gate sends a PR that adds such a line to the owner. In a milestone, the gate flags it. See [the gate](merge-gate.md).
+- `.factory/` is in `PROTECTED`. [What goes to the owner](merge-gate.md#what-goes-to-the-owner) of the gate says what the gate does with a PR that adds, changes or removes a rule or a ban.
+- For the setting `SUPPRESSIONS`, and a PR that adds a line that silences a tool, see [What goes to the owner](merge-gate.md#what-goes-to-the-owner) of the gate.
 
 ### Causes
 
