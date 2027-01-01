@@ -175,10 +175,12 @@ tests_due_locked() { [ -n "$passed" ] && [ -s "$results" ]; }
 tests_due_prose() { return 1; }
 tests_due_refactor() { return 0; }
 
-# marked_lines: the jq filter for the comments of the PR: a line "comment" for each comment, then each of its lines
-# that starts with a mark of the verifier, "factory-verdict: " or "factory-unrequested-rule:", with no CR.
-marked_lines='.[] | "comment", (.body | gsub("\r"; "") | split("\n")[]
-  | select(startswith("factory-verdict: ") or startswith("factory-unrequested-rule:")))'
+# marked_lines: a line "comment" for each comment of the PR, then each of its lines that starts with a mark of the
+# verifier, "factory-verdict: " or "factory-unrequested-rule:", with no CR. Fails when it can't read the comments.
+marked_lines() {
+  list "$R/issues/$PR/comments" '.[] | "comment", (.body | gsub("\r"; "") | split("\n")[]
+    | select(startswith("factory-verdict: ") or startswith("factory-unrequested-rule:")))'
+}
 
 # verdict_lines: each line on stdin that is a verdict.
 verdict_lines() { grep -E '^factory-verdict: [a-z]+ [0-9a-f]{40}([[:space:]].*)?$'; }
@@ -485,7 +487,7 @@ judge_refactor() {
 # unrequested rules of the verdict that it uses.
 judge_verdict() {
   local comments verdicts verdict judged now got v sha lock used="$head"
-  comments="$(list "$R/issues/$PR/comments" "$marked_lines")"
+  comments="$(marked_lines)"
   verdicts="$(verdict_lines <<<"$comments")"
   read -r _ verdict _ judged <<<"$(grep -E "^factory-verdict: [a-z]+ $head([[:space:]]|\$)" <<<"$verdicts" | tail -1)"
   if [ -z "$verdict" ] && [ -n "$verdicts" ]; then
@@ -521,7 +523,7 @@ judge_verdict() {
 rules=()
 if [ "$(pr_field .merged)" = true ]; then
   if [ -n "$n" ]; then
-    comments="$(list "$R/issues/$PR/comments" "$marked_lines")" || { echo "can't read the comments of PR $PR" >&2; exit 1; }
+    comments="$(marked_lines)" || { echo "can't read the comments of PR $PR" >&2; exit 1; }
     read -r _ _ judged _ <<<"$(verdict_lines <<<"$comments" | tail -n 1)"
     [ -z "$judged" ] || read_unrequested_rules "$judged" <<<"$comments"
     labels="$(list "$R/issues/$n/labels" '.[].name')" || { echo "can't read the labels of issue #$n" >&2; exit 1; }
