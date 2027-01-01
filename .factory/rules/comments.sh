@@ -62,16 +62,26 @@ files=(
   skills/verify-pr/tools/base-check.sh
   skills/verify-pr/tools/print-rubric.sh
   skills/work-issue/tools/acceptance-tests.sh
+  skills/work-issue/tools/check-settings.sh
   skills/work-issue/tools/ci-runs.sh
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/config.sh
   skills/work-issue/tools/decision.sh
+  skills/work-issue/tools/gate-after-merge.sh
+  skills/work-issue/tools/gate-issue.sh
+  skills/work-issue/tools/gate-lock.sh
+  skills/work-issue/tools/gate-owner.sh
+  skills/work-issue/tools/gate-verdict.sh
+  skills/work-issue/tools/issue-base.sh
+  skills/work-issue/tools/issue-branch.sh
   skills/work-issue/tools/issue-locks.sh
+  skills/work-issue/tools/issue-section.sh
   skills/work-issue/tools/land.sh
   skills/work-issue/tools/lock-tests.sh
   skills/work-issue/tools/merge-gate.sh
   skills/work-issue/tools/seconds.sh
   skills/work-issue/tools/trunk.sh
+  skills/work-issue/tools/verdict-line.sh
 )
 
 fix="make a rule a check, point a decision to its ADR, or move an interface to the top of the file or above its function"

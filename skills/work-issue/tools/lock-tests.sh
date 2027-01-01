@@ -22,15 +22,17 @@ tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$tools/issue-locks.sh"
 . "$tools/acceptance-tests.sh"
 . "$tools/seconds.sh"
+. "$tools/check-settings.sh"
+. "$tools/issue-base.sh"
+. "$tools/issue-branch.sh"
 given="${FACTORY_LOCK_WAIT:-180}"
 WAIT="$(whole_seconds "$given")" || { echo "FACTORY_LOCK_WAIT must be a whole number of seconds, not: $given" >&2; exit 1; }
-MAX_AMENDMENTS=2
 cd "$(git rev-parse --show-toplevel)"
 unset ACCEPTANCE_TESTS
 eval "$(config_text .factory/config)"
 branch="$(git branch --show-current)"
-[[ "$branch" =~ ^issue-([0-9]+)- ]] || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
-n="${BASH_REMATCH[1]}"; lock="acceptance/$n"
+n="$(branch_issue "$branch")" || { echo "not on an issue-<N>-... branch: $branch" >&2; exit 1; }
+lock="acceptance/$n"
 lock_subject="Add acceptance tests for #$n"; amend_subject="Amend acceptance tests for #$n"
 marker="$(git rev-parse --git-path "factory-amend-$n")"
 
@@ -119,9 +121,8 @@ find_lock_tests() {
   lock_tests=""
   while IFS= read -r -d '' f; do
     [ -e "$f" ] || continue
-    is_acceptance_test "$f" || continue
     lock_tests="$lock_tests$f"$'\n'
-  done < <(git diff --no-renames --diff-filter=d --name-only -z "$@" -- "$ACCEPTANCE_DIR")
+  done < <(acceptance_changes "$@" | pick_acceptance_tests)
 }
 
 # check_tests <undo> <git diff arguments>...: run the checkout's .factory/check.sh with FACTORY_RESULTS before a
@@ -139,7 +140,7 @@ check_tests() {
   echo "running the check before locking: .factory/check.sh"
   find_lock_tests "$@"
   (
-    unset FACTORY_CHECK_TESTS FACTORY_CHECK_SHARD FACTORY_ONLY_TESTS
+    unset_check_settings
     [ -z "$lock_tests" ] || export FACTORY_ONLY_TESTS="${lock_tests%$'\n'}"
     FACTORY_RESULTS="$results" bash .factory/check.sh .
   ) > "$rdir/output" 2>&1 || true
@@ -195,10 +196,8 @@ undo_branch() {
 
 # fetch_base: set base to the branch that the issue's PR targets, milestone-<M> or the trunk, and fetch it.
 fetch_base() {
-  local m
-  m="$(gh api "repos/{owner}/{repo}/issues/$n" --jq '.milestone.number // empty')" \
-    || { echo "can't read issue #$n to find its base branch" >&2; exit 1; }
-  if [ -n "$m" ]; then base="milestone-$m"; else base="$(bash "$tools/trunk.sh")" || exit 1; fi
+  base="$(issue_base "$n" "")" || { echo "can't read issue #$n to find its base branch" >&2; exit 1; }
+  [ -n "$base" ] || base="$(bash "$tools/trunk.sh")" || exit 1
   git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" \
     || { echo "can't fetch $base, the base branch of issue #$n" >&2; exit 1; }
 }
@@ -258,13 +257,13 @@ refuse_changed_earlier_tests() {
 only_tests() {
   local f files=() s=0 sha
   sha="$(git rev-parse "$1")"
-  git diff --quiet --no-renames "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR" || s=$?
+  outside_acceptance "$sha" --quiet || s=$?
   [ "$s" = 0 ] || [ "$s" = 1 ] || { echo "can't read the files that $sha changes" >&2; exit 1; }
   find_changed_earlier_tests "$sha^" "$sha"
   [ "$s" = 1 ] || [ -n "$changed_earlier_tests" ] || return 0
   if [ "$s" = 1 ]; then
     while IFS= read -r -d '' f; do files+=("$f"); done \
-      < <(git diff --no-renames --name-only -z "$sha^" "$sha" -- . ":(exclude,literal)$ACCEPTANCE_DIR")
+      < <(outside_acceptance "$sha" --name-only -z)
     echo "$sha, the commit \"$lock_subject\", changes files outside $ACCEPTANCE_DIR:" >&2
     printf '  %s\n' "${files[@]}" >&2
   fi
