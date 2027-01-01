@@ -115,4 +115,4 @@ The rules about a number don't apply to a model check: ask for no number, and gi
 - **Feedback loops:** each loop as a chain of effects, marked reinforcing or balancing, with the experiment that confirmed it. A reinforcing loop with nothing to balance it is a runaway.
 - **Topics:** each topic's status: open, parked, ready or handed off.
 
-Sketch diagrams in ASCII during the conversation, because a terminal shows Mermaid as source. Use Mermaid in the files. When the session has a tool that publishes a private page the owner can comment on, offer one for a dense matrix or a contact sheet. The files in the lab stay the record.
+[Diagrams](../shape/SKILL.md#diagrams) of `shape` says how to sketch a diagram, and when to offer the owner a private page.

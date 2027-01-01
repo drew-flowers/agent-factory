@@ -8,7 +8,7 @@ argument-hint: "<changeset file> [<milestone> | <branch>]"
 
 # Check criteria
 
-You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a probe of [Kinds of probe](#kinds-of-probe) shows to be wrong, each line that the **Knock-ons** probe finds, each line of the domain model that the **Model lines** probe finds, each word that the **Terms** probe finds, and each class and each fact that the **Structure** probe finds, so that each is settled before any builder starts: at gate 2 of `/shape`, or with the merge of a `run-milestone` approval PR. The owner settles each finding, except a finding of the kind **Structure**, which the caller fixes itself.
+You check draft criteria that another session wrote. You have none of its design conversation, and that's your value: the session that wrote the criteria is anchored on its own design. Find each criterion that a probe of [Kinds of probe](#kinds-of-probe) shows to be wrong, each line that the **Knock-ons** probe finds, each line of the domain model that the **Model lines** probe finds, each word that the **Terms** probe finds, and each class and each fact that the **Structure** probe finds, so that each is settled before any builder starts: at gate 2 of `/shape`, or with the merge of a `run-milestone` approval PR. The owner settles each finding, except a finding of the kind **Structure**, which the caller fixes itself, in the draft issues, and asks the owner nothing about it: the caller changes their `## Structure` sections, and their criteria, `## Depends on` and `## Touches` where the new structure changes them.
 
 Arguments: $ARGUMENTS. The first argument is the path of a file outside the clone that holds the draft issues of a changeset. It can also list, under a line `Model lines:`, the lines of the domain model that the design adds or changes. A second argument is the number of the milestone that the issues go into, or the name of a branch on origin that the issues will build on.
 
@@ -41,7 +41,7 @@ Arguments: $ARGUMENTS. The first argument is the path of a file outside the clon
    - Structure: <the class or the fact>: <each issue>: <the jobs of the class, or the places that would work out the fact>: <file and line in the source, when there is one>
    ```
 
-   List each probe that you ran, also when it showed no fault. When no probe shows a fault, write `Findings: none`. A finding is only a fault that a probe of [Kinds of probe](#kinds-of-probe) showed. Propose no fix: the caller proposes the fixes, and the owner settles each one. The exception is a finding of the kind **Structure**: the caller fixes it itself, and asks the owner nothing about it.
+   List each probe that you ran, also when it showed no fault. When no probe shows a fault, write `Findings: none`. A finding is only a fault that a probe of [Kinds of probe](#kinds-of-probe) showed. Propose no fix: the caller proposes the fixes, and the owner settles each one. For a finding of the kind **Structure**, [Check criteria](#check-criteria) says who fixes it.
 
 ## Kinds of probe
 
