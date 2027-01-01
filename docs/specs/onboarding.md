@@ -31,7 +31,7 @@ How a project gets the factory, and keeps its files, terms and domain model up t
 `/onboard` looks at each part in this order, and does the ones that are missing:
 
 1. **The install.** It runs `setup.sh`, which adds each missing label, and each missing file that `KEEP_FILES` doesn't list. Then it refreshes the [installed files](#installed-files).
-2. **The check.** When `.factory/check.sh` runs no command of the project yet, it fills in the project's verification command. When the check doesn't name `FACTORY_ONLY_TESTS`, it adds the setting, so that the check can run only the tests that the setting names. When the project's test tool can't run single tests, a comment in the check names the setting and says so.
+2. **The check.** When `.factory/check.sh` runs no command of the project yet, it fills in the project's verification command. For the setting `FACTORY_ONLY_TESTS` in the check, see [Runs of the check](factory.md#runs-of-the-check).
 3. **The code standards.** When `## Code standards` of the docs index is missing, empty or the template's text, it drafts the ADRs that [code design](code-design.md#code-standards) lists. It drafts them from the project's language, its code and the owner's words, and marks each guess `(agent)`.
 4. **The terms and the domain model.** When the project has code, and `## Domain model` of the index is missing, empty or the template's text, it reads the specs and all the source. It drafts the terms and [the domain model](design.md#the-domain-model) of one area, with the breaking scene of each rule, and marks each guess `(agent)`. The owner corrects them, and then the next area starts. After the last area, it lists each word that two areas use for different things, and each rule that has two keepers. The owner settles each one.
 5. **The breaks.** After part 4, it lists each place where the code breaks the corrected model, with the file, the line and the rule. The owner chooses for each one: `/bug`, the queue or drop. A bug quotes a line that the owner approved, so `/bug` starts after the owner merges the PR.
@@ -46,7 +46,7 @@ A line of the model that `/onboard` drafts from existing code gets no criterion 
 
 ### The offer
 
-- `/onboard` starts when the owner asks for it, or says yes to an offer.
+- For when `/onboard` starts, see **Handoffs** in [Roles](factory.md#roles) of the factory.
 - `/shape` makes the offer before the design starts, and waits for the answer. The offer lists the code standards when the request changes code and the project has none. It lists the terms and the domain model when the project has code and no model. A small change gets no offer.
 - When the owner accepts a part, `/onboard` runs first. The design goes on after the owner merges its PR. When the owner declines every part, the design goes on at once.
 - A part that the owner declines gets a line that is only `None`, in `## Code standards` or in `## Domain model` of the docs index. The line goes into the PR of `/onboard`, or with the docs of the design when `/onboard` doesn't run. `/shape` offers that part no more.
