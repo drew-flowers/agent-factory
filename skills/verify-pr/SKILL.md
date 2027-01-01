@@ -72,7 +72,7 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
 
    Then, for every issue, with a lock or with none, read each `factory-criterion-narrowed:` line of the PR body. For an issue with a lock, also read each locked test of that line's criterion at `<latest lock>`. A line is a note for the owner when it breaks a condition of the section "A decision that narrows a criterion" of `${CLAUDE_SKILL_DIR}/../work-issue/SKILL.md`. The note names the condition. The conditions are: the issue has a `factory-decision:` whose rule makes the criterion false in some states; the new words state that rule as their limit; and the new words cover each state that a locked test of the criterion checks, and give no other result for it. A `factory-criterion-narrowed:` line is never a fail finding.
 6. **Read the skill text** that the PR changes, whatever the issue's labels, once, against the standards for editing skills in `${CLAUDE_SKILL_DIR}/../audit/standards.md`. Each place where the PR's words break a standard is a note for the owner.
-7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. A fault that the rubric counts as a finding, and that a command shows breaks a criterion of the issue, is a fail finding with the cause `code`. Each other fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`, is a note for the owner, except a second copy, which the paragraph **Second copies** of this step judges. A note of the second kind names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Each place where the diff uses another word for a term that `## Terms` of the docs index, as step 1 read it, defines is a note for the owner. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says.
+7. **Read the diff** (`gh api "repos/{owner}/{repo}/pulls/<PR>" -H "Accept: application/vnd.github.diff"`) for correctness, and judge it by the rubric that step 1 read from the base, and by the principle skill `from-first-principles`. A fault that the rubric counts as a finding, and that a command shows breaks a criterion of the issue, is a fail finding with the cause `code`. Each other fault that the rubric counts as a finding, and each place where the diff breaks `from-first-principles`, is a note for the owner, except a second copy, which the paragraph **Second copies** of this step judges, and an unrequested rule, which gets the line that [Unrequested rules](#unrequested-rules) gives. A note of the second kind names the file and the lines that the PR adds, and the file and the lines of the earlier step or line that they alter. Each place where the diff uses another word for a term that `## Terms` of the docs index, as step 1 read it, defines is a note for the owner. Sort each finding of this step as the principle skill `findings-are-about-the-diff` says. Then judge each `factory-choice:` line of the PR body as [Choices](#choices) says. Then find the unrequested rules of the diff, as [Unrequested rules](#unrequested-rules) says.
 
    **Second copies.** Follow the principle skill `model-the-domain`. A second copy is code that works out what other code of the source already works out, so that one change of a rule must reach both. Two places that look alike and answer different questions are no finding. The section "Source" of `${CLAUDE_SKILL_DIR}/../review-design/SKILL.md` says which files are source, and a test is no source. For the logic that the diff adds, search the source of the PR's head, in `<worktree>`, and of its base, such as with `git grep <pattern> origin/<base>`.
 
@@ -88,6 +88,8 @@ You're checking someone else's work on PR $ARGUMENTS. You have none of the build
    `<lock>` is the newest lock on origin that you judged: `<latest lock>`, as step 4 defines it. For an issue with no lock, and for a refactor, `<lock>` is `none`.
 
    Above the verdict line, list each criterion with its evidence and any findings with a file and line. Then list each scene that you ran, with the mistake that it would show. List each design finding that the PR leaves out as left out, with its number and the reason of its `factory-left-out:` line, as [A refactor](#a-refactor) says. Then list the old faults, as `findings-are-about-the-diff` says. Then list each copy that step 7 puts below the heading `Copies for the fix round`, under that heading. Such a copy doesn't change the verdict. Last, list each note for the owner that the steps above give, below the heading `Notes for the owner`. A test of drawn inputs that the PR adds and that no criterion asks for is such a note. A note doesn't change the verdict.
+
+   Above the verdict line, also write the `factory-unrequested-rule:` lines that [Unrequested rules](#unrequested-rules) gives, each on a line of its own.
 
    A criterion that [A refactor](#a-refactor) says you don't judge needs no evidence, and doesn't prevent a `pass`.
 
@@ -142,6 +144,7 @@ In such a round:
 - Judge a disputed copy as the paragraph **Second copies** of step 7 says, and take no result for it from the last verdict.
 - Take each other result from the last verdict, for the parts of the PR's own change that are the same at both heads: the evidence of a criterion, the result of a probe or a scene, a note and a human check. Judge again each part that differs, each criterion whose words differ from the words in the last verdict, and everything for which the last verdict lists no result.
 - In the verdict, list each result, also each one that you take, and mark each of those with `<last head>`.
+- Write a `factory-unrequested-rule:` line for each unrequested rule that the PR's diff at `<head>` still has, also for a rule that the last verdict lists, because the gate reads only the new comment. Give each line its place at `<head>`, and no mark of `<last head>`. When the diff has no unrequested rule, write `factory-unrequested-rule: none`.
 
 ## Choices
 
@@ -153,11 +156,36 @@ A `factory-choice:` line records an option that the builder took without the own
 
 A line whose choice breaks a condition makes the verdict `human`. The verdict names the condition, and the option, the spec or ADR line, or the criterion that shows the break. A line whose choice keeps each condition changes nothing.
 
+## Unrequested rules
+
+A rule in text that agents load changes what every later agent does, so the owner sees each such rule that no criterion asked for. An unrequested rule is a change of text that agents load, that changes what a reader does, and that no criterion of the issue names. The text is that of the Markdown files that agents load: the skills with their references and templates, the specs, the ADRs, and each `CLAUDE.md` and `REVIEW.md`.
+
+- A change that adds, changes or removes a rule, a step, a condition, an exception, a limit or an item of a list counts.
+- When a criterion asks for a rule and the PR gives a wider or a narrower one, the difference counts. An example is a limit that a criterion names, with an exception that no criterion names.
+
+Three kinds of change don't count:
+
+- A change of wording, or a move of text.
+- A change that keeps other text in agreement with a criterion.
+- A choice in a `factory-choice:` line of the PR body, because the gate flags it already.
+
+For every kind of issue, with a lock, with no lock or a refactor, go through each changed place of the text that agents load. For each place, decide which criterion names the change, or why the change doesn't count.
+
+The verdict comment holds one line for each unrequested rule:
+
+```
+factory-unrequested-rule: <file>:<line>: "<the words>": <what a reader now does differently>
+```
+
+`<file>:<line>` is the place of the words at `<head>`. For words that the PR removed, `<the words>` are the removed words, and `<file>:<line>` is the place where they were. Each rule takes one line, so join words that span several lines with spaces. A change doesn't count when you can't say what a reader now does differently. With no unrequested rule, the comment holds the one line `factory-unrequested-rule: none`. Each verdict comment holds these lines, whether its verdict is `pass`, `fail` or `human`, because the gate takes the rules to the owner from the comment of the verdict that it uses.
+
+An unrequested rule changes no verdict, and isn't also in `Notes for the owner`.
+
 ## An issue with no lock
 
 An issue labelled `factory:no-lock` changes only prose. Its criteria are human checks, and criteria that each name a file and the change in it.
 
-- **Each named change.** Read the diff for each change that a criterion names. A change that a criterion names and the diff lacks is a fail finding with the cause `code`. A change of the diff that no criterion names is a note for the owner.
+- **Each named change.** Read the diff for each change that a criterion names. A change that a criterion names and the diff lacks is a fail finding with the cause `code`. A change of the diff that no criterion names and that is an unrequested rule gets the line that [Unrequested rules](#unrequested-rules) gives. Each other change that no criterion names is a note for the owner.
 - **Human checks.** Never pass one. List each as step 8 says for a `human` verdict.
 
 Then record the verdict as step 8 says, with `none` as its lock.

@@ -331,8 +331,11 @@ When it is due, start a fresh subagent, with no model of its own, so it runs on 
    - #12 <title>: merged, verdict pass
    - #13 <title>: merged, flagged
 
+   ## Unrequested rules
+   Each rule that no criterion asked for, as [The unrequested rules section](#the-unrequested-rules-section) writes it.
+
    ## Flags
-   The flags of each `factory:flagged` issue's `factory-flags:` PR comment.
+   The flags of each `factory:flagged` issue's `factory-flags:` PR comment, except those that `## Unrequested rules` lists.
 
    ## Notes
    The notes of the milestone, as [The notes pass](#the-notes-pass) writes them.
@@ -349,15 +352,44 @@ When it is due, start a fresh subagent, with no model of its own, so it runs on 
    check: pass
    ```
 
-   In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
+   In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. A flag that starts with `unrequested rule: ` goes in `## Unrequested rules`, and not in `## Flags`. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   Write the `## Notes` section as [The notes pass](#the-notes-pass) says, the `## Design` section as [The design section](#the-design-section) says, and the `## Lessons` section as [The lessons section](#the-lessons-section) says.
+   Write the `## Unrequested rules` section as [The unrequested rules section](#the-unrequested-rules-section) says, the `## Notes` section as [The notes pass](#the-notes-pass) says, the `## Design` section as [The design section](#the-design-section) says, and the `## Lessons` section as [The lessons section](#the-lessons-section) says.
 
    In the `## Issues` section, the line of a refactor issue that was closed with no merge says so, and so does the line of an issue that waits for the owner's merge.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
 The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
+
+## The unrequested rules section
+
+Write the `## Unrequested rules` section each time you write the body of the milestone PR. An unrequested rule is a change of text that agents load that no criterion asked for, as [`verify-pr`'s Unrequested rules](../verify-pr/SKILL.md#unrequested-rules) says. The section holds these, in this order:
+
+1. These sentences: "An unrequested rule changes what an agent does, and no criterion asked for it. A model made this list, and it can have missed a rule. Your merge of this PR accepts each rule in the list."
+2. **The rules.** The `factory-flags:` comment of a merged PR joins its flags with `; `. Take each flag that starts with `unrequested rule: `, from each such comment of the milestone's issues. The list has no cap: it holds each of these rules. Write each rule as one line, with the place, the words and what a reader now does differently as the flag gives them:
+
+   ```
+   <number>. <file>:<line>: "<the words>": <what a reader now does differently> (#<issue>)
+   ```
+
+   With no rule, the line "No unrequested rule was reported." takes the place of the list.
+3. **The PRs with no report.** Name each merged PR of the milestone's issues whose last verdict comment has no `factory-unrequested-rule:` line, with its issue, because the list says nothing about such a PR. This command prints the number of each such PR:
+
+   ```bash
+   (
+     set -o pipefail
+     gh api --paginate "repos/{owner}/{repo}/pulls?base=milestone-<M>&state=closed&per_page=100" --jq '.[] | select(.merged_at and (.head.ref | test("^issue-[0-9]+-"))) | .number' |
+       while read -r pr; do
+         reported="$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[] | (.body // "") | split("\n") | map(sub("\r$"; "")) | select(any(startswith("factory-verdict: "))) | any(startswith("factory-unrequested-rule:"))' | tail -n 1)" || exit 2
+         [ "$reported" = true ] || echo "$pr"
+       done
+   )
+   ```
+
+   When the command exits with a status other than 0, act as item 1 of step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says for a tool's error. When it prints a number, write one line: "The verifier gave no report on unrequested rules for: PR #<PR> (#<issue>)", with each such PR.
+
+Number the rules from 1, in order of issue number. Before you write the body of an open milestone PR again, read the body that it has. Each rule that it holds keeps its number. Give each new rule the next number after the highest one there.
 
 ## The design section
 
