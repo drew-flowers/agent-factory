@@ -32,6 +32,7 @@ EOF
 }
 source "$(dirname "${BASH_SOURCE[0]}")/check-input.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/github-write.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/queue-issue.sh"
 start_checks
 
 # require_queue <N>: refuse unless issue N is open and has the queue's label, and isn't a PR.
@@ -57,7 +58,8 @@ case "$cmd" in
     done
     args+=("$@")
     [ "${#args[@]}" = 1 ] || usage
-    [[ "$src" =~ ^($QUEUE_SOURCES)$ ]] || refuse "--source must be run, probe, reading or owner"
+    sources="${QUEUE_SOURCES//|/, }"
+    [[ "$src" =~ ^($QUEUE_SOURCES)$ ]] || refuse "--source must be ${sources%, *} or ${sources##*, }"
     check_title "${args[0]}"
     read_body
     ensure_label "$QUEUE_LABEL"

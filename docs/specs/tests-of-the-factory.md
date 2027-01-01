@@ -17,7 +17,7 @@ The factory's own tests prove that each way around the gate stays closed. They a
 
 ## Behaviour
 
-- Tests are files named `*.test.sh` under `test/`. `.factory/check.sh` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest.
+- Tests are files named `*.test.sh` under `test/`. `.factory/check.sh` runs them all, with `bash -n`, shellcheck and the `ste` linter's selftest. It doesn't run the linter on the text.
 - Tests run the scripts against throwaway git repos, with a fake `gh` on `PATH` instead of GitHub.
 - A test builds one fixture for a rule, and runs each case of the rule against it. A rule that is a pure decision, such as which paths a setting matches, is a table test of the decision, with no git repo.
 - No test sleeps for real. A test of a wait sets a short poll, or puts a fake `sleep` on `PATH`. A test of the check replaces the check's slow steps with stubs, unless the step is what it tests.
@@ -27,12 +27,13 @@ The factory's own tests prove that each way around the gate stays closed. They a
 - A test that runs a script from another folder copies the whole `skills` folder there. It never lists the files to copy. When the test needs a fake in place of a script, it writes the fake over the copy. A script can start to source a new file, and a test with a list then fails although the product works. Such a test is often locked, so the correct change to the script then waits for the owner. One helper in `test/lib/` makes the copy.
 - The check runs the tests in parallel, at most `FACTORY_CHECK_JOBS` at once. By default, as many as the machine has CPUs. The results file has one line for each test, and the output shows each test's lines together.
 - CI runs the check on Linux, with a bash 3.2 that parses every script. It splits the tests across 2 jobs that run at once, so a PR waits less for CI.
-- `FACTORY_CHECK_SHARD=<k>/<n>` makes the check run one share of the tests: of the tests in sorted order, the k-th, then every n-th after it. The steps that aren't tests run only in share 1. With the setting unset, the check runs everything. The gate always runs the whole check.
+- `FACTORY_CHECK_SHARD=<k>/<n>` makes the check run one share of the tests: of the tests in sorted order, the k-th, then every n-th after it. The steps that aren't tests run only in share 1. With the setting unset, the check runs everything. For the run of the gate, see [Runs of the check](factory.md#runs-of-the-check).
 - `FACTORY_CHECK_TESTS=off` makes the check skip every test on a local run. It still runs `bash -n`, shellcheck, the rules and the `ste` selftest, says that it skipped the tests, and writes no `pass` line for them. The gate and `lock-tests.sh` unset it, and CI never sets it. So CI and the gate always run every test.
-- `FACTORY_ONLY_TESTS` makes the check run only the tests that it names. It holds paths relative to the checkout root, one a line. The steps that aren't tests still run. A named test that doesn't exist fails. When the setting is unset or empty, the check runs every test. With `FACTORY_CHECK_TESTS=off`, the check runs no test. With `FACTORY_CHECK_SHARD`, the check runs its share of the named tests. See [ADR 0097](../adrs/0097-name-the-only-tests-to-run.md).
+- For the setting `FACTORY_ONLY_TESTS`, see [Runs of the check](factory.md#runs-of-the-check) of the factory.
 - The check runs this repo's [rules](rules.md):
   - `bans.sh`, with these bans in all shell scripts, tests included: `mapfile`, `tac`, `source <(...)`, `sed` with `\r`, and `sed` with `\n` in the replacement. Each ban names what to use instead.
-  - `comments.sh`, which allows only interface comments and lines that name an ADR in the factory's scripts, templates, hooks and workflows. See [ADR 0025](../adrs/0025-three-kinds-of-comment.md).
+  - `comments.sh`, which allows only interface comments and lines that name an ADR in the factory's scripts, templates, hooks and workflows. See [ADR 0025](../adrs/0025-three-kinds-of-comment.md). It is another script than the `comments.sh` that the plugin installs.
+  - `shipped.sh`, which checks what a shipped file names. See [What ships](factory.md#what-ships).
 
 ## Out of scope
 

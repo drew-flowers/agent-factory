@@ -12,7 +12,7 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/github-read.sh"
 N="${1:-}"
-[ $# = 1 ] && [[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "usage: builder-model.sh <issue number>" >&2; exit 1; }
+[ $# = 1 ] && whole_number "$N" above-0 no-leading-zeros >/dev/null || { echo "usage: builder-model.sh <issue number>" >&2; exit 1; }
 R="repos/{owner}/{repo}"
 
 pulls="$(pull_heads)" || exit 2

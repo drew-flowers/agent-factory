@@ -1,6 +1,6 @@
 # The trunk
 
-The trunk is the branch the factory merges work into. The factory cuts milestone branches from it. Milestone PRs target it, and so do PRs for issues with no milestone.
+The trunk is the branch the factory merges work into. The factory cuts milestone branches from it. [Branches](factory.md#branches) of the factory says which PRs target it.
 
 ## Intent
 

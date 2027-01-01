@@ -14,7 +14,7 @@ description: "Principle: a test names the mistake that it would catch, and is th
 A chosen scene is a test or a run whose inputs an agent picked to show one mistake.
 
 - **Name the mistake.** Each test, and each probe that runs the product, names the mistake that it would catch. It is the smallest scene that would show that mistake.
-- **Prove the scene.** The scene shows that it holds what it claims, before it checks the rule. For example, a test of an order with two discounts first asserts that the order has two discounts.
+- **Prove the scene.** The scene shows that it holds what it claims, before it checks the rule. In a test, an assertion shows it, and a test of a criterion claims what the criterion names. For example, a test of an order with two discounts first asserts that the order has two discounts.
 - **Stop.** Testing stops when each mistake that you can name has a scene.
 - **Draw no inputs on your own.** Drawn inputs are inputs that a generator picks, such as random values or random sessions of the product. A builder writes a test of drawn inputs only when a criterion asks for them. A verifier runs such a test, and draws no other inputs. No reason of your own allows more.
 - **How a criterion asks.** A criterion asks for drawn inputs with a line `Drawn:`. A property criterion with a seed and no such line has the older form. It asks for the fewest inputs, drawn with that seed, that reach each edge that it names.

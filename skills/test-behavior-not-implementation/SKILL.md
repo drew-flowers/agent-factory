@@ -19,7 +19,7 @@ A lock makes a test permanent for the issue. A test that is pinned to the intern
 
 ## Who uses it
 
-The builder (`work-issue`), `/shape` and the verifier (`verify-pr`). The verifier uses it only to find a weak test, which it reports with the cause `test`.
+The builder (`work-issue`), `/shape` and the verifier (`verify-pr`). The verifier uses it only to find a weak test. Step 4 of [`verify-pr`](../verify-pr/SKILL.md#workflow) says what the verifier does with one.
 
 ## How to cite it
 

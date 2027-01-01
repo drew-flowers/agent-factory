@@ -11,27 +11,25 @@ LAND_TOOLS="$ROOT/skills/work-issue/tools"
 LAND_RESULTS=("MERGED" "REFUSED" "CI FAILED" "CI STILL RUNNING" "NEEDS OWNER" "BEHIND" "NEEDS VERDICT")
 
 # land_repo: a repo whose main holds a fake gate at the path of the real one, and the real trunk.sh, and a folder
-# $FX/land with a copy of land.sh, the real trunk.sh, a fake ci-wait.sh, and a gate that must not run: the one
-# beside land.sh. Sets LAND to the copy of land.sh.
+# $FX/land with a copy of the skills folder, in which a fake ci-wait.sh and a gate that must not run, the one
+# beside land.sh, are written over the real ones. Sets LAND to the copy of land.sh.
 land_repo() {
   fx_repo main off
   FX217="$FX/217"; export FX217
-  mkdir -p "$FX217" "$FX/land"
+  mkdir -p "$FX217"
   : > "$FX217/calls"
   fake_tool gate > "$FX/gate.fake"
   fx_on main
-  mkdir -p "$WORK/skills/work-issue/tools"
+  fx_copy_skills "$WORK"
   cp "$FX/gate.fake" "$WORK/skills/work-issue/tools/merge-gate.sh"
-  cp "$LAND_TOOLS/trunk.sh" "$WORK/skills/work-issue/tools/trunk.sh"
   fx_commit main "Add the gate"
-  LAND="$FX/land/land.sh"
-  [ -f "$LAND_TOOLS/land.sh" ] || fail "no skills/work-issue/tools/land.sh"
-  cp "$LAND_TOOLS/land.sh" "$LAND"
-  cp "$LAND_TOOLS/trunk.sh" "$FX/land/trunk.sh"
-  fake_tool ci > "$FX/land/ci-wait.sh"
+  fx_copy_skills "$FX/land"
+  LAND="$FX/land/skills/work-issue/tools/land.sh"
+  [ -f "$LAND" ] || fail "no skills/work-issue/tools/land.sh"
+  fake_tool ci > "$(dirname "$LAND")/ci-wait.sh"
   printf '#!/usr/bin/env bash\necho "gate %s" >> "%s"\necho "BESIDE LAND.SH"\nexit 0\n' '$*' "$FX217/calls" \
-    > "$FX/land/merge-gate.sh"
-  chmod +x "$FX/land/"*.sh
+    > "$(dirname "$LAND")/merge-gate.sh"
+  chmod +x "$(dirname "$LAND")/"*.sh
 }
 
 # fake_tool <ci|gate>: print the script of the fake.

@@ -36,7 +36,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 
    - If the milestone is missing or has no issues, end the loop, and ask the owner whether to run `/shape`. On a yes, invoke the `shape` skill.
    - If `milestone-<M>` doesn't exist yet, cut it from the trunk now, so it starts current: `git push origin origin/<trunk>:refs/heads/milestone-<M>`.
-   - **A lessons PR of an earlier milestone.** A milestone PR of `<K>` merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number. This prints each lessons PR, a PR of [the retro](#the-retro):
+   - **A lessons PR of an earlier milestone.** [Milestone order](#milestone-order) says how to tell whether the milestone PR of `<K>` merged. This prints each lessons PR, a PR of [the retro](#the-retro):
 
      ```bash
      gh api --paginate "repos/{owner}/{repo}/pulls?state=all&per_page=100" --jq '.[] | select(.head.ref | test("^retro-[0-9]+$")) | "\(.number) \(.head.ref) \(.base.ref) \(.state) \(.merged_at) \(.merge_commit_sha)"'
@@ -45,7 +45,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
      Take each lessons PR from a branch `retro-<K>`, for another milestone `<K>` whose milestone PR merged:
      - **It is open:** set its base to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`.
      - **It merged,** and `git merge-base --is-ancestor <merge commit> origin/<branch>` fails for both `<trunk>` and `milestone-<M>`: merge that commit into `milestone-<M>`: `git fetch origin <merge commit> && git switch milestone-<M> && git pull && git merge <merge commit> && git push`. When the merge conflicts, abort it, notify the owner with the link of the lessons PR, and go on with the run.
-   - Milestones are built one at a time, those of the roadmap in roadmap order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge. If another `milestone-*` branch isn't merged into the trunk (`git merge-base --is-ancestor origin/<branch> origin/<trunk>` fails), and its milestone PR didn't merge, tell the owner which, and end the loop.
+   - When the branch of another milestone waits for its merge, as [Milestone order](#milestone-order) says, tell the owner which, and end the loop.
    - **A refactor of an earlier round.** Look for an open issue of [a fix round](#the-fix-round) that is in an earlier milestone `<K>`, whose milestone PR merged. This prints each open refactor of a round with its milestone:
 
      ```bash
@@ -54,6 +54,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 
      Move each such issue `<N>` to this milestone with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <M>`. Its PR is the newest PR from a branch `issue-<N>-...`. Set the base of an open PR to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`. Then `git fetch origin`, and `git merge-tree --write-tree origin/milestone-<M> origin/<head branch>` exits 1 when the PR conflicts with its new base. When the PR is closed or conflicts, close the PR and the issue with no merge, with the commands of [A refactor issue that waits](#a-refactor-issue-that-waits). Each of its findings keeps its state in [the design record](#the-design-record).
    - **The owner's answers.** Before this run uses [the design record](#the-design-record), read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](#the-owners-answers) says. Then close each waiting issue whose findings are all left on purpose, as [A refactor issue that waits](#a-refactor-issue-that-waits) says. Then take each finding that is left on purpose out of the issues that no builder started, as [An issue that no builder started](#an-issue-that-no-builder-started) says.
+   - **Rules that the owner removes.** Read the `factory-rules:` comments of each merged milestone PR, and of the open milestone PR of `milestone-<M>`, and act on them as [Removing a rule](#removing-a-rule) says.
    - **A round that isn't complete.** When the line `last-review:` of [the design record](#the-design-record) on `origin/milestone-<M>` ends with `round not complete`, an earlier run stopped before it created every issue of the round. Create the others as [The fix round](#the-fix-round) says, and start no review. When this creates an issue, post the usage as step 4 says, and end the run.
 
 2. **Pick the batch.** Run `bash ${CLAUDE_SKILL_DIR}/tools/pick-batch.sh <M>` in the clone. It prints one line for each open issue of the milestone, and the line says what this run does with the issue. When it exits 0 and writes a line on standard error, tell the owner what the line says.
@@ -73,6 +74,17 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 3. **Build it.** Build the batch as [Building a batch](#building-a-batch) says. Don't invoke `work-issue` or `verify-pr` in this session, and don't run `ci-wait.sh` or `land.sh` here: this session only coordinates, so its context stays small.
 4. **Post the usage.** Do this at the end of the run, also when an issue is escalated or fails. A run that reaches item 4 of [Finish the milestone](#finish-the-milestone) does it there, before the counts. A run posts its usage once. Each builder and each lander is a subagent with an agent id, which the agent tool gives when the subagent starts or reports. During step 3, write down the agent id of each builder and each lander, with its issue. Name each one's role `builder-<N>` or `lander-<N>`, for issue `<N>`. Several builders of one issue have the same role. Each subagent of [The design review](#the-design-review) has the role `review-<N>`, for the first issue `<N>` of the round. When the round has no issue, give `usage.sh` no role for it, so its usage counts as coordination. Give no role to a subagent of [the retro](#the-retro), so its usage counts as coordination too. Then run `bash ${CLAUDE_SKILL_DIR}/tools/usage.sh --since <start> <role>=<agent id>...`, once, with each role and agent id of the run. Its lines for the roles that end with `-<N>` are the usage of issue `<N>`. It always prints the `coordination` line, the run's own usage. Post one comment on each issue of the batch: `gh api "repos/{owner}/{repo}/issues/<N>/comments" -F body=@<file>`. The comment starts with `factory-usage:`, then holds those lines, as the script printed them. The comment on the first issue of the batch also holds the `coordination` line. Post no comment on an issue of the milestone that is not in the batch, unless the run ran the design review or the retro. A run that ran the design review also posts a comment on the first issue `<N>` of the round, with the lines of `review-<N>`. When the batch of a run that ran the design review or the retro is empty, the comment with the `coordination` line goes on the first issue of the round that this run created. When this run created no issue of a round, it goes on the issue of the milestone with the lowest number. When `usage.sh` exits 1, an argument is wrong: fix it, and run the script again.
 5. **Report** one line per issue: the issue, the gate result, and each flag of the gate with its reason. Then the run ends.
+
+## Milestone order
+
+Milestones are built one at a time, those of the roadmap in roadmap order. A milestone of bugs, whose issues are all `type:bug`, has no entry in the roadmap. It builds when the owner starts it and no branch of another milestone waits for its merge.
+
+The branch `milestone-<K>` of another milestone waits for its merge when both of these hold:
+
+- The branch isn't merged into the trunk: after `git fetch origin`, `git merge-base --is-ancestor origin/milestone-<K> origin/<trunk>` fails.
+- The milestone PR of `<K>` didn't merge. It merged when `gh api "repos/{owner}/{repo}/pulls?head={owner}:milestone-<K>&base=<trunk>&state=closed" --jq '.[] | select(.merged_at) | .number'` prints a number.
+
+`git branch -r --list 'origin/milestone-*'` prints the branches.
 
 ## Building a batch
 
@@ -282,7 +294,7 @@ After a review, when the round has no issue, go on to [Finish the milestone](#fi
 
 ### An issue that no builder started
 
-A builder started an issue when the issue has the label `factory:in-progress` or `factory:review`, or when `git branch -r --list 'origin/issue-<N>-*'` prints a branch. After you apply [the owner's answers](#the-owners-answers), and before you give an issue of a fix round to a builder, read each open issue of a fix round in this milestone that no builder started. When its `## Findings` section numbers a finding that is left on purpose in the record, ask the owner nothing, and act on the one case that holds:
+[Changing existing issues](../shape/SKILL.md#changing-existing-issues) of `shape` says when an issue has started. A builder started each such issue. After you apply [the owner's answers](#the-owners-answers), and before you give an issue of a fix round to a builder, read each open issue of a fix round in this milestone that no builder started. When its `## Findings` section numbers a finding that is left on purpose in the record, ask the owner nothing, and act on the one case that holds:
 
 - **Other findings stay.** Remove the finding and its criterion from the issue's body. `## Locked tests` and `## Docs` then name what the findings that stay need, as [The fix round](#the-fix-round) says. Write the whole body to a file, and replace the issue's body with it: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh edit <N> --risk high < <file>`.
 - **No finding stays.** Close the issue with no merge: `gh api -X PATCH "repos/{owner}/{repo}/issues/<N>" -f state=closed -f state_reason=not_planned`.
@@ -331,8 +343,11 @@ When it is due, start a fresh subagent, with no model of its own, so it runs on 
    - #12 <title>: merged, verdict pass
    - #13 <title>: merged, flagged
 
+   ## Unrequested rules
+   Each rule that no criterion asked for, as [The unrequested rules section](#the-unrequested-rules-section) writes it.
+
    ## Flags
-   The flags of each `factory:flagged` issue's `factory-flags:` PR comment.
+   The flags of each `factory:flagged` issue's `factory-flags:` PR comment, except those that `## Unrequested rules` lists.
 
    ## Notes
    The notes of the milestone, as [The notes pass](#the-notes-pass) writes them.
@@ -349,15 +364,92 @@ When it is due, start a fresh subagent, with no model of its own, so it runs on 
    check: pass
    ```
 
-   In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. Write no other line in the section. The words of each flag tell the owner what to review.
+   In the `## Flags` section, each line is one flag of one issue: the issue's number, and the flag's words as the comment gives them. A flag that starts with `unrequested rule: ` goes in `## Unrequested rules`, and not in `## Flags`. Write no other line in the section. The words of each flag tell the owner what to review.
 
-   Write the `## Notes` section as [The notes pass](#the-notes-pass) says, the `## Design` section as [The design section](#the-design-section) says, and the `## Lessons` section as [The lessons section](#the-lessons-section) says.
+   Write the `## Unrequested rules` section as [The unrequested rules section](#the-unrequested-rules-section) says, the `## Notes` section as [The notes pass](#the-notes-pass) says, the `## Design` section as [The design section](#the-design-section) says, and the `## Lessons` section as [The lessons section](#the-lessons-section) says.
 
    In the `## Issues` section, the line of a refactor issue that was closed with no merge says so, and so does the line of an issue that waits for the owner's merge.
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
-The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
+The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else, and a `factory-rules: remove` comment on the PR for an unrequested rule, as [Removing a rule](#removing-a-rule) says. Never merge it yourself.
+
+## The unrequested rules section
+
+Write the `## Unrequested rules` section each time you write the body of the milestone PR. An unrequested rule is a change of text that agents load that no criterion asked for, as [`verify-pr`'s Unrequested rules](../verify-pr/SKILL.md#unrequested-rules) says. The section holds these, in this order:
+
+1. These sentences: "An unrequested rule changes what an agent does, and no criterion asked for it. A model made this list, and it can have missed a rule. Your merge of this PR accepts each rule in the list. To remove rules, comment `factory-rules: remove` and their numbers on this PR, such as `factory-rules: remove 2, 5`, before or after your merge."
+2. **The rules.** The `factory-flags:` comment of a merged PR joins its flags with `; `. Take each flag that starts with `unrequested rule: `, from each such comment of the milestone's issues. The list has no cap: it holds each of these rules. Write each rule as one line, with the place, the words and what a reader now does differently as the flag gives them:
+
+   ```
+   <number>. <file>:<line>: "<the words>": <what a reader now does differently> (#<issue>)
+   ```
+
+   With no rule, the line "No unrequested rule was reported." takes the place of the list.
+
+   When a `factory-rules: filed` comment of [Removing a rule](#removing-a-rule) gives a rule an issue `<K>` of this milestone, and [the merged PR of issue `<K>`](#the-merged-pr-of-an-issue) exists, end the rule's line with `Removed by #<K>.` The line keeps its number and its words. No other line says that its rule is removed.
+3. **The PRs with no report.** Name each merged PR of the milestone's issues whose last verdict comment has no `factory-unrequested-rule:` line, with its issue, because the list says nothing about such a PR. This command prints the number of each such PR:
+
+   ```bash
+   (
+     set -o pipefail
+     gh api --paginate "repos/{owner}/{repo}/pulls?base=milestone-<M>&state=closed&per_page=100" --jq '.[] | select(.merged_at and (.head.ref | test("^issue-[0-9]+-"))) | .number' |
+       while read -r pr; do
+         reported="$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[] | (.body // "") | split("\n") | map(sub("\r$"; "")) | select(any(startswith("factory-verdict: "))) | any(startswith("factory-unrequested-rule:"))' | tail -n 1)" || exit 2
+         [ "$reported" = true ] || echo "$pr"
+       done
+   )
+   ```
+
+   When the command exits with a status other than 0, act as item 1 of step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says for a tool's error. When it prints a number, write one line: "The verifier gave no report on unrequested rules for: PR #<PR> (#<issue>)", with each such PR.
+
+Number the rules from 1, in order of issue number. Before you write the body of an open milestone PR again, read the body that it has. Each rule that it holds keeps its number. Give each new rule the next number after the highest one there.
+
+## Removing a rule
+
+The owner names the rules of [the unrequested rules section](#the-unrequested-rules-section) to remove in a comment on the milestone PR that starts with `factory-rules: remove`. The first line of the comment holds their numbers, such as `factory-rules: remove 2, 5`.
+
+The owner can also name a rule in a conversation, by its number or its words. When the rule has no number, first write the body of the milestone PR again, as item 5 of [Finish the milestone](#finish-the-milestone) says, which gives it one. Then post the comment on the PR, with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`. The file's first line is `factory-rules: remove <numbers>`, and the owner's words follow it.
+
+### The comments
+
+The first command prints each milestone PR that is open or merged, with its branch and its state. The second prints each `factory-rules:` comment of the repo, oldest first, with the number of its issue or PR, its author and its body. Take each comment of the second command whose number the first one prints.
+
+```bash
+gh api --paginate "repos/{owner}/{repo}/pulls?base=<trunk>&state=all&per_page=100" --jq '.[] | select((.head.ref | test("^milestone-[0-9]+$")) and (.state == "open" or .merged_at != null)) | "\(.number) \(.head.ref) \(if .merged_at then "merged" else "open" end)"'
+gh api --paginate "repos/{owner}/{repo}/issues/comments?sort=created&direction=asc&per_page=100" --jq '.[] | select((.body // "") | startswith("factory-rules: ")) | "\(.issue_url | split("/") | last) \(.user.login) \(.body | tojson)"'
+```
+
+Check the author of each comment, as item 2 of [The owner's answers](#the-owners-answers) checks the author of an answer: a comment of an author with no write access changes nothing. Read each comment, not only the newest one:
+
+- `factory-rules: remove <numbers>` names the rules with these numbers in that PR's body. A number that the body doesn't hold changes nothing.
+- `factory-rules: filed` lists, on each line below it, a rule that has its issue: `<number>: #<K>` for an issue `<K>` of the milestone, and `<number>: queue #<K>` for a queue issue.
+
+`gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .body` prints the body of a milestone PR. It holds each rule's line, which ends with the rule's issue, `(#<issue>)`.
+
+### The merged PR of an issue
+
+This command prints the number of the merged PR of issue `<I>` of milestone `<K>`, and nothing when no PR of the issue merged:
+
+```bash
+gh api --paginate "repos/{owner}/{repo}/pulls?base=milestone-<K>&state=closed&per_page=100" --jq '.[] | select(.merged_at and (.head.ref | startswith("issue-<I>-"))) | .number'
+```
+
+The diff of that PR shows the words that it added and removed: `gh api "repos/{owner}/{repo}/pulls/<number>" -H "Accept: application/vnd.github.diff"`.
+
+### While the milestone PR is open
+
+On the open milestone PR of `milestone-<M>`, take the named rules that no `factory-rules: filed` comment on the PR lists. When there is one or more, do these:
+
+1. Create one issue in the milestone for all of them: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --no-lock --risk <level> "<title>" < <file>`. The file holds the body, in `/shape`'s [issue format](../shape/SKILL.md#issue-format). Each criterion names a file and the change that undoes one rule: the words that the PR added are gone, or the words that the PR removed are back. Take the words from the diff of [the merged PR](#the-merged-pr-of-an-issue) of the rule's issue. Give the issue a risk label, and its `## Risk` section, as [/shape's Risk labels](../shape/SKILL.md#risk-labels) says. The issue gets no `check-criteria` and no other approval, because the owner's comment approves it.
+2. Comment `factory-rules: filed` on the milestone PR, then a line `<number>: #<K>` for each of these rules, with the number that `issue.sh` printed.
+
+### After the owner merged
+
+On each merged milestone PR, of any milestone, take the named rules that the PR's body doesn't show as removed, and that no `factory-rules: filed` comment on the PR lists with a queue issue. Compare each one with the text on the trunk, not on a milestone branch: `git fetch origin`, then `git show origin/<trunk>:<file>`, with the file of the rule's line. A change of the rule is still there when words that [the merged PR](#the-merged-pr-of-an-issue) of the rule's issue added are on the trunk, or words that it removed are not back. When a change is still there:
+
+1. Create one queue issue for that milestone PR: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source owner "<title>" < <file>`. The file holds a link to the milestone PR, and each rule whose change is still there, with its line and the change that undoes it.
+2. Comment `factory-rules: filed` on that milestone PR, then a line `<number>: queue #<K>` for each rule of the queue issue.
 
 ## The design section
 
@@ -384,7 +476,7 @@ Below it, give each `factory:` line of the retro's report, without its mark: it 
 
 ## The notes pass
 
-The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. A finding of the design review is no note: it goes in the `## Design` section, not in `## Notes`. A finding below the heading `Copies for the fix round`, a `factory-note: copy:` line and a `factory-note: code standard:` line are no notes either: they go to [the fix round](#the-fix-round). Write it each time you write the PR's body:
+The `## Notes` section of the milestone PR is the one place where the problems that agents noticed in the milestone reach the owner. A finding of the design review is no note: it goes in the `## Design` section, not in `## Notes`. A finding below the heading `Copies for the fix round`, a `factory-note: copy:` line and a `factory-note: code standard:` line are no notes either. For the ones that the fix round takes, see [the design record](#the-design-record) and [`findings-are-about-the-diff`](../findings-are-about-the-diff/SKILL.md). Write it each time you write the PR's body:
 
 1. **Collect.** Take each `factory-note:` line of the bodies of the PRs of the milestone's issues, except the lines that start with `factory-note: copy:` or `factory-note: code standard:`. Take each note below the headings `Notes for the owner` and `Old faults` of their verdict comments, and each note that this skill wrote.
 2. **Merge.** Two notes that name the same fault in the same file are one note. The note names each issue that it came from.

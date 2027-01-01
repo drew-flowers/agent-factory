@@ -6,7 +6,7 @@ argument-hint: "--base <base> [--case <case file>] <file>..."
 
 # Audit
 
-`standards.md` beside this file holds the standards for editing skills. A trap is a place in a skill's text that breaks one of them. `tools/audit.sh` gives the text and the standards to a small model, in one call with no tools, and prints the traps that it finds.
+[The standards for editing skills](standards.md#the-standards-for-editing-skills), in `standards.md` beside this file, say what a trap is. `tools/audit.sh` gives the text and the standards to a small model, in one call with no tools, and prints the traps that it finds.
 
 ## When to run it
 

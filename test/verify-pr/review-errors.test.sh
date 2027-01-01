@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# review.sh refuses what it can't read: no argument or an empty one is a usage error, exit 2; a name that isn't a
-# branch name is exit 2; a branch that origin doesn't have is exit 1. Each prints nothing on standard output, and
-# the reason on standard error. A folder named REVIEW.md on the base isn't a rubric: it prints nothing, exit 0.
+# print-rubric.sh refuses what it can't read: no argument or an empty one is a usage error, exit 2; a name that
+# isn't a branch name is exit 2; a branch that origin doesn't have is exit 1. Each prints nothing on standard output,
+# and the reason on standard error. A folder named REVIEW.md on the base isn't a rubric: it prints nothing, exit 0.
 source "$(dirname "$0")/../lib/factory.sh"
-REVIEW_SH="$ROOT/skills/verify-pr/tools/review.sh"
+REVIEW_SH="$ROOT/skills/verify-pr/tools/print-rubric.sh"
 fx_repo main
 
 # run <expected status> <args>...
@@ -12,12 +12,12 @@ run() {
   shift
   (cd "$WORK" && bash "$REVIEW_SH" "$@") > "$OUT.stdout" 2> "$OUT.stderr" || st=$?
   cat "$OUT.stdout" "$OUT.stderr" > "$OUT"
-  [ "$st" = "$want" ] || fail "review.sh $*: expected exit $want, got $st"
-  [ ! -s "$OUT.stdout" ] || fail "review.sh $*: printed on standard output"
+  [ "$st" = "$want" ] || fail "print-rubric.sh $*: expected exit $want, got $st"
+  [ ! -s "$OUT.stdout" ] || fail "print-rubric.sh $*: printed on standard output"
   if [ "$want" = 0 ]; then
-    [ ! -s "$OUT.stderr" ] || fail "review.sh $*: printed on standard error"
+    [ ! -s "$OUT.stderr" ] || fail "print-rubric.sh $*: printed on standard error"
   else
-    [ -s "$OUT.stderr" ] || fail "review.sh $*: gave no reason"
+    [ -s "$OUT.stderr" ] || fail "print-rubric.sh $*: gave no reason"
   fi
 }
 

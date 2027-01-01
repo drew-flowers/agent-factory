@@ -17,7 +17,8 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [Code design](specs/code-design.md): How the factory delivers code that the owner is willing to keep.
 - [Model checks](specs/model-checks.md): How the factory finds the bad paths of a design before it builds the design.
 - [The retro](specs/retro.md): What a milestone teaches the factory, and how it reaches the agents that build the next one.
-- [Skill changes](specs/skill-changes.md): A change to a skill passes when its text survives a lazy reading.
+- [Skill changes](specs/skill-changes.md): How the factory changes a skill's text, and how the owner knows that the change landed as intended.
+- [Unrequested rules](specs/unrequested-rules.md): How the owner sees each rule that nobody asked for, and has it removed.
 
 ## ADRs
 
@@ -127,6 +128,8 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - [0104. Plan the fix of a known design fault first](adrs/0104-plan-the-fix-of-a-known-fault-first.md).
 - [0105. Look back at the end of each milestone, and propose lessons](adrs/0105-a-retro-in-each-milestone.md).
 - [0106. State each rule in one place, and link it from the others](adrs/0106-state-each-rule-in-one-place.md).
+- [0107. Show the owner each rule that nobody asked for](adrs/0107-show-the-owner-each-unrequested-rule.md).
+- [0108. Post an unrequested rule on the open milestone PR before the merge](adrs/0108-post-a-rule-on-the-open-milestone-pr-first.md).
 
 ## Code standards
 
@@ -139,6 +142,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 
 - Design findings: [Code design](specs/code-design.md#domain-model).
 - Lessons: [The retro](specs/retro.md#domain-model).
+- Unrequested rules: [Unrequested rules](specs/unrequested-rules.md#domain-model).
 
 ## Lab findings
 
@@ -155,7 +159,8 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Verifier:** the `/verify-pr` skill. It checks a PR against its issue in a fresh context, then posts a verdict as a PR comment.
 - **Check:** `.factory/check.sh`, the project's one verification command.
 - **Whole check:** a run of the check with every test. Not: a run in which `FACTORY_ONLY_TESTS` names the tests.
-- **Rule:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
+- **Rule:** a statement in a spec, a skill or another doc that says what must hold or what a reader must do. In the spec "Rules", it is a rule of the check.
+- **Rule of the check:** an executable in `.factory/rules/` that the check runs. It fails and names the fix.
 - **Gate:** `merge-gate.sh`, a script that decides with fixed rules whether a PR can merge.
 - **Trunk:** the branch the factory merges work into. Its spec is in the list above.
 - **Milestone branch:** `milestone-<M>`, where a milestone's issue PRs merge before the owner reviews it.
@@ -177,6 +182,7 @@ The index of this repo's specs and decisions. Read this, then only the files the
 - **Fix round:** the refactor issues that `run-milestone` builds for the open design findings, after the design review and before the milestone PR.
 - **Second copy:** code that works out what other code of the source already works out, so that one change of a rule must reach both. Not: two places that look alike and answer different questions.
 - **Note:** a line for the owner that fails nothing. The owner picks which notes become work.
+- **Unrequested rule:** a change of text that agents load, that changes what a reader does, and that no criterion of the issue names. Not: a change of wording, or a choice.
 - **Retro:** the look back that `run-milestone` starts before it opens the milestone PR. Not: the milestone review, which the owner does.
 - **Theme:** a cause that at least two separate cases share. Not: a symptom, or a cause that the counts list.
 - **Lesson:** a change to a doc that agents load, which the retro proposes for a theme. It holds no history. Not: a note, which names one fault.

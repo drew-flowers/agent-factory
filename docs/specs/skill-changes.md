@@ -58,14 +58,15 @@ A criterion of an issue that changes only prose names a file and the change in i
 ### The builder
 
 - Before the builder changes a skill's text, it reads the whole file that holds the text. Then the new lines agree with the rest of it.
-- It writes to the standards for editing skills, and runs `.factory/check.sh`, which runs the `ste` linter.
+- It writes to the standards for editing skills, and runs `.factory/check.sh`. [Tests of the factory](tests-of-the-factory.md#behaviour) says what the check runs.
 
 ### The verifier
 
 - It reads the diff for each change that a criterion names. A named change that the diff lacks is a fail finding, with the cause `code`.
-- It reads the changed words once against the standards for editing skills. Each place that breaks a standard, and each change that no criterion names, is a note for the owner. A note doesn't change the verdict.
+- It reads the changed words once against the standards for editing skills. Each place that breaks a standard is a note for the owner. A note doesn't change the verdict.
+- It reports each change of what a reader does that no criterion names, as [unrequested rules](unrequested-rules.md#the-verifiers-report) says. Each other change that no criterion names is a note for the owner.
 
-An issue that changes only prose has the label `factory:no-lock`. Its PR may change only Markdown files. See [the gate](merge-gate.md#an-issue-with-no-lock).
+An issue that changes only prose has the label `factory:no-lock`. [The gate](merge-gate.md#an-issue-with-no-lock) says which files its PR may change.
 
 ### A light change
 
@@ -73,7 +74,7 @@ A light change changes the words of a skill, and not what a reader of the text d
 
 - `/shape` proposes the label `factory:light` for such an issue at gate 2, and the owner approves it with the changeset. `issue.sh new --light` gives the issue both `factory:light` and `factory:no-lock`. Only the label makes an issue light.
 - Its criteria name each file and the change in it.
-- The verifier checks that the diff makes only the changes that the criteria name. A change that no criterion names is a note for the owner.
+- The verifier checks that the diff makes only the changes that the criteria name, as [The verifier](#the-verifier) says.
 
 See [ADR 0064](../adrs/0064-drop-the-audit-as-a-gate.md), which supersedes [ADR 0036](../adrs/0036-prove-a-skill-change-by-a-lazy-reading.md).
 

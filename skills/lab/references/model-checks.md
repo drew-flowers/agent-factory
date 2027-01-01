@@ -79,7 +79,7 @@ It downloads TLC on first use. For each promise it prints that the promise holds
 | 1 | A promise is broken. The output names the path and the steps. |
 | 2 | The runner can't say. It prints the cause on stderr, and no result. |
 
-On exit 2, no promise counts as checked. Fix the cause and run it again. When the cause is that the machine has no Java or can't download TLC, tell the owner that no model check ran. `FACTORY_MODEL_SECONDS` in the environment sets another time limit than 60 seconds for each search.
+On exit 2, no promise counts as checked. Fix the cause and run it again. When the cause is that the machine has no Java or can't download TLC, tell the owner that no model check ran, and go on without it. `FACTORY_MODEL_SECONDS` in the environment sets another time limit than 60 seconds for each search.
 
 ## Run a control
 

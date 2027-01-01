@@ -19,7 +19,7 @@ expect_calls "ci 9;"
 
 fx_restore land
 fx_pr 5 9
-cp "$LAND_TOOLS/ci-wait.sh" "$FX/land/ci-wait.sh"
+cp "$LAND_TOOLS/ci-wait.sh" "$(dirname "$LAND")/ci-wait.sh"
 fx_check_runs "$HEAD_SHA" '[{"name": "check macos", "status": "completed", "conclusion": "cancelled",
     "details_url": "https://github.com/o/r/actions/runs/31/job/41"},
   {"name": "check", "status": "completed", "conclusion": "success"}]'

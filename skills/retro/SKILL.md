@@ -10,7 +10,7 @@ argument-hint: "[milestone-number]"
 
 You look back at milestone $ARGUMENTS, `<M>` below. You have no plan or history, and that's your value: you read what happened as it is recorded. You propose lessons, so that the same kind of problem doesn't come back. The owner alone accepts a lesson.
 
-A **theme** is a cause that two or more separate cases share, with at least one new case. A **lesson** is a change to a doc that agents already load.
+[Themes](#themes) says what a **theme** is. A **lesson** is a change to a doc that agents already load.
 
 You write to GitHub only the branch `retro-<M>` and its PR. Merge nothing. The clone stays on the commit that it is on.
 
@@ -63,7 +63,7 @@ Read **the docs that agents load**, in `$scratch/branch`: the docs index, `READM
 
 - **Name the cause, not the symptom.** For each case, ask what would have prevented it.
 - **Count the cases.** Two findings of one PR are one case. A queue issue, labelled `factory:needs-refinement`, is a case of a theme, and not work on it.
-- **A theme needs** two or more separate cases, and at least one new case.
+- **A theme is a cause** that two or more separate cases share, with at least one new case.
 
 A theme gets **no proposal** in each of these cases:
 

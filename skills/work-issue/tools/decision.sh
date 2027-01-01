@@ -12,7 +12,7 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../run-milestone/tools/github-read.sh"
 N="${1:?usage: decision.sh <issue>}"
-[[ "$N" =~ ^[0-9]+$ ]] || { echo "decision.sh: not an issue number: $N" >&2; exit 2; }
+whole_number "$N" >/dev/null || { echo "decision.sh: not an issue number: $N" >&2; exit 2; }
 R="repos/{owner}/{repo}"
 err="$(mktemp)" || exit 2
 trap 'rm -f "$err"' EXIT

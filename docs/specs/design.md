@@ -14,9 +14,7 @@ How `/shape` draws out what the owner means, and turns it into a design that bui
 - `/shape` researches before it asks. The owner rarely gives the full details of what they want, and the code, the docs and the history answer many questions. So a question that the repo answers costs the owner time and adds nothing.
 - A parameter with no derivation is a question. A feature that serves no purpose is a candidate to cut.
 - A criterion is a promise that the gate keeps on every later PR. So `/shape` gives each criterion thought in proportion to its upkeep: what each later run pays to keep it. Effort on a guard follows the evidence of its fault. The principle skill `effort-in-proportion-to-evidence` names this.
-- The right decisions follow from the overall intent, the repo, and sound technical principles and architecture, which the principle skills name. So a question or an escalation that these settle is a fault.
-- Every decision follows one principle. Look downstream from the intent, bring in good practice, and build in a way that later agent sessions can build on. The principle skill `downstream-from-intent` names it, other principle skills name narrower ones, and an agent cites one where it changed a choice. See [ADR 0035](../adrs/0035-principles-are-skills.md). A question that this principle answers doesn't reach the owner. An example is whether a doc links an ADR or quotes it.
-- The factory's milestones are ambitious. A milestone's outcome is something that the owner can try, and that only the whole milestone delivers. Its issues are sized by behaviour, not by lines.
+- For how a decision follows from the intent, which questions reach the owner, and what makes a milestone ambitious, see [Derived from the core](factory.md#derived-from-the-core) of the factory.
 - The owner's words keep the scope that the owner meant. A clarification changes only the design that it clarifies, and becomes a rule, a criterion or a number only with the owner's agreement. An example illustrates a criterion, and the criteria cover the class that the purpose names: a property for the class, or an example criterion for each case of it. An example criterion covers only the state that it names (ADR 0059). The principle skills `clarifications-keep-their-scope` and `criteria-fit-the-purpose` name this.
 - A change reads as one design: it changes each place that its idea touches. The history of the idea goes in the ADRs, the issues and the commits. The principle skill `from-first-principles` names this.
 
@@ -69,7 +67,7 @@ A link that adds nothing to a design is left out. A small change's playback is o
 
 - `## Terms` of the docs index is the one place that defines a term of the product. A line gives the term and its meaning, and names after `Not:` each neighbour that a reader could take it for. See [ADR 0088](../adrs/0088-one-place-defines-each-term.md).
 - `/shape` proposes each new or changed term with the design, and the owner approves it at gate 1. In a small change, the owner approves it at gate 2. The criteria, the specs and the code then use that word.
-- `/bug`, `check-criteria`, the builder, the verifier and the design review read the section. The verifier reads it from the PR's base.
+- `/bug`, `check-criteria`, the builder, the verifier and the design review read the section. For where the verifier reads it, see [The docs](factory.md#the-docs) of the factory.
 - `check-criteria` reports a word of a criterion that neither a term nor a spec of the issue defines, when two readings of the word give different results for that criterion. It also reports two words for one thing.
 - For the verifier, a wrong word in a PR is a note for the owner, not a fail. The design review can fix it, as it fixes its other findings.
 
@@ -86,17 +84,18 @@ The more ambitious version can be a bigger outcome, the same outcome built deepe
 
 | Kind | Form | What the locked test does |
 |---|---|---|
-| Example | Example: given <state, with each input that the result depends on>, when <action>, then <result>. | It runs the case. The example covers only the state that it names. |
-| Property | For every input in <a class with named edges and states>, <rule> holds. | It runs a chosen scene for each edge and each state. It draws inputs only when the criterion has a line `Drawn:`. |
+| Example | Example: given <state, with each input that the result depends on>, when <action>, then <result>. | It runs the case. For what the case covers, see [Promises](#promises). |
+| Property | For every input in <a class with named edges and states>, <rule> holds. | It runs what [Drawn inputs](choosing-tests.md#drawn-inputs) of choosing tests gives. |
 | Budget | <measure> on <fixture> is at most <number>. | It runs a measurement, locked with the tests. |
 | Differential | The output equals <reference> on <corpus>. | It runs both and compares them. |
 | Named change | `<file>`: <the change>. | No locked test. The verifier reads the diff for it. |
 | Human check | The owner <does something> and sees <result>. | No locked test. The verifier lists it for the owner. |
 
-A criterion about prose names a file and the change in it, or is a human check. See [skill changes](skill-changes.md#criteria).
+For a criterion about prose, see [Criteria](skill-changes.md#criteria) of skill changes.
 
 ### Promises
 
+- A criterion is a promise that the gate enforces on every later PR. So the factory promises only what the owner wants kept for good. It spends effort on a guard in proportion to the evidence of the fault.
 - Upkeep is what each later run pays to keep a promise. Examples are a CI job on a runner of its own, a platform, a service outside the repo, and a tool that the check needs.
 - In the changeset, each criterion with upkeep carries its upkeep and its evidence. Evidence is a fault seen in a real run, or the owner's request. A criterion with no evidence says so. The owner keeps it or cuts it at gate 2. See [ADR 0037](../adrs/0037-mark-each-promise-with-its-upkeep-and-evidence.md).
 - A big promise that the owner didn't ask for by name is a sign that the design needs more research. Before the changeset, `/shape` researches it: the evidence for its fault, and a way to keep the intent with less upkeep. Then it asks the owner a question of its own, with what it found.
@@ -109,20 +108,20 @@ An example names each input that its result depends on, such as the air around a
 
 ### Model checks
 
-When a design adds a path, an actor or a promise to an area where several of them must hold together, `/shape` offers a model check. Each confirmed bad path becomes a criterion, or an out-of-scope line when the owner accepts it. See [model checks](model-checks.md).
+[In `/shape`](model-checks.md#in-shape) of model checks says when `/shape` offers a model check, and what it does with each bad path.
 
 ### Structure and code standards
 
-For a request that changes code, `/shape` shows the structure as diagrams at gate 1, and `check-criteria` checks it before gate 2. `/shape` also plans the fix of a known design fault first, when the design changes the code that has it. See [code design](code-design.md#the-structure). Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
+[The structure](code-design.md#the-structure) of code design says when `/shape` shows the structure of a design, and how it is checked. [Known faults in a plan](code-design.md#known-faults-in-a-plan) says when `/shape` plans the fix of a design fault. Before a design starts, `/shape` can offer [`/onboard`](onboarding.md#the-offer).
 
 ### Issues
 
 - An issue is one change that a user or a caller could notice, with as many criteria as it needs. A refactor is the one exception. The owner asks for it, or it fixes an open [design finding](code-design.md#known-faults-in-a-plan). See [ADR 0030](../adrs/0030-issues-sized-by-behaviour.md) and [ADR 0076](../adrs/0076-a-refactor-has-no-lock-of-its-own.md).
-- The issues of a milestone are in an order that lets a person use its slice from start to finish as early as possible. See [choosing tests](choosing-tests.md#use-before-scale).
+- For the order of the issues of a milestone, see [Use before scale](choosing-tests.md#use-before-scale) of choosing tests.
 - The builder implements what the criteria require, with the design that it would want to maintain.
-- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. Its criteria are named changes and human checks. An issue that changes code and prose keeps locked tests for the code, except a refactor.
-- Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027). A refactor is the exception. An issue with the label `factory:refactor` has no lock of its own. Its builder may change the files that its `## Locked tests` names. When the PR changes a file in `ACCEPTANCE_DIR`, only the owner merges it (ADR 0076).
-- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. The owner settles each finding at gate 2, with the measured value beside each number. `/shape` settles a finding about the structure itself ([ADR 0103](../adrs/0103-check-the-structure-before-the-build.md)). See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
+- An issue that changes only prose has the label `factory:no-lock`, which `/shape` gives it and the owner approves at gate 2. [Criteria](skill-changes.md#criteria) of skill changes says what its criteria are. An issue that changes code and prose keeps locked tests for the code, except a refactor.
+- Before it creates an issue, `/shape` searches the locked tests for any that pin a behaviour that the issue changes. The issue names them. The owner retires or changes them before the issue starts, because a builder can't (ADR 0027). A refactor is the exception. For an issue with the label `factory:refactor`, see [A refactor](merge-gate.md#a-refactor) of the gate.
+- Before gate 2, `/shape` invokes `check-criteria`, which checks the draft criteria in a fresh context. Its probes are throwaway runs, searches and readings of the build branch. They find each criterion that the code, the locked tests, the specs or another criterion contradicts. They also find each line of the specs and the skills that states a rule that an issue changes, and that no criterion names (ADR 0069). The section "Kinds of probe" of `skills/check-criteria/SKILL.md` is the one list of the kinds of probe. For a finding about the structure, see [The structure](code-design.md#the-structure). The owner settles each other finding at gate 2, with the measured value beside each number. See [ADR 0045](../adrs/0045-check-the-criteria-in-a-fresh-context.md) and [ADR 0060](../adrs/0060-run-the-example-before-approval.md).
 - Each `risk:high` issue has a `## Risk` section, with one line for each specific thing that makes it high risk. The gate's flag quotes it. See [ADR 0048](../adrs/0048-a-flag-names-its-reason.md).
 - Each question and each escalation names the link of the chain that it is about. It also says why the intent, the repo and the principles don't settle it, and has a `factory-considered:` line.
 - Each `(agent)` decision in a playback names the principle that changed it, when one did.

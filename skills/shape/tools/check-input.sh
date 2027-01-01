@@ -7,6 +7,7 @@
 # directory: temporary files go to $TMPDIR. The messages name SELF, which github-write.sh sets.
 #   exit 1  bad arguments, or a text that GitHub can't hold
 # Runs on macOS's bash 3.2.
+source "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools/whole-number.sh" || exit 2
 
 # start_checks: set the C locale, and make the temporary folder $TMP, which goes when the script exits. The checks of
 # arguments and bodies need both.
@@ -20,7 +21,7 @@ start_checks() {
 refuse() { echo "$SELF: $1" >&2; usage; }
 
 # whole <text>: whether <text> is a whole number from 1 to 999999999, with no sign, no zero in front and no space.
-whole() { [[ "$1" =~ ^[1-9][0-9]{0,8}$ ]]; }
+whole() { whole_number "$1" above-0 no-leading-zeros max=999999999 >/dev/null; }
 
 # check_number <text> <what>: refuse unless <text> is a whole number above 0.
 check_number() { whole "$1" || refuse "$2 must be a whole number above 0"; }

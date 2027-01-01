@@ -13,27 +13,24 @@
 #   base-check.sh <base> <N>
 set -u
 
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools" && pwd)"
+for part in config.sh issue-locks.sh acceptance-tests.sh check-settings.sh whole-number.sh; do
+  . "$tools/$part" || { echo "base-check.sh: no check ran: can't read $tools/$part" >&2; exit 2; }
+done
+
 # refuse <reason>: say why no check ran, and exit 2.
 refuse() { printf 'base-check.sh: %s\n' "$1" >&2; exit 2; }
 
-# issue_number <text>: print the number without its leading zeros, or nothing if <text> isn't a whole number above 0.
-issue_number() {
-  local LC_ALL=C
-  case "$1" in "" | *[!0123456789]*) return ;; esac
-  printf '%s' "${1#"${1%%[!0]*}"}"
-}
-
 [ $# -eq 2 ] || refuse "usage: base-check.sh <base> <N>"
 base="$1"
-n="$(issue_number "$2")"
-[ -n "$n" ] || refuse "the issue number must be a whole number above 0, not: '$2'"
+n="$(whole_number "$2" above-0)" || refuse "the issue number must be a whole number above 0, not: '$2'"
 
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || refuse "not in a git checkout"
 cd "$root" || refuse "can't enter $root"
 [ -f .factory/check.sh ] || refuse "the checkout has no .factory/check.sh"
 [ -f .factory/config ] || refuse "the checkout has no .factory/config"
 unset ACCEPTANCE_DIR ACCEPTANCE_TESTS
-eval "$(sed $'s/\r$//' .factory/config)"
+eval "$(config_text .factory/config)"
 [ -n "${ACCEPTANCE_DIR:-}" ] || refuse ".factory/config sets no ACCEPTANCE_DIR"
 
 heads="$(git ls-remote --heads origin)" || refuse "can't read origin"
@@ -42,16 +39,10 @@ heads="$(git ls-remote --heads origin)" || refuse "can't read origin"
 git fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" || refuse "can't read origin's branch $base"
 
 locks=refs/factory/locks
-git fetch -q --no-tags --prune --refmap= origin "+refs/tags/acceptance/*:$locks/acceptance/*" \
-  || refuse "can't read origin's lock tags"
-lock=""
-amendment="$(git for-each-ref --format='%(refname:lstrip=3)' "$locks/acceptance/$n.*" \
-  | sed -n "s#^acceptance/$n\.\([0-9][0-9]*\)\$#\1#p" | sort -n | tail -n 1)"
-if [ -n "$amendment" ]; then
-  lock="acceptance/$n.$amendment"
-elif git rev-parse -q --verify "$locks/acceptance/$n" >/dev/null; then
-  lock="acceptance/$n"
-fi
+newest_lock=""
+fetch_lock_tags "$locks" --prune || refuse "can't read origin's lock tags"
+read_issue_locks "$n" <<<"$(fetched_lock_names "$locks")"
+lock="$newest_lock"
 [ -n "$lock" ] || refuse "issue #$n has no lock on origin"
 locked="$(git rev-parse -q --verify "$locks/$lock^{commit}")" || refuse "the lock $lock doesn't lead to a commit"
 
@@ -59,29 +50,21 @@ start="$(git merge-base "refs/remotes/origin/$base" HEAD)" || refuse "the checko
 lock_start="$(git merge-base "refs/remotes/origin/$base" "$locked")" \
   || refuse "the lock $lock and $base have no commit in common"
 
-# acceptance_files <from> <to>: print each file in ACCEPTANCE_DIR that <to> adds or changes, each one ended by a NUL.
-acceptance_files() {
-  git diff --no-renames --diff-filter=d --name-only -z "$1" "$2" -- ":(literal)$ACCEPTANCE_DIR"
-}
-
 # in_lock <path>: the lock holds the file.
 in_lock() { git cat-file -e "$locked:$1" 2>/dev/null; }
 
 files=()
 tests=""
 while IFS= read -r -d '' f; do
-  in_lock "$f" || continue
-  files+=(":(literal)$f")
-  if [ -n "${ACCEPTANCE_TESTS:-}" ]; then
-    s=0; printf '%s\n' "$f" | grep -qE -- "$ACCEPTANCE_TESTS" || s=$?
-    [ "$s" != 1 ] || continue
-  fi
-  tests="$tests$f"$'\n'
-done < <(acceptance_files "$start" HEAD)
+  ! in_lock "$f" || files+=(":(literal)$f")
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$start" HEAD)
+while IFS= read -r -d '' f; do
+  ! in_lock "$f" || tests="$tests$f"$'\n'
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$start" HEAD | pick_acceptance_tests)
 [ -n "$tests" ] || refuse "the PR adds or changes no test file that $lock holds"
 while IFS= read -r -d '' f; do
   ! in_lock "$f" || files+=(":(literal)$f")
-done < <(acceptance_files "$lock_start" "$locked")
+done < <(GIT_LITERAL_PATHSPECS=1 acceptance_changes "$lock_start" "$locked")
 
 tmp="$(mktemp -d)" || refuse "can't make a temporary folder"
 wt="$tmp/base"
@@ -90,6 +73,7 @@ trap 'exit 2' INT TERM
 git worktree add -q --detach "$wt" "$start" || refuse "can't check out $start"
 git -C "$wt" checkout -q "$locked" -- "${files[@]}" || refuse "can't check out the tests of $lock"
 
-unset FACTORY_RESULTS FACTORY_CHECK_TESTS FACTORY_CHECK_SHARD
+unset FACTORY_RESULTS
+unset_check_settings
 FACTORY_ONLY_TESTS="${tests%$'\n'}" bash "$root/.factory/check.sh" "$wt" && exit 0
 exit 1

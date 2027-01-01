@@ -21,6 +21,7 @@ set -eu
 unset CDPATH
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 source "$T/../tools/labels.sh"
+source "$T/../../work-issue/tools/config.sh"
 KEEP_FILES=""
 
 # die <reason>...: print the reason on stderr, and exit 2.
@@ -53,11 +54,6 @@ project_files() {
     roadmap.md "$DOCS_DIR/roadmap.md"
 }
 
-# config_text: print .factory/config without the CR at the end of each line.
-config_text() {
-  sed $'s/\r$//' .factory/config
-}
-
 # clear_settings: unset each setting that load_config sets, so that the config runs without the environment's value.
 clear_settings() { unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES; }
 
@@ -66,9 +62,9 @@ clear_settings() { unset DOCS_DIR SPECS_DIR ADRS_DIR KEEP_FILES; }
 load_config() {
   clear_settings
   set +e
-  [ ! -e .factory/config ] || eval "$(config_text)"
+  [ ! -e .factory/config ] || eval "$(config_text .factory/config)"
   set -e
-  DOCS_DIR="${DOCS_DIR:-docs}"; SPECS_DIR="${SPECS_DIR:-docs/specs}"; ADRS_DIR="${ADRS_DIR:-docs/adrs}"
+  docs_dir_defaults
   KEEP_FILES="${KEEP_FILES:-}"
 }
 
@@ -124,7 +120,7 @@ compare_with_templates() {
     if ! kept "$path" && [ ! -e "$path" ]; then echo "missing $path"; found=1; fi
   done < <(project_files)
   if [ -e .factory/config ]; then
-    config="$(config_text)"
+    config="$(config_text .factory/config)"
     while IFS= read -r name; do
       LC_ALL=C grep -aqE "^[[:space:]]*#?[[:space:]]*$name=" <<<"$config" || { echo "setting $name"; found=1; }
     done < <(sed -nE 's/^[[:space:]]*#?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$T/config" | awk '!seen[$0]++')
@@ -168,7 +164,7 @@ open_project() {
     { [ -d .factory ] && [ -x .factory ]; } || die "can't read .factory/config"
   fi
   if [ -e .factory/config ] || [ -L .factory/config ]; then
-    config="$(config_text)" || die "can't read .factory/config"
+    config="$(config_text .factory/config)" || die "can't read .factory/config"
     (clear_settings; eval "$config") >/dev/null || die "a shell can't run .factory/config"
   fi
   load_config >/dev/null
@@ -237,10 +233,8 @@ fi
 
 # label <name>: create the label, or update it if it exists, with the colour and the description of labels.sh.
 label() {
-  local color description
   if create_label "$1" >/dev/null 2>&1; then return 0; fi
-  read -r color description <<<"$(label_style "$1")"
-  gh api -X PATCH "repos/{owner}/{repo}/labels/$1" -f color="$color" -f description="$description" >/dev/null
+  update_label "$1" >/dev/null
 }
 for name in $(setup_labels); do
   label "$name"

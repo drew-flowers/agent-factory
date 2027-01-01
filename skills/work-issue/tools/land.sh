@@ -3,9 +3,10 @@
 # and while the gate says "CI still running" it waits with ci-wait.sh and runs the gate again. Then it says what to
 # do next, in a last line "LAND: <result>". Run it in the repo's clone, after the verifier's verdict. Its settings
 # are ci-wait.sh's. It never pushes, rebases or verifies: the result says which of those the builder does.
-# The gate refuses to run from a copy that isn't the trunk's, so it runs the trunk's own bytes. A repo whose trunk
-# holds no gate, such as a project that uses the plugin's, runs the gate beside this script. The gate's reasons are
-# the lines after "GATE: NOT READY", and a refusal of any other shape is one that it doesn't know.
+# The gate refuses to run from a copy that isn't the trunk's, so it runs the trunk's own bytes: every file of the
+# trunk's skills/work-issue/tools, because the gate can source any of them. A repo whose trunk holds no gate, such as
+# a project that uses the plugin's, runs the gate beside this script. The gate's reasons are the lines after
+# "GATE: NOT READY", and a refusal of any other shape is one that it doesn't know.
 # Exit status, with the result and what the builder does:
 #   0  MERGED            the gate merged the PR, or had merged it already
 #   1  REFUSED           ci-wait.sh stopped for another reason, such as a bad setting, or the gate refused for a
@@ -24,7 +25,9 @@ own="skills/work-issue/tools"
 result() { echo "LAND: $2"; exit "$1"; }
 refuse() { echo "land.sh: $*" >&2; result 1 REFUSED; }
 
-[ $# -eq 1 ] && [[ "$1" =~ ^[1-9][0-9]{0,8}$ ]] || refuse "usage: land.sh <pr>, where <pr> is a number such as 12"
+. "$tools/whole-number.sh" || refuse "can't read $own/whole-number.sh beside land.sh"
+. "$tools/gate-files.sh" || refuse "can't read $own/gate-files.sh beside land.sh"
+[ $# -eq 1 ] && whole_number "$1" above-0 no-leading-zeros max=999999999 >/dev/null || refuse "usage: land.sh <pr>, where <pr> is a number such as 12"
 PR="$1"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" && cd "$top" || refuse "run it in the repo's clone"
 
@@ -36,9 +39,11 @@ gate="$tools/merge-gate.sh"
 trunk="$(bash "$tools/trunk.sh")" || refuse "can't find the trunk"
 git fetch -q --no-tags origin "+refs/heads/$trunk:refs/remotes/origin/$trunk" || refuse "can't fetch $trunk"
 if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
-  git show "origin/$trunk:$own/merge-gate.sh" > "$tmp/merge-gate.sh" || refuse "can't read the trunk's gate"
-  git show "origin/$trunk:$own/trunk.sh" > "$tmp/trunk.sh" 2>/dev/null || cp "$tools/trunk.sh" "$tmp/trunk.sh"
-  gate="$tmp/merge-gate.sh"
+  while IFS= read -r -d '' f; do
+    to="$tmp/tools/${f#"$own/"}"
+    mkdir -p "${to%/*}" && git show "origin/$trunk:$f" > "$to" || refuse "can't read the trunk's gate"
+  done < <(gate_files "$trunk")
+  gate="$tmp/tools/merge-gate.sh"
 fi
 
 # run <command>...: run it with its output on the screen and in $log. Sets $rc to its exit status.

@@ -26,11 +26,11 @@ Look at each part in this order, and do each part that is missing:
 
 The template's text of a section is what `docs-README.md` of the templates holds in that section. The project has code when it holds source, as [`review-design`](../review-design/SKILL.md) says what the source is. A project with no code gets parts 1 to 3 alone.
 
-Each run does parts 1 and 2. How the run started decides which of parts 3 to 5 it does. A section of the index that has a line that is only `None` records that the owner declined its part.
+Each run does parts 1 and 2. How the run started decides which of parts 3 to 5 it does. A section of the index that has a line that is only `None` records that the owner declined its part, and no offer lists that part. To record a declined part, write that line in the section of the part, in place of the template's text. Add the section when the index has none, as `docs-README.md` of the templates gives it.
 
 - **The owner asked for `/onboard`:** do each missing part. Also do a part whose section has a line that is only `None`, and remove that line.
 - **The owner said yes to an offer that lists no part:** do each missing part.
-- **The arguments name the accepted and the declined parts of an offer:** do each accepted part. For each declined part, write a line that is only `None` in the section of the part, in place of the template's text. Add the section when the index has none, as `docs-README.md` of the templates gives it. The names are `code standards`, for part 3, and `domain model`, for parts 4 and 5. Leave a part that the arguments don't name as it is.
+- **The arguments name the accepted and the declined parts of an offer:** do each accepted part. Record each declined part. The names are `code standards`, for part 3, and `domain model`, for parts 4 and 5. Leave a part that the arguments don't name as it is.
 
 ## Start
 
@@ -104,12 +104,12 @@ Then write each ADR in `ADRS_DIR`, from the template `adr.md`, numbered after th
 
 1. Read the specs and all the source.
 2. List the areas of the product. An area is what one spec covers.
-3. For one area, draft its terms and its domain model. A term is a line in the form that `## Terms` of `docs-README.md` of the templates gives. The domain model has the form that `## Domain model` of the template `spec.md` gives: each main thing with its states, what changes them and what it refuses, and each rule with its keeper and its breaking scene: the smallest scene that would show the rule broken, as the principle skill `name-the-mistake` says. The model says what is true of the product, whatever the code does. Write it in plain words, and name no pattern of code. Mark each guess `(agent)`.
+3. For one area, draft its terms and its domain model. A term is a line in the form that `## Terms` of `docs-README.md` of the templates gives. [The **Draft the domain model** bullet](../shape/SKILL.md#workflow) of step 4 of `shape` says what a domain model holds, and how it is written. Mark each guess in a term `(agent)`.
 4. An area with no spec gets one, from the template `spec.md`. Draft its Core with the model, and the owner approves the Core with it.
 5. Show the owner the draft of the area, and wait for their corrections. The owner corrects each breaking scene with its rule. Apply each one as `clarifications-keep-their-scope` says. Start the next area only after the owner has corrected this one.
 6. After the last area, list each word that two areas use for different things, and each rule that has two keepers. The owner settles each one. Wait for their answers, and apply them to the draft.
 
-Then write the docs. Each model goes in `## Domain model` of its area's spec, and `## Domain model` of the index links that spec, in place of the template's text. A thing has its model in one spec, and another spec links it. Each term goes in `## Terms` of the index, and each new spec gets a line in `## Specs`. Each spec uses the word of the term. Commit, and push the branch.
+Then write the docs. [The **Domain model** bullet](../shape/SKILL.md#workflow) of step 6 of `shape` says where each model goes. Each term goes in `## Terms` of the index, and each new spec gets a line in `## Specs`. Each spec uses the word of the term. Commit, and push the branch.
 
 ## 5. The breaks
 
@@ -123,7 +123,7 @@ List each place where the code breaks the corrected model, with the file, the li
 
 The verifier reads the docs too, so a doc of this PR can change what judges an issue that a builder has started.
 
-1. List those issues: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | select(any(.labels[].name; . == "factory:in-progress" or . == "factory:review")) | {number, title, body}'`. Compare your docs with each one. Tell the owner each conflict, and wait for the answer. A started issue changes only as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) says.
+1. List the open issues: `gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '.[] | select(.pull_request | not) | {number, title, labels: [.labels[].name], body}'`. Take each one that has started, as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) of `shape` says, and compare your docs with it. Tell the owner each conflict, and wait for the answer. A started issue changes only as [Changing existing issues](../shape/SKILL.md#changing-existing-issues) says.
 2. Commit each file that `setup.sh` added and each file that you changed. Push the branch. Never push to the trunk.
 3. When `git log origin/<trunk>..<branch>` prints no commit, the project has each part: tell the owner, and open no PR. Otherwise open one PR into the trunk, or, when the branch has an open PR, keep that one:
 

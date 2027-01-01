@@ -19,8 +19,8 @@ narrowed_lines() {
     | .head.ref as $r | ((.body // "") | split("\n") | map(sub("\r$"; "")) | to_entries[])
     | select(.value | startswith("factory-criterion-narrowed:"))
     | "\($r)\t\($p)\t\(.key)\t\(.value | ltrimstr("factory-criterion-narrowed:") | gsub("\t"; " ") | gsub("^ +| +$"; ""))\t\($u)"')" || return 2
-  awk -F '\t' -v nums="$1" 'BEGIN { split(nums, a, " "); for (i in a) want[a[i]] = 1 }
-      match($1, /^issue-[0-9]+-/) { n = substr($1, 7, RLENGTH - 7); if (n in want) printf "%s\t%s\t%s\t%s\t%s\n", n, $2, $3, $4, $5 }' <<<"$lines" \
+  awk -F '\t' -v nums="$1" "$(issue_branch_awk)"'BEGIN { split(nums, a, " "); for (i in a) want[a[i]] = 1 }
+      { n = branch_issue($1); if (n in want) printf "%s\t%s\t%s\t%s\t%s\n", n, $2, $3, $4, $5 }' <<<"$lines" \
     | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n
 }
 
