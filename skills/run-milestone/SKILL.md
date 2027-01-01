@@ -54,6 +54,7 @@ A skill that offers the owner a run starts it this way once the owner says yes:
 
      Move each such issue `<N>` to this milestone with `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh move <N> <M>`. Its PR is the newest PR from a branch `issue-<N>-...`. Set the base of an open PR to this milestone's branch: `gh api -X PATCH "repos/{owner}/{repo}/pulls/<PR>" -f base=milestone-<M>`. Then `git fetch origin`, and `git merge-tree --write-tree origin/milestone-<M> origin/<head branch>` exits 1 when the PR conflicts with its new base. When the PR is closed or conflicts, close the PR and the issue with no merge, with the commands of [A refactor issue that waits](#a-refactor-issue-that-waits). Each of its findings keeps its state in [the design record](#the-design-record).
    - **The owner's answers.** Before this run uses [the design record](#the-design-record), read each new comment that starts with `factory-design:` on a milestone PR, open or merged, and apply it, as [The owner's answers](#the-owners-answers) says. Then close each waiting issue whose findings are all left on purpose, as [A refactor issue that waits](#a-refactor-issue-that-waits) says. Then take each finding that is left on purpose out of the issues that no builder started, as [An issue that no builder started](#an-issue-that-no-builder-started) says.
+   - **Rules that the owner removes.** Read the `factory-rules:` comments of each merged milestone PR, and of the open milestone PR of `milestone-<M>`, and act on them as [Removing a rule](#removing-a-rule) says.
    - **A round that isn't complete.** When the line `last-review:` of [the design record](#the-design-record) on `origin/milestone-<M>` ends with `round not complete`, an earlier run stopped before it created every issue of the round. Create the others as [The fix round](#the-fix-round) says, and start no review. When this creates an issue, post the usage as step 4 says, and end the run.
 
 2. **Pick the batch.** Run `bash ${CLAUDE_SKILL_DIR}/tools/pick-batch.sh <M>` in the clone. It prints one line for each open issue of the milestone, and the line says what this run does with the issue. When it exits 0 and writes a line on standard error, tell the owner what the line says.
@@ -360,13 +361,13 @@ When it is due, start a fresh subagent, with no model of its own, so it runs on 
 
    For the `## Counts` section, run `bash ${CLAUDE_SKILL_DIR}/tools/counts.sh <M>` each time you write the body, and put its output in the body as it is.
 
-The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else. Never merge it yourself.
+The owner merges the milestone PR, with a merge commit, or sends changes back as new issues in the same milestone: through `/bug` for something that breaks what was approved, `/shape` for anything else, and a `factory-rules: remove` comment on the PR for an unrequested rule, as [Removing a rule](#removing-a-rule) says. Never merge it yourself.
 
 ## The unrequested rules section
 
 Write the `## Unrequested rules` section each time you write the body of the milestone PR. An unrequested rule is a change of text that agents load that no criterion asked for, as [`verify-pr`'s Unrequested rules](../verify-pr/SKILL.md#unrequested-rules) says. The section holds these, in this order:
 
-1. These sentences: "An unrequested rule changes what an agent does, and no criterion asked for it. A model made this list, and it can have missed a rule. Your merge of this PR accepts each rule in the list."
+1. These sentences: "An unrequested rule changes what an agent does, and no criterion asked for it. A model made this list, and it can have missed a rule. Your merge of this PR accepts each rule in the list. To remove rules, comment `factory-rules: remove` and their numbers on this PR, such as `factory-rules: remove 2, 5`, before or after your merge."
 2. **The rules.** The `factory-flags:` comment of a merged PR joins its flags with `; `. Take each flag that starts with `unrequested rule: `, from each such comment of the milestone's issues. The list has no cap: it holds each of these rules. Write each rule as one line, with the place, the words and what a reader now does differently as the flag gives them:
 
    ```
@@ -374,6 +375,8 @@ Write the `## Unrequested rules` section each time you write the body of the mil
    ```
 
    With no rule, the line "No unrequested rule was reported." takes the place of the list.
+
+   When a `factory-rules: filed` comment of [Removing a rule](#removing-a-rule) gives a rule an issue `<K>` of this milestone, and [the merged PR of issue `<K>`](#the-merged-pr-of-an-issue) exists, end the rule's line with `Removed by #<K>.` The line keeps its number and its words. No other line says that its rule is removed.
 3. **The PRs with no report.** Name each merged PR of the milestone's issues whose last verdict comment has no `factory-unrequested-rule:` line, with its issue, because the list says nothing about such a PR. This command prints the number of each such PR:
 
    ```bash
@@ -390,6 +393,52 @@ Write the `## Unrequested rules` section each time you write the body of the mil
    When the command exits with a status other than 0, act as item 1 of step 7 of [`work-issue`](../work-issue/SKILL.md#workflow) says for a tool's error. When it prints a number, write one line: "The verifier gave no report on unrequested rules for: PR #<PR> (#<issue>)", with each such PR.
 
 Number the rules from 1, in order of issue number. Before you write the body of an open milestone PR again, read the body that it has. Each rule that it holds keeps its number. Give each new rule the next number after the highest one there.
+
+## Removing a rule
+
+The owner names the rules of [the unrequested rules section](#the-unrequested-rules-section) to remove in a comment on the milestone PR that starts with `factory-rules: remove`. The first line of the comment holds their numbers, such as `factory-rules: remove 2, 5`.
+
+The owner can also name a rule in a conversation, by its number or its words. When the rule has no number, first write the body of the milestone PR again, as item 5 of [Finish the milestone](#finish-the-milestone) says, which gives it one. Then post the comment on the PR, with `gh api "repos/{owner}/{repo}/issues/<PR>/comments" -F body=@<file>`. The file's first line is `factory-rules: remove <numbers>`, and the owner's words follow it.
+
+### The comments
+
+The first command prints each milestone PR that is open or merged, with its branch and its state. The second prints each `factory-rules:` comment of the repo, oldest first, with the number of its issue or PR, its author and its body. Take each comment of the second command whose number the first one prints.
+
+```bash
+gh api --paginate "repos/{owner}/{repo}/pulls?base=<trunk>&state=all&per_page=100" --jq '.[] | select((.head.ref | test("^milestone-[0-9]+$")) and (.state == "open" or .merged_at != null)) | "\(.number) \(.head.ref) \(if .merged_at then "merged" else "open" end)"'
+gh api --paginate "repos/{owner}/{repo}/issues/comments?sort=created&direction=asc&per_page=100" --jq '.[] | select((.body // "") | startswith("factory-rules: ")) | "\(.issue_url | split("/") | last) \(.user.login) \(.body | tojson)"'
+```
+
+Check the author of each comment, as item 2 of [The owner's answers](#the-owners-answers) checks the author of an answer: a comment of an author with no write access changes nothing. Read each comment, not only the newest one:
+
+- `factory-rules: remove <numbers>` names the rules with these numbers in that PR's body. A number that the body doesn't hold changes nothing.
+- `factory-rules: filed` lists, on each line below it, a rule that has its issue: `<number>: #<K>` for an issue `<K>` of the milestone, and `<number>: queue #<K>` for a queue issue.
+
+`gh api "repos/{owner}/{repo}/pulls/<PR>" --jq .body` prints the body of a milestone PR. It holds each rule's line, which ends with the rule's issue, `(#<issue>)`.
+
+### The merged PR of an issue
+
+This command prints the number of the merged PR of issue `<I>` of milestone `<K>`, and nothing when no PR of the issue merged:
+
+```bash
+gh api --paginate "repos/{owner}/{repo}/pulls?base=milestone-<K>&state=closed&per_page=100" --jq '.[] | select(.merged_at and (.head.ref | startswith("issue-<I>-"))) | .number'
+```
+
+The diff of that PR shows the words that it added and removed: `gh api "repos/{owner}/{repo}/pulls/<number>" -H "Accept: application/vnd.github.diff"`.
+
+### While the milestone PR is open
+
+On the open milestone PR of `milestone-<M>`, take the named rules that no `factory-rules: filed` comment on the PR lists. When there is one or more, do these:
+
+1. Create one issue in the milestone for all of them: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/issue.sh new --milestone <M> --no-lock --risk <level> "<title>" < <file>`. The file holds the body, in `/shape`'s [issue format](../shape/SKILL.md#issue-format). Each criterion names a file and the change that undoes one rule: the words that the PR added are gone, or the words that the PR removed are back. Take the words from the diff of [the merged PR](#the-merged-pr-of-an-issue) of the rule's issue. Give the issue a risk label, and its `## Risk` section, as [/shape's Risk labels](../shape/SKILL.md#risk-labels) says. The issue gets no `check-criteria` and no other approval, because the owner's comment approves it.
+2. Comment `factory-rules: filed` on the milestone PR, then a line `<number>: #<K>` for each of these rules, with the number that `issue.sh` printed.
+
+### After the owner merged
+
+On each merged milestone PR, of any milestone, take the named rules that the PR's body doesn't show as removed, and that no `factory-rules: filed` comment on the PR lists with a queue issue. Compare each one with the text on the trunk, not on a milestone branch: `git fetch origin`, then `git show origin/<trunk>:<file>`, with the file of the rule's line. A change of the rule is still there when words that [the merged PR](#the-merged-pr-of-an-issue) of the rule's issue added are on the trunk, or words that it removed are not back. When a change is still there:
+
+1. Create one queue issue for that milestone PR: `bash ${CLAUDE_SKILL_DIR}/../shape/tools/queue.sh new --source owner "<title>" < <file>`. The file holds a link to the milestone PR, and each rule whose change is still there, with its line and the change that undoes it.
+2. Comment `factory-rules: filed` on that milestone PR, then a line `<number>: queue #<K>` for each rule of the queue issue.
 
 ## The design section
 
