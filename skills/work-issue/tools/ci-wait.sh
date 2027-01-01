@@ -19,7 +19,7 @@ PR="${1:?usage: ci-wait.sh <pr>}"
 WAIT="${FACTORY_CI_WAIT:-1800}"; POLL="${FACTORY_CI_POLL:-20}"; START="${FACTORY_CI_START:-120}"
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$tools/ci-runs.sh"
-. "$tools/seconds.sh"
+. "$tools/whole-number.sh"
 for v in "FACTORY_CI_WAIT=$WAIT" "FACTORY_CI_POLL=$POLL" "FACTORY_CI_START=$START"; do
   whole_seconds "${v#*=}" >/dev/null || { echo "${v%%=*} must be a whole number of seconds, not: ${v#*=}" >&2; exit 3; }
 done

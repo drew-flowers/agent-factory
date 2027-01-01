@@ -25,7 +25,9 @@ own="skills/work-issue/tools"
 result() { echo "LAND: $2"; exit "$1"; }
 refuse() { echo "land.sh: $*" >&2; result 1 REFUSED; }
 
-[ $# -eq 1 ] && [[ "$1" =~ ^[1-9][0-9]{0,8}$ ]] || refuse "usage: land.sh <pr>, where <pr> is a number such as 12"
+. "$tools/whole-number.sh" || refuse "can't read $own/whole-number.sh beside land.sh"
+. "$tools/gate-files.sh" || refuse "can't read $own/gate-files.sh beside land.sh"
+[ $# -eq 1 ] && whole_number "$1" above-0 no-leading-zeros max=999999999 >/dev/null || refuse "usage: land.sh <pr>, where <pr> is a number such as 12"
 PR="$1"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" && cd "$top" || refuse "run it in the repo's clone"
 
@@ -40,7 +42,7 @@ if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
   while IFS= read -r -d '' f; do
     to="$tmp/tools/${f#"$own/"}"
     mkdir -p "${to%/*}" && git show "origin/$trunk:$f" > "$to" || refuse "can't read the trunk's gate"
-  done < <(git ls-tree -r -z --name-only "origin/$trunk" -- "$own/")
+  done < <(gate_files "$trunk")
   gate="$tmp/tools/merge-gate.sh"
 fi
 

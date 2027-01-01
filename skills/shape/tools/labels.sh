@@ -28,9 +28,17 @@ label_style() {
   esac
 }
 
-# create_label <name>: create the label on GitHub, with its colour and description. Returns gh's exit status.
-create_label() {
+# send_label <name> <gh api argument>...: call gh api with the arguments, then the colour and the description of the
+# label. Returns gh's exit status.
+send_label() {
   local color description
   read -r color description <<<"$(label_style "$1")"
-  gh api -X POST "repos/{owner}/{repo}/labels" -f name="$1" -f color="$color" -f description="$description"
+  shift
+  gh api "$@" -f color="$color" -f description="$description"
 }
+
+# create_label <name>: create the label on GitHub, with its colour and description. Returns gh's exit status.
+create_label() { send_label "$1" -X POST "repos/{owner}/{repo}/labels" -f name="$1"; }
+
+# update_label <name>: give the label on GitHub its colour and description. Returns gh's exit status.
+update_label() { send_label "$1" -X PATCH "repos/{owner}/{repo}/labels/$1"; }

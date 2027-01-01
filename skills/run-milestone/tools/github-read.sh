@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # How a script reads from GitHub. counts.sh and its parts, pick-batch.sh, builder-model.sh,
 # ../../work-issue/tools/decision.sh and ../../shape/tools/github-write.sh source this file. It sets SELF, the name of
-# the script that sources it, for that script's messages. It sources issue-section.sh, issue-branch.sh and
-# verdict-line.sh of ../../work-issue/tools. Runs on macOS's bash 3.2.
+# the script that sources it, for that script's messages. It sources issue-section.sh, issue-branch.sh,
+# verdict-line.sh and whole-number.sh of ../../work-issue/tools. Runs on macOS's bash 3.2.
 SELF="$(basename "$0")"
-for part in issue-section.sh issue-branch.sh verdict-line.sh; do
+for part in issue-section.sh issue-branch.sh verdict-line.sh whole-number.sh; do
   source "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools/$part" || exit 2
 done
 

@@ -19,7 +19,8 @@
 # Exit 0 when each promise holds, 1 when one breaks, and 2, with the cause on stderr and no line on stdout, when
 # it can't say. A search must be complete: TLC's exit code and its "No error has been found" don't count.
 # A path that never runs is such a cause, and so is a model that breaks the form.
-# fetch-tlc.sh downloads TLC 1.7.4 on first use. model-form.awk reads the form of the modules.
+# fetch-tlc.sh downloads TLC 1.7.4 on first use. model-form.awk reads the form of the modules. model-config.sh reads
+# the .cfg file, and tlc-output.sh reads what TLC prints.
 # FACTORY_MODEL_SECONDS, a whole number above 0, is the time limit of each search. Unset or empty, it's 60.
 # It searches the whole model once, for its first state and the paths that run, then once for each promise, under
 # a CONSTRAINT of that promise, so that TLC checks a state that breaks it and goes no further from that state.
@@ -31,23 +32,13 @@ export LC_ALL=C
 
 here="$(CDPATH='' cd "$(dirname "$0")" && pwd)" || exit 2
 
-TLC_READERS='
-  function is_failure(code, severity) {
-    return (severity == 1 || severity == 2) && code != 2110 && code != 2107 && code != 2121
-  }
-  # path_of(line): whether the line of a state gives path a string. When it does, value is that string.
-  function path_of(line) {
-    if (line !~ /^(\/\\ )?path = ".*"$/) return 0
-    sub(/^[^"]*"/, "", line); sub(/"$/, "", line)
-    value = line
-    return 1
-  }
-'
-
 die() { printf 'check-model: %s\n' "$*" >&2; exit 2; }
-. "$here/../../work-issue/tools/seconds.sh"
+. "$here/../../work-issue/tools/whole-number.sh"
+. "$here/model-config.sh" || die "can't read $here/model-config.sh"
+. "$here/tlc-output.sh" || die "can't read $here/tlc-output.sh"
 
 work="" java_pid="" timer_pid=""
+: "${code-}" "${promises-}" "${statements-}"
 
 # stop_search: kill the process group of the running TLC and that of its timer, if there are any.
 stop_search() {
@@ -81,74 +72,7 @@ limit="$(whole_seconds "$given" above-0)" \
 unit=seconds
 [ "$limit" != 1 ] || unit=second
 
-# config_words <file>: the words of a .cfg file without its comments, one a line, each after its line number and
-# after 1 when a space or a comment comes before it, else 0. A word also ends where TLC ends
-# one with no space: around a string or an operator such as \in, between a name or a number and a sign after it,
-# and between a sign and a name after it. A sign stays with a number after it, as in -1. Exit 1 if a comment or a
-# string doesn't end, on its own line for a string. A line also ends at a lone carriage return, as in TLC.
-config_words() {
-  tr '\r' '\n' < "$1" | awk '
-    function flush() { if (word != "") { print line, gap+0, word; gap = 0 }; word = "" }
-    { text = text $0 "\n" }
-    END {
-      n = length(text); line = 1
-      for (i = 1; i <= n; i++) {
-        c = substr(text, i, 1); two = substr(text, i, 2)
-        if (c == "\n") { flush(); line++; gap = 0; if (quoted) exit 1; continue }
-        if (quoted) {
-          word = word c
-          if (c == "\\") word = word substr(text, ++i, 1)
-          else if (c == "\"") { quoted = 0; flush() }
-        }
-        else if (two == "(*") { flush(); gap = 1; depth++; i++ }
-        else if (depth) { if (two == "*)") { depth--; i++ } }
-        else if (two == "\\*") { flush(); while (i < n && substr(text, i + 1, 1) != "\n") i++ }
-        else if (c ~ /[ \t\f\v]/) { flush(); gap = 1 }
-        else if (c == "\"") { flush(); word = c; quoted = 1 }
-        else if (two ~ /^\\[A-Za-z]/) {
-          flush()
-          word = c
-          while (substr(text, i + 1, 1) ~ /[A-Za-z]/) word = word substr(text, ++i, 1)
-          flush()
-        }
-        else {
-          name = (c ~ /[A-Za-z0-9_]/)
-          if (word != "" && (last ? !name : c ~ /[A-Za-z_]/)) flush()
-          word = word c; last = name
-        }
-      }
-      flush()
-      exit (depth || quoted)
-    }'
-}
-
-tr -d '\000' < "$config" | cmp -s - "$config" || die "$config holds a NUL byte"
-words="$(config_words "$config")" || die "$config has a comment or a string that doesn't end"
-
-promises=() statements=() section="" seen=" " last=""
-# keep: add $word to the statements, on the line $line, after a space when $gap is 1. The statements keep the lines
-# and the spaces of the file, because TLC reads -1 only with some of them.
-keep() {
-  local space=""
-  [ "$gap" != 1 ] || space=" "
-  if [ "$line" = "$last" ]; then statements[${#statements[@]}-1]+="$space$word"; else statements+=("$word"); fi
-  last="$line"
-}
-while read -r line gap word; do
-  case "$word" in
-    "") ;;
-    INIT | NEXT | SPECIFICATION | CONSTANT | CONSTANTS) section=other; keep ;;
-    INVARIANT | INVARIANTS) section=promises ;;
-    CONSTRAINT | CONSTRAINTS | ACTION_CONSTRAINT | ACTION_CONSTRAINTS | PROPERTY | PROPERTIES | SYMMETRY | VIEW \
-      | CHECK_DEADLOCK | POSTCONDITION | ALIAS | TYPE | TYPE_CONSTRAINT | _PERIODIC | _RL_REWARD)
-      die "$config has the statement $word, which isn't allowed: it can cut the search short" ;;
-    *)
-      if [ "$section" != promises ]; then keep
-      elif [[ "$seen" != *" $word "* ]]; then promises+=("$word"); seen="$seen$word "
-      fi ;;
-  esac
-done <<< "$words"
-[ "${#promises[@]}" -gt 0 ] || die "$config names no promise: give each one as an INVARIANT"
+read_model_config "$config"
 
 command -v java >/dev/null || die "there's no java on PATH, and TLC needs it"
 
@@ -178,112 +102,6 @@ search() {
   stop_search
   [ ! -e "$work/late" ] \
     || die "TLC didn't finish a search of $model in $limit $unit. FACTORY_MODEL_SECONDS sets another limit."
-}
-
-# cause: what TLC printed about why it stopped: its lines outside any message, and its error messages but those of
-# a broken promise.
-cause() {
-  awk "$TLC_READERS"'
-    /^@!@!@STARTMSG / { split($2, m, ":"); inside = 1
-      show = is_failure(m[1], m[2]); next }
-    /^@!@!@ENDMSG / { inside = 0; next }
-    /^(Picked up|Parsing file|Semantic processing) / { next }
-    !inside || show' "$work/out" | grep -v '^[[:space:]]*$' | head -n 30
-}
-
-# judge: exit 2 unless the last search was complete, with no error but a broken promise.
-judge() {
-  if [ "$code" != 0 ] && [ "$code" != 12 ] || ! awk "$TLC_READERS"'
-    /^@!@!@STARTMSG / { split($2, m, ":")
-      if (is_failure(m[1], m[2])) bad = 1 }
-    /^[0-9]+ states generated, .* 0 states left on queue\./ { complete = 1 }
-    END { exit (bad || !complete) }' "$work/out"; then
-    printf 'check-model: TLC stopped before it finished a search of %s (exit %s):\n' "$model" "$code" >&2
-    cause >&2
-    exit 2
-  fi
-}
-
-# path_faults: the faults of the paths in the last search, in tab-separated lines. Exit 1 if the output has no
-# coverage or the modules can't be read.
-#   broken <name>  the definition or statement breaks the form of a path, or uses one that does, directly or not. The
-#                  definition that gives the first states breaks it when one of them has the name of a path. A
-#                  definition whose name a state has isn't here, unless each one that breaks the form has such a state.
-#   none           no definition of the model is a path
-#   first <name>   a first state has the name of this path
-#   idle <name>    no state has the name of this path, so it never ran. Without TLC's dump of the states, the paths
-#                  that ran are those that TLC's coverage counts.
-path_faults() {
-  local file files=("$work/$module.tla")
-  while read -r file; do
-    file="$work/${file##*/}"
-    [ ! -f "$file" ] || [ "$file" = "${files[0]}" ] || files+=("$file")
-  done <<< "$(sed -n 's/^Parsing file //p' "$work/out")"
-  [ -f "$work/reached.dump" ] || : > "$work/reached.dump"
-  awk -f "$here/model-form.awk" "${files[@]}" > "$work/form" || return 1
-  awk -F'\t' "$TLC_READERS"'
-    FILENAME == ARGV[1] && /^@!@!@STARTMSG / {
-      split($0, m, /[ :]/); action = m[2]; if (action == 2202) covered = 1; next
-    }
-    FILENAME == ARGV[1] && /^Finished computing initial states: / {
-      split($0, m, " "); firsts = m[5]
-      if (match($0, /with [0-9]+ of them distinct/)) firsts = substr($0, RSTART + 5) + 0
-    }
-    FILENAME == ARGV[1] && /^</ && (action == 2772 || action == 2773) {
-      n = split($0, m, ":"); split($0, part, /[< ]/)
-      if (action == 2773) starter[part[2]] = 1
-      else if (m[n] + 0 > 0) counted[part[2]] = 1
-      action = 0
-    }
-    FILENAME == ARGV[2] && /^State [0-9]+:/ { state = substr($0, 7) + 0 }
-    FILENAME == ARGV[2] && path_of($0) { ran[value] = 1; if (state <= firsts) first[value] = 1 }
-    FILENAME != ARGV[3] { next }
-    $1 == "path" { path[$2] = some = 1 }
-    $1 == "broken" { broken[$2] = 1 }
-    $1 == "uses" { user[++links] = $2; used[links] = $3 }
-    END {
-      if (!state) for (name in counted) ran[name] = 1
-      for (name in path) if (name in first) { print "first\t" name; for (s in starter) broken[s] = 1 }
-      for (name in broken) { listed[name] = 1; if (!(name in ran)) silent = 1 }
-      for (more = 1; more;) {
-        more = 0
-        for (i = 1; i <= links; i++) if ((used[i] in listed) && !(user[i] in listed)) listed[user[i]] = more = 1
-      }
-      for (name in listed) if (!silent || !(name in ran)) print "broken\t" name
-      for (name in path) if (!(name in ran)) print "idle\t" name
-      if (!some) print "none"
-      exit !covered
-    }' "$work/out" "$work/reached.dump" "$work/form" > "$work/faults" && sort "$work/faults"
-}
-
-# breaks <promise>: a line for each path that breaks the promise in the last search, with the steps of its first
-# break, which a search of one worker finds in the fewest steps. Exit 1 if a state of a break has no path.
-breaks() {
-  awk -v promise="$1" "$TLC_READERS"'
-    function first() { if (!started++) print promise ": broken by the first state" }
-    function flush(   i, steps) {
-      if (!tracing) return
-      tracing = 0
-      if (named != states) { unnamed = 1; return }
-      if (states < 2) { first(); return }
-      if (step[states] in listed) return
-      listed[step[states]] = 1
-      steps = step[2]
-      for (i = 3; i <= states; i++) steps = steps " > " step[i]
-      print promise ": broken by " step[states] ": " steps
-    }
-    /^@!@!@STARTMSG / {
-      split($2, m, ":"); code = m[1]
-      if (code == 2217) states++
-      else if (code != 2121) {
-        flush()
-        if (code == 2110) { tracing = 1; states = 0; named = 0 }
-        if (code == 2107) first()
-      }
-      next
-    }
-    code == 2217 && path_of($0) { step[states] = value; named++ }
-    END { flush(); exit unnamed }' "$work/out"
 }
 
 printf '%s\n' ${statements[@]+"${statements[@]}"} > "$work/run.cfg"

@@ -14,24 +14,16 @@
 set -u
 
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../work-issue/tools" && pwd)"
-for part in config.sh issue-locks.sh acceptance-tests.sh check-settings.sh; do
+for part in config.sh issue-locks.sh acceptance-tests.sh check-settings.sh whole-number.sh; do
   . "$tools/$part" || { echo "base-check.sh: no check ran: can't read $tools/$part" >&2; exit 2; }
 done
 
 # refuse <reason>: say why no check ran, and exit 2.
 refuse() { printf 'base-check.sh: %s\n' "$1" >&2; exit 2; }
 
-# issue_number <text>: print the number without its leading zeros, or nothing if <text> isn't a whole number above 0.
-issue_number() {
-  local LC_ALL=C
-  case "$1" in "" | *[!0123456789]*) return ;; esac
-  printf '%s' "${1#"${1%%[!0]*}"}"
-}
-
 [ $# -eq 2 ] || refuse "usage: base-check.sh <base> <N>"
 base="$1"
-n="$(issue_number "$2")"
-[ -n "$n" ] || refuse "the issue number must be a whole number above 0, not: '$2'"
+n="$(whole_number "$2" above-0)" || refuse "the issue number must be a whole number above 0, not: '$2'"
 
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || refuse "not in a git checkout"
 cd "$root" || refuse "can't enter $root"

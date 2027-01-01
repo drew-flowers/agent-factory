@@ -77,20 +77,26 @@ same() {
   fi
   rm -f "$want"; return "$r"
 }
-if git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null; then
-  while IFS= read -r -d '' f; do
-    f="${f#"$own/"}"
-    mine="$tools/$f"; [ "$f" = merge-gate.sh ] && mine="$tools/$(basename "${BASH_SOURCE[0]}")"
-    if ! same "$mine" "origin/$trunk:$own/$f"; then
-      echo "GATE: NOT READY"
-      echo "- this gate's $own/$f isn't $trunk's copy: run the gate from a worktree of origin/$trunk"
-      exit 1
-    fi
-  done < <(git ls-tree -r -z --name-only "origin/$trunk" -- "$own/")
+cantread() { echo "GATE: NOT READY"; echo "- can't read $own/$1 beside this gate"; exit 1; }
+# prove <file>: refuse unless this gate's copy of the file of its folder is the trunk's.
+prove() {
+  local mine="$tools/$1"
+  [ "$1" != merge-gate.sh ] || mine="$tools/$(basename "${BASH_SOURCE[0]}")"
+  same "$mine" "origin/$trunk:$own/$1" && return
+  echo "GATE: NOT READY"
+  echo "- this gate's $own/$1 isn't $trunk's copy: run the gate from a worktree of origin/$trunk"
+  exit 1
+}
+holds_gate=""
+! git cat-file -e "origin/$trunk:$own/merge-gate.sh" 2>/dev/null || holds_gate=1
+if [ -n "$holds_gate" ] && git cat-file -e "origin/$trunk:$own/gate-files.sh" 2>/dev/null; then prove gate-files.sh; fi
+. "$tools/gate-files.sh" || cantread gate-files.sh
+if [ -n "$holds_gate" ]; then
+  while IFS= read -r -d '' f; do prove "${f#"$own/"}"; done < <(gate_files "$trunk")
 fi
 for part in config.sh ci-runs.sh issue-locks.sh acceptance-tests.sh check-settings.sh issue-base.sh issue-section.sh \
   verdict-line.sh gate-issue.sh gate-lock.sh gate-owner.sh gate-verdict.sh gate-after-merge.sh; do
-  . "$tools/$part" || { echo "GATE: NOT READY"; echo "- can't read $own/$part beside this gate"; exit 1; }
+  . "$tools/$part" || cantread "$part"
 done
 config="$(git show "origin/$trunk:.factory/config")" || { echo "no .factory/config on $trunk" >&2; exit 1; }
 unset ACCEPTANCE_TESTS DOCS_DIR SPECS_DIR ADRS_DIR SUPPRESSIONS EVALS_DIR

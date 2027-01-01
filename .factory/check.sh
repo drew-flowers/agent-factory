@@ -145,12 +145,10 @@ fi
 njobs="${FACTORY_CHECK_JOBS:-}"
 if [ -z "$njobs" ]; then
   njobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null)"
-  case "$njobs" in "" | *[!0123456789]*) njobs=1 ;; esac
+  [ -n "$(digits "$njobs")" ] || njobs=1
 fi
-case "$njobs" in
-  "" | *[!0123456789]*) njobs=0 ;;
-  *) njobs="${njobs#"${njobs%%[!0]*}"}"; [ "${#njobs}" -le 4 ] || njobs=9999; njobs="${njobs:-0}" ;;
-esac
+njobs="$(digits "$njobs")"; njobs="${njobs:-0}"
+[ "${#njobs}" -le 4 ] || njobs=9999
 if [ "$njobs" = 0 ]; then
   bad="FACTORY_CHECK_JOBS must be a whole number above 0, not: '${FACTORY_CHECK_JOBS:-}'"
   echo "$bad"; failed+=("$bad"); step_failed tests; tests=()

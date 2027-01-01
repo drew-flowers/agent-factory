@@ -28,16 +28,21 @@ files=(
   skills/lab/templates/gitignore
   skills/lab/tools/check-model.sh
   skills/lab/tools/fetch-tlc.sh
+  skills/lab/tools/model-config.sh
   skills/lab/tools/model-form.awk
   skills/lab/tools/setup.sh
+  skills/lab/tools/tlc-output.sh
   skills/run-milestone/tools/builder-model.sh
+  skills/run-milestone/tools/causes-part.sh
   skills/run-milestone/tools/counts.sh
   skills/run-milestone/tools/escalations-part.sh
   skills/run-milestone/tools/escapes-part.sh
   skills/run-milestone/tools/file-counts.sh
   skills/run-milestone/tools/github-read.sh
+  skills/run-milestone/tools/issue-facts.sh
   skills/run-milestone/tools/narrowed-part.sh
   skills/run-milestone/tools/pick-batch.sh
+  skills/run-milestone/tools/principle-names.sh
   skills/run-milestone/tools/principles-part.sh
   skills/run-milestone/tools/usage-part.sh
   skills/run-milestone/tools/usage.sh
@@ -46,6 +51,7 @@ files=(
   skills/shape/tools/issue.sh
   skills/shape/tools/labels.sh
   skills/shape/tools/milestone.sh
+  skills/shape/tools/queue-issue.sh
   skills/shape/tools/queue.sh
   skills/shape/templates/bans
   skills/shape/templates/check.sh
@@ -67,7 +73,9 @@ files=(
   skills/work-issue/tools/ci-wait.sh
   skills/work-issue/tools/config.sh
   skills/work-issue/tools/decision.sh
+  skills/work-issue/tools/first-lock.sh
   skills/work-issue/tools/gate-after-merge.sh
+  skills/work-issue/tools/gate-files.sh
   skills/work-issue/tools/gate-issue.sh
   skills/work-issue/tools/gate-lock.sh
   skills/work-issue/tools/gate-owner.sh
@@ -77,11 +85,13 @@ files=(
   skills/work-issue/tools/issue-locks.sh
   skills/work-issue/tools/issue-section.sh
   skills/work-issue/tools/land.sh
+  skills/work-issue/tools/lock-check.sh
+  skills/work-issue/tools/lock-request.sh
   skills/work-issue/tools/lock-tests.sh
   skills/work-issue/tools/merge-gate.sh
-  skills/work-issue/tools/seconds.sh
   skills/work-issue/tools/trunk.sh
   skills/work-issue/tools/verdict-line.sh
+  skills/work-issue/tools/whole-number.sh
 )
 
 fix="make a rule a check, point a decision to its ADR, or move an interface to the top of the file or above its function"
