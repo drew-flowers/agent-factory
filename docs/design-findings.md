@@ -41,4 +41,4 @@ last-review: milestone 23
 - Fix: one sourced file finds the trunk, and the gate and `trunk.sh` both use it. Today each holds the same lookup of `BASE_BRANCH`, with its own `sed` for the CR.
 - Changes ACCEPTANCE_DIR: no
 - State: open
-- Not fixed: the verdict of PR #738 reported it after the round was made. The fix contradicts a spec: "The gate names the trunk itself, with no helper script" (docs/specs/trunk.md:29).
+- Not fixed: the verdict of PR #738 reported it after the round was made. The fix contradicts a spec: "The gate names the trunk itself, with no helper script" (docs/specs/trunk.md:22).
